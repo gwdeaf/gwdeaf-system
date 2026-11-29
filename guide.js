@@ -143,6 +143,16 @@
     '<li><b>⚙️ 교재·판매자 정보</b>: 교재 추가·가격·판매 여부·주문 조건, 견적서에 들어가는 상호·사업자번호·계좌 등을 고칩니다. 직인은 도협회 기관 정보의 직인이 들어갑니다.</li>' +
     '</ul>' },
 
+  { id: 'char', ic: '🧸', t: '수어캐릭터 신청·관리', show: function (ME) { return has(ME, 'edu.') || has(ME, 'char.') || ME.role === 'admin'; }, b:
+    '<p>지회가 도협회에 수어캐릭터 파일을 신청하고, 사용 후 결과를 보고합니다. 왼쪽 메뉴 <b>수어교육관리 › 수어캐릭터 신청</b> (도협회: <b>수어캐릭터 관리</b>).</p>' +
+    '<ol>' +
+    '<li><b>✏️ 신청서 작성</b>: 캐릭터명을 <b>한 줄에 하나씩</b> 적으면 개수가 자동으로 세어집니다. 사용 목적·기간을 적고 <b>제출</b>.</li>' +
+    '<li><b>도협회 담당</b> (\'수어캐릭터 관리\' 권한): 새 신청은 빨간 숫자로 보입니다. 파일을 첨부해 <b>발송</b>하거나, 사유를 적어 <b>되돌려 보내기</b>.</li>' +
+    '<li><b>📋 신청 내역</b>: 받은 파일을 내려받아 사용한 뒤 <b>결과보고서</b>를 냅니다. 사용 목적은 신청서에서 자동으로 들어오고, 실제 사용 기간과 결과 이미지를 첨부합니다.</li>' +
+    '<li><b>도협회 확인</b>: 결과보고를 보고 <b>확인</b>을 누르면 끝납니다. 보완이 필요하면 되돌려 보내고, 지회가 다시 냅니다.</li>' +
+    '</ol>' +
+    '<p>상태: 신청 → 발송 → 결과보고 → 확인 (되돌아오면 <b>되돌아옴 / 보완요청</b>으로 보입니다.)</p>' },
+
   { id: 'doc', ic: '📝', t: '공문 작성', show: ALL, b:
     '<p>왼쪽 메뉴 <b>문서 작성</b>을 누르고 위쪽 탭에서 <b>문서 · 업무협조전 · 내부결재</b>를 고르면 그 종류의 문서만 보이고, <b>+ ○○ 작성</b>으로 바로 씁니다. 목록 위 찾기 칸에서 제목·수신·본문·번호로 바로 찾습니다. 다른 기관과 주고받은 공문은 <b>받은 문서 (도↔시군)</b> · <b>보낸 문서 (도↔시군)</b>에서 봅니다.</p>' +
     '<ol>' +
@@ -370,7 +380,7 @@
     '</ul>' }
   ];
 
-  var KIND = { senior: 'senior', home: 'home', att: 'att', car: 'car', edu: 'edu', book: 'book', doc: 'doc', interp: 'interp', worklog: 'worklog', acct: 'acct', cert: 'cert', member: 'member', perf: 'perf', movie: 'movie', access: 'manager' };
+  var KIND = { senior: 'senior', home: 'home', att: 'att', car: 'car', edu: 'edu', book: 'book', char: 'char', doc: 'doc', interp: 'interp', worklog: 'worklog', acct: 'acct', cert: 'cert', member: 'member', perf: 'perf', movie: 'movie', access: 'manager' };
 
   var css = '#gdBack{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px}' +
     '#gdBox{background:#fff;border-radius:14px;width:min(920px,100%);height:min(86vh,760px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.25)}' +

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수어캐릭터</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="/ui.css?v=1">
+<style>
+  body { font-family: 'Malgun Gothic', sans-serif; margin: 0; background: #f5f7fa; font-size: 15px; color: #222; }
+  header { background: #2f5bd6; color: #fff; padding: 12px 16px; } header h1 { font-size: 18px; margin: 0; } #who { font-size: 13px; opacity: .9; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #ddd; }
+  button { font-size: 14px; padding: 9px 14px; border: 0; border-radius: 7px; background: #2f5bd6; color: #fff; cursor: pointer; font-family: inherit; }
+  button.sub { background: #e6e9ef; color: #222; } button.danger { background: #c0392b; } button.ok { background: #18a058; } button.warn { background: #e08a00; } button.sm { padding: 5px 10px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  main { padding: 14px 16px 40px; max-width: 1000px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .card h2 { font-size: 16px; margin: 0 0 10px; }
+  label.f { display: block; margin-top: 12px; font-weight: bold; font-size: 13px; color: #444; }
+  input, select, textarea { width: 100%; box-sizing: border-box; font-size: 15px; padding: 9px 10px; margin-top: 4px; border: 1px solid #c7ccd6; border-radius: 7px; font-family: inherit; }
+  textarea.big { min-height: 180px; line-height: 1.8; resize: vertical; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } main { padding: 10px; } }
+  .hint { color: #64748b; font-size: 13px; margin-top: 4px; }
+  .cnt { float: right; color: #2f5bd6; font-weight: 800; }
+  .msg { padding: 10px; border-radius: 7px; margin: 0 0 10px; display: none; } .msg.err { background: #fdecea; color: #922; display: block; } .msg.ok { background: #e9f7ef; color: #1e6b3b; display: block; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #eef0f4; color: #555; white-space: nowrap; }
+  .s-신청 { background: #fff4d6; color: #8a5a00; } .s-발송 { background: #e3ecff; color: #2f5bd6; } .s-결과보고 { background: #efe3ff; color: #7a3fd1; }
+  .s-확인 { background: #dff5e7; color: #18794e; } .s-반려, .s-보완요청 { background: #fdecea; color: #b42318; }
+  .ftabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid #e3e6ee; margin-bottom: 10px; }
+  .ftabs span { cursor: pointer; border-bottom: 3px solid transparent; padding: 8px 12px; margin-bottom: -1px; color: #666; font-size: 14px; }
+  .ftabs span.on { color: #2f5bd6; border-bottom-color: #2f5bd6; font-weight: 700; }
+  .ftabs b { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: #eef0f4; color: #555; font-size: 12px; line-height: 18px; text-align: center; }
+  .ftabs span.on b { background: #2f5bd6; color: #fff; }
+  .req { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #fff; }
+  .req .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .req .no { font-weight: 800; } .req .when { color: #888; font-size: 13px; margin-left: auto; }
+  .req .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .kv { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; font-size: 14px; margin-top: 8px; } .kv dt { color: #666; } .kv dd { margin: 0; word-break: break-all; }
+  .names { display: flex; flex-wrap: wrap; gap: 4px; } .names span { background: #f1f4fa; border: 1px solid #dde3ee; border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+  .reason { background: #fdecea; color: #922; border-radius: 7px; padding: 8px 10px; margin-top: 8px; font-size: 14px; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; background: #f1f4fa; border: 1px solid #dde3ee; border-radius: 7px; padding: 5px 9px; font-size: 13px; cursor: pointer; color: #222; text-decoration: none; }
+  .fchip .x { color: #c0392b; font-weight: 800; cursor: pointer; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; } .thumbs img { width: 110px; height: 82px; object-fit: cover; border-radius: 7px; border: 1px solid #dde3ee; cursor: pointer; background: #eef0f4; }
+  .box { background: #f8fafc; border: 1px dashed #c7ccd6; border-radius: 9px; padding: 10px 12px; margin-top: 10px; }
+  .empty { color: #888; text-align: center; padding: 30px 10px; }
+  #ov { position: fixed; inset: 0; background: rgba(15,23,42,.6); display: none; z-index: 50; align-items: center; justify-content: center; padding: 16px; }
+  #ov.open { display: flex; } #ovbox { background: #fff; border-radius: 10px; max-width: 900px; width: 100%; max-height: 92vh; overflow: auto; padding: 14px; }
+  #ovbox .bar { display: flex; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+  body.embed header { display: none; }
+</style>
+</head>
+<body>
+<header><h1>🧸 수어캐릭터</h1><div id="who">불러오는 중…</div></header>
+<nav id="topNav" data-sub style="display:none">
+  <button data-tab="apply" class="chv" onclick="go('apply')">✏️ 신청서 작성</button>
+  <button data-tab="my" class="sub chv" onclick="go('my')">📋 신청 내역 <span id="bdgc"></span></button>
+  <button data-tab="admin" class="sub mgr" onclick="go('admin')" style="display:none">🗂 수어캐릭터 관리 <span id="bdg"></span></button>
+</nav>
+<main><div id="msg" class="msg"></div><div id="view"></div></main>
+<div id="ov"><div id="ovbox"></div></div>
+<script>
+const SUPABASE_URL = 'https://uamlualqqcqmpdkprjfs.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhbWx1YWxxcWNxbXBka3ByamZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNjE0OTMsImV4cCI6MjExMDYzNzQ5M30._f4p4pfcKaYbmjKRXOPpkMo7Ydcc26oVVI6lRFYsLkY';
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const BUCKET = 'char-files', MAXF = 20 * 1024 * 1024;
+async function rpc(name, a) { const { data, error } = await sb.rpc(name, a || {}); if (error) throw new Error(error.message || '오류가 났습니다.'); return data; }
+const $ = id => document.getElementById(id);
+let VTK = 0; function vtok() { return ++VTK; } function vw(t) { return t === VTK ? $('view') : document.createElement('div'); }
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function msg(t, type) { const m = $('msg'); m.textContent = t || ''; m.className = 'msg ' + (type || ''); if (t) window.scrollTo(0, 0); }
+function todayStr() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); }
+function ymd(d) { return d ? String(d).slice(0, 10) : ''; }
+function md(ts) { if (!ts) return ''; const d = new Date(ts); return d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }); }
+function fsize(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : n >= 1024 ? Math.round(n / 1024) + 'KB' : n ? n + 'B' : ''; }
+const isImg = n => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(String(n || ''));
+const linesOf = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+
+// ── 하위 메뉴 (통합 업무시스템 왼쪽 메뉴와 연결) ──
+const SUB = { go: new URLSearchParams(location.search).get('go') || '', ready: false };
+function subTell(t) { if (EMBED && window.parent !== window) try { window.parent.postMessage({ type: 'sub-tab', tab: t }, location.origin); } catch (e) {} }
+function subReady() { SUB.ready = true; if (EMBED && window.parent !== window) try { window.parent.postMessage({ type: 'sub-ready', tab: SUB.go }, location.origin); } catch (e) {} }
+window.addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.type !== 'sub-go') return; SUB.go = e.data.tab; if (SUB.ready) go(SUB.go || 'apply', true); });
+function badgeTell(n) { if (EMBED && window.parent !== window) try { window.parent.postMessage({ type: 'char-badge', n: n }, location.origin); } catch (e) {} }
+
+let D = null, LIST = [], AF = '신청', EDIT = null;
+async function init() { const VT = vtok();
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { vw(VT).innerHTML = '<div class="card">통합 업무시스템에 로그인한 뒤 다시 열어 주세요.</div>'; return; }
+  try { D = await rpc('char_init'); } catch (e) { vw(VT).innerHTML = '<div class="card">' + esc(e.message) + '</div>'; return; }
+  $('who').textContent = D.me.chapter_name + ' · ' + (D.me.name || D.me.email);
+  document.querySelectorAll('.mgr').forEach(b => b.style.display = D.mgr ? '' : 'none');
+  document.querySelectorAll('.chv').forEach(b => b.style.display = D.me.is_hq ? 'none' : '');   // 도협회는 받는 쪽
+  setBadge(D.badge);
+  $('topNav').style.display = 'flex';
+  go(SUB.go || (D.me.is_hq ? 'admin' : 'apply'), true);
+  subReady();
+}
+function setBadge(n) { const t = n ? '(' + n + ')' : ''; $(D.me.is_hq ? 'bdg' : 'bdgc').textContent = t; badgeTell(n || 0); }
+async function refreshBadge() { try { setBadge(await rpc('char_badge')); } catch (e) {} }
+function go(t, quiet) {
+  if (t === 'admin' && !D.mgr) t = D.me.is_hq ? 'none' : 'apply';
+  if ((t === 'apply' || t === 'my') && D.me.is_hq) t = D.mgr ? 'admin' : 'none';
+  document.querySelectorAll('#topNav button[data-tab]').forEach(b => b.classList.toggle('sub', b.dataset.tab !== t));
+  msg(''); subTell(t);
+  if (t !== 'apply') EDIT = null;
+  ({ apply: showApply, my: showMy, admin: showAdmin, none: () => { $('view').innerHTML = '<div class="card">수어캐릭터 관리 권한이 있는 도협회 직원만 사용할 수 있습니다.</div>'; } })[t]();
+}
+
+// ═════════ 지회: 신청서 작성 ═════════
+function showApply() {
+  vtok();
+  const r = EDIT || {}, names = (r.chars || []).join('\n');
+  $('view').innerHTML = `<div class="card"><h2>🧸 수어캐릭터 사용 신청${r.id ? ' <span class="chip s-' + esc(r.status) + '">' + esc(r.status) + ' · 고쳐서 다시 제출</span>' : ''}</h2>
+    ${r.return_reason ? `<div class="reason">↩ 도협회 의견: ${esc(r.return_reason)}</div>` : ''}
+    <label class="f">요청 캐릭터명 <span class="cnt" id="a-cnt">총 0개</span></label>
+    <textarea id="a-chars" class="big" placeholder="한 줄에 하나씩 적으세요.&#10;예)&#10;사랑해&#10;감사합니다&#10;안녕하세요">${esc(names)}</textarea>
+    <div class="hint">Enter를 누르면 다음 줄로 넘어가고, 개수는 자동으로 계산됩니다.</div>
+    <label class="f">사용 목적 *</label><textarea id="a-purpose" rows="3" maxlength="1000" placeholder="예) 2026 수어문화제 홍보 포스터 및 현수막">${esc(r.purpose || '')}</textarea>
+    <div class="grid2"><div><label class="f">사용 기간 (시작) *</label><input id="a-from" type="date" value="${esc(ymd(r.use_from))}"></div>
+      <div><label class="f">사용 기간 (끝) *</label><input id="a-to" type="date" value="${esc(ymd(r.use_to))}"></div></div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button id="a-go" onclick="doSubmit()">📨 제출</button>${r.id ? '<button class="sub" onclick="EDIT=null;go(\'my\')">취소</button>' : ''}</div>
+    <div class="hint" style="margin-top:8px">제출하면 도협회 캐릭터 담당 직원에게 전달됩니다. 파일이 오면 <b>신청 내역</b>에서 받을 수 있습니다.</div></div>`;
+  const cnt = () => { $('a-cnt').textContent = '총 ' + linesOf($('a-chars').value).length + '개'; };
+  $('a-chars').addEventListener('input', cnt); cnt();
+}
+async function doSubmit() {
+  const chars = linesOf($('a-chars').value), p = { id: EDIT ? EDIT.id : '', chars, purpose: $('a-purpose').value.trim(), use_from: $('a-from').value, use_to: $('a-to').value };
+  if (!chars.length) return msg('요청할 캐릭터명을 한 줄에 하나씩 적어 주세요.', 'err');
+  if (!p.purpose) return msg('사용 목적을 적어 주세요.', 'err');
+  if (!p.use_from || !p.use_to) return msg('사용 기간을 골라 주세요.', 'err');
+  if (p.use_to < p.use_from) return msg('사용 기간의 끝 날짜가 시작 날짜보다 빠릅니다.', 'err');
+  $('a-go').disabled = true;
+  try { await rpc('char_submit', { p }); EDIT = null; await refreshBadge(); go('my'); msg('제출했습니다. 도협회 담당자에게 전달되었습니다. (캐릭터 ' + chars.length + '개)', 'ok'); }
+  catch (e) { msg(e.message, 'err'); $('a-go').disabled = false; }
+}
+
+// ═════════ 공통: 신청 카드 ═════════
+function reqHead(r) {
+  return `<div class="top"><span class="no">#${r.id}</span>${D.me.is_hq ? `<b>${esc(r.chapter_name)}</b>` : ''}<span class="chip s-${esc(r.status)}">${esc(r.status === '반려' ? '되돌아옴' : r.status)}</span>
+    <span>캐릭터 <b>${r.count}</b>개</span><span class="when">신청 ${md(r.created_at)} · ${esc(r.created_by)}</span></div>
+  <dl class="kv"><dt>캐릭터</dt><dd><div class="names">${(r.chars || []).map(n => `<span>${esc(n)}</span>`).join('')}</div></dd>
+    <dt>사용 목적</dt><dd>${esc(r.purpose)}</dd><dt>사용 기간</dt><dd>${esc(ymd(r.use_from))} ~ ${esc(ymd(r.use_to))}</dd></dl>
+  ${r.return_reason && (r.status === '반려' || r.status === '보완요청') ? `<div class="reason">↩ ${r.status === '반려' ? '신청서 되돌림' : '결과보고 보완 요청'} (${md(r.returned_at)}): ${esc(r.return_reason)}</div>` : ''}`;
+}
+function fileChips(files) { return (files || []).length ? `<div class="files">${files.map(f => `<a class="fchip" href="#" data-p="${esc(f.path)}" data-n="${esc(f.name)}" onclick="fOpen(this.dataset.p,this.dataset.n);return false">📎 ${esc(f.name)} <span class="hint" style="margin:0">${fsize(f.size)}</span></a>`).join('')}</div>` : ''; }
+function sentBlock(r) {
+  if (!(r.send_files || []).length) return '';
+  return `<div class="box"><b>📤 도협회가 보낸 파일</b> <span class="hint">${md(r.sent_at)} · ${esc(r.sent_by)}</span>${fileChips(r.send_files)}
+    ${r.send_memo ? `<div class="hint">메모: ${esc(r.send_memo)}</div>` : ''}
+    ${!D.me.is_hq ? `<div style="margin-top:6px"><button class="sm sub" onclick="fAll(${r.id})">⬇ 모두 내려받기</button></div>` : ''}</div>`;
+}
+function reportBlock(r) {
+  if (!r.reported_at) return '';
+  return `<div class="box"><b>📄 결과보고서</b> <span class="hint">${md(r.reported_at)}</span>
+    <dl class="kv"><dt>사용 목적</dt><dd>${esc(r.purpose)}</dd><dt>실제 사용</dt><dd>${esc(ymd(r.rep_from))} ~ ${esc(ymd(r.rep_to))}</dd>${r.rep_memo ? `<dt>내용</dt><dd>${esc(r.rep_memo)}</dd>` : ''}</dl>
+    <div class="thumbs" data-thumbs="${r.id}"></div>${fileChips((r.rep_files || []).filter(f => !isImg(f.name)))}
+    ${r.confirmed_at ? `<div class="hint" style="color:#18794e;font-weight:700">✔ 도협회 확인 ${md(r.confirmed_at)} · ${esc(r.confirmed_by)}</div>` : ''}</div>`;
+}
+async function drawThumbs() {
+  for (const el of document.querySelectorAll('[data-thumbs]')) {
+    const r = LIST.find(x => String(x.id) === el.dataset.thumbs); if (!r) continue;
+    const imgs = (r.rep_files || []).filter(f => isImg(f.name)); if (!imgs.length) continue;
+    const { data } = await sb.storage.from(BUCKET).createSignedUrls(imgs.map(f => f.path), 600);
+    el.innerHTML = (data || []).map((u, i) => u.signedUrl ? `<img src="${esc(u.signedUrl)}" alt="" title="${esc(imgs[i].name)}" data-p="${esc(imgs[i].path)}" data-n="${esc(imgs[i].name)}" onclick="fOpen(this.dataset.p,this.dataset.n)">` : '').join('');
+  }
+}
+
+// ═════════ 지회: 신청 내역 ═════════
+async function showMy() { const VT = vtok();
+  vw(VT).innerHTML = '<div class="card">불러오는 중…</div>';
+  try { LIST = await rpc('char_list'); } catch (e) { vw(VT).innerHTML = '<div class="card">' + esc(e.message) + '</div>'; return; }
+  const v = vw(VT);
+  v.innerHTML = `<div class="card"><h2>📋 신청 내역</h2>${LIST.length ? LIST.map(r => `<div class="req">${reqHead(r)}${sentBlock(r)}${reportBlock(r)}
+    <div class="acts">${chActs(r)}</div><div id="rep-${r.id}"></div></div>`).join('') : '<div class="empty">아직 신청한 내역이 없습니다.</div>'}</div>`;
+  drawThumbs();
+}
+function chActs(r) {
+  const a = [];
+  if (r.status === '반려') a.push(`<button class="sm" onclick="editReq(${r.id})">✏️ 고쳐서 다시 제출</button>`);
+  if (r.status === '신청') a.push(`<button class="sm sub" onclick="editReq(${r.id})">✏️ 고치기</button>`);
+  if (r.status === '신청' || r.status === '반려') a.push(`<button class="sm danger" onclick="cancelReq(${r.id})">신청 취소</button>`);
+  if (r.status === '발송' || r.status === '보완요청') a.push(`<button class="sm ok" onclick="repForm(${r.id})">📄 결과보고서 ${r.status === '보완요청' ? '다시 ' : ''}작성</button>`);
+  if (r.status === '신청') a.push('<span class="hint">도협회에서 파일을 준비하고 있습니다.</span>');
+  if (r.status === '결과보고') a.push('<span class="hint">도협회 확인을 기다리고 있습니다.</span>');
+  return a.join('');
+}
+function editReq(id) { EDIT = LIST.find(x => x.id === id) || null; go('apply'); }
+async function cancelReq(id) { if (!confirm('이 신청을 취소할까요?')) return; try { await rpc('char_cancel', { p_id: id }); await refreshBadge(); showMy(); msg('신청을 취소했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }
+
+// 결과보고서: 사용 목적은 신청서에서 자동, 실제 사용 기간 + 이미지
+const PICK = {};   // 신청번호 → [{file} | {path,name,size}]
+function repForm(id) {
+  const r = LIST.find(x => x.id === id); if (!r) return;
+  PICK[id] = (r.rep_files || []).map(f => Object.assign({}, f));
+  document.querySelectorAll('[id^=rep-]').forEach(x => x.innerHTML = '');
+  $('rep-' + id).innerHTML = `<div class="box" style="border-style:solid;border-color:#2f5bd6"><b>📄 결과보고서 작성</b>
+    <label class="f">사용 목적 (신청서에서 자동)</label><input value="${esc(r.purpose)}" disabled style="background:#f3f4f6">
+    <div class="grid2"><div><label class="f">실제 사용 기간 (시작) *</label><input id="r-from-${id}" type="date" value="${esc(ymd(r.rep_from || r.use_from))}"></div>
+      <div><label class="f">실제 사용 기간 (끝) *</label><input id="r-to-${id}" type="date" value="${esc(ymd(r.rep_to || r.use_to))}"></div></div>
+    <label class="f">사용 결과 이미지 * <span class="hint">(포스터·현수막·자료 사진 등, 한 장 20MB까지)</span></label>
+    <input type="file" multiple accept="image/*,.pdf" onchange="pickAdd(${id},this)"><div id="pk-${id}"></div>
+    <label class="f">내용 (선택)</label><textarea id="r-memo-${id}" rows="2" maxlength="1000" placeholder="어디에 어떻게 사용했는지 간단히">${esc(r.rep_memo || '')}</textarea>
+    <div style="margin-top:10px;display:flex;gap:8px"><button id="r-go-${id}" onclick="doReport(${id})">📨 결과보고서 제출</button><button class="sub" onclick="$('rep-${id}').innerHTML=''">닫기</button></div></div>`;
+  pickDraw(id);
+}
+function pickAdd(key, input) {
+  const list = PICK[key] = PICK[key] || [];
+  [...input.files].forEach(f => { if (f.size > MAXF) msg(f.name + ' 파일이 20MB보다 큽니다.', 'err'); else list.push({ file: f, name: f.name, size: f.size }); });
+  input.value = ''; pickDraw(key);
+}
+function pickDraw(key) {
+  const el = $('pk-' + key); if (!el) return;
+  el.innerHTML = `<div class="files">${(PICK[key] || []).map((x, i) => `<span class="fchip">${x.file ? '🆕' : '📎'} ${esc(x.name)} <span class="hint" style="margin:0">${fsize(x.size)}</span><span class="x" onclick="PICK['${key}'].splice(${i},1);pickDraw('${key}')">✕</span></span>`).join('')}</div>`;
+}
+async function pickUpload(key, r) {   // 새로 고른 파일만 올리고 전체 목록 돌려줌. 경로 = 지회번호/신청번호/무작위/순번.확장자
+  const out = [], up = [], folder = r.chapter_id + '/' + r.id + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+  try {
+    const list = PICK[key] || [];
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
+      if (!x.file) { out.push({ path: x.path, name: x.name, size: x.size }); continue; }
+      const ext = (x.file.name.match(/\.([A-Za-z0-9]{1,8})$/) || [, 'bin'])[1].toLowerCase(), path = folder + '/' + i + '.' + ext;
+      const res = await sb.storage.from(BUCKET).upload(path, x.file, { contentType: x.file.type || 'application/octet-stream', upsert: false });
+      if (res.error) throw new Error(x.file.name + ' 올리기 실패: ' + res.error.message);
+      up.push(path); out.push({ path, name: x.file.name, size: x.file.size, type: x.file.type || '' });
+    }
+  } catch (e) { if (up.length) sb.storage.from(BUCKET).remove(up).catch(() => {}); throw e; }
+  return out;
+}
+async function doReport(id) {
+  const r = LIST.find(x => x.id === id), from = $('r-from-' + id).value, to = $('r-to-' + id).value;
+  if (!from || !to) return msg('실제 사용 기간을 골라 주세요.', 'err');
+  if (to < from) return msg('사용 기간의 끝 날짜가 시작 날짜보다 빠릅니다.', 'err');
+  if (!(PICK[id] || []).length) return msg('사용 결과 이미지를 한 장 이상 첨부해 주세요.', 'err');
+  const b = $('r-go-' + id); b.disabled = true; b.textContent = '올리는 중…';
+  try {
+    const files = await pickUpload(id, r);
+    await rpc('char_report', { p_id: id, p: { rep_from: from, rep_to: to, memo: $('r-memo-' + id).value.trim(), files } });
+    await refreshBadge(); await showMy(); msg('결과보고서를 제출했습니다.', 'ok');
+  } catch (e) { msg(e.message, 'err'); b.disabled = false; b.textContent = '📨 결과보고서 제출'; }
+}
+
+// ═════════ 도협회: 수어캐릭터 관리 ═════════
+const AFS = [['신청', '새 신청'], ['발송', '발송함'], ['결과보고', '결과보고'], ['되돌림', '되돌려 보냄'], ['확인', '확인 완료'], ['전체', '전체']];
+function afMatch(r, f) { return f === '전체' || (f === '되돌림' ? (r.status === '반려' || r.status === '보완요청') : r.status === f); }
+async function showAdmin() { const VT = vtok();
+  vw(VT).innerHTML = '<div class="card">불러오는 중…</div>';
+  try { LIST = await rpc('char_list'); } catch (e) { vw(VT).innerHTML = '<div class="card">' + esc(e.message) + '</div>'; return; }
+  drawAdmin(VT);
+}
+function drawAdmin(VT) {
+  const rows = LIST.filter(r => afMatch(r, AF)), v = VT ? vw(VT) : $('view');
+  v.innerHTML = `<div class="card"><h2>🗂 수어캐릭터 관리</h2>
+    <div class="ftabs">${AFS.map(([k, l]) => `<span class="${AF === k ? 'on' : ''}" onclick="AF='${k}';drawAdmin()">${l}<b>${LIST.filter(r => afMatch(r, k)).length}</b></span>`).join('')}</div>
+    ${rows.length ? rows.map(r => `<div class="req">${reqHead(r)}${sentBlock(r)}${reportBlock(r)}<div class="acts">${mgrActs(r)}</div><div id="mg-${r.id}"></div></div>`).join('') : '<div class="empty">해당하는 신청이 없습니다.</div>'}</div>`;
+  drawThumbs();
+}
+function mgrActs(r) {
+  const a = [];
+  if (r.status === '신청') a.push(`<button class="sm" onclick="sendForm(${r.id})">📤 파일 첨부해서 발송</button>`, `<button class="sm warn" onclick="retForm(${r.id})">↩ 되돌려 보내기</button>`);
+  if (r.status === '발송') a.push(`<button class="sm sub" onclick="sendForm(${r.id})">📤 파일 다시 보내기</button>`, '<span class="hint">지회의 결과보고를 기다리고 있습니다.</span>');
+  if (r.status === '결과보고') a.push(`<button class="sm ok" onclick="doConfirm(${r.id})">✔ 확인</button>`, `<button class="sm warn" onclick="retForm(${r.id})">↩ 되돌려 보내기 (보완 요청)</button>`);
+  if (r.status === '반려') a.push('<span class="hint">지회가 신청서를 고쳐서 다시 제출하면 \'새 신청\'으로 들어옵니다.</span>');
+  if (r.status === '보완요청') a.push('<span class="hint">지회가 결과보고서를 다시 내면 \'결과보고\'로 들어옵니다.</span>');
+  return a.join('');
+}
+function closeForms() { document.querySelectorAll('[id^=mg-]').forEach(x => x.innerHTML = ''); }
+function sendForm(id) {
+  const r = LIST.find(x => x.id === id); closeForms();
+  PICK['s' + id] = (r.send_files || []).map(f => Object.assign({}, f));
+  $('mg-' + id).innerHTML = `<div class="box" style="border-style:solid;border-color:#2f5bd6"><b>📤 캐릭터 파일 발송</b> <span class="hint">(${r.count}개 요청 · 여러 파일 한 번에 고르기 가능, 한 파일 20MB까지)</span>
+    <input type="file" multiple onchange="pickAdd('s${id}',this)"><div id="pk-s${id}"></div>
+    <label class="f">전달 메모 (선택)</label><textarea id="s-memo-${id}" rows="2" maxlength="1000" placeholder="예) 사용 시 출처(강원특별자치도농아인협회)를 표기해 주세요.">${esc(r.send_memo || '')}</textarea>
+    <div style="margin-top:10px;display:flex;gap:8px"><button id="s-go-${id}" onclick="doSend(${id})">📤 ${esc(r.chapter_name)}(으)로 발송</button><button class="sub" onclick="closeForms()">닫기</button></div></div>`;
+  pickDraw('s' + id);
+}
+async function doSend(id) {
+  const r = LIST.find(x => x.id === id);
+  if (!(PICK['s' + id] || []).length) return msg('보낼 캐릭터 파일을 첨부해 주세요.', 'err');
+  const b = $('s-go-' + id); b.disabled = true; b.textContent = '올리는 중…';
+  try {
+    const files = await pickUpload('s' + id, r);
+    await rpc('char_send', { p_id: id, p_files: files, p_memo: $('s-memo-' + id).value.trim() });
+    await refreshBadge(); await showAdmin(); msg(r.chapter_name + '(으)로 파일을 보냈습니다.', 'ok');
+  } catch (e) { msg(e.message, 'err'); b.disabled = false; b.textContent = '📤 발송'; }
+}
+function retForm(id) {
+  const r = LIST.find(x => x.id === id); closeForms();
+  $('mg-' + id).innerHTML = `<div class="box" style="border-style:solid;border-color:#e08a00"><b>↩ 되돌려 보내기</b> <span class="hint">${r.status === '신청' ? '지회가 신청서를 고쳐서 다시 제출합니다.' : '지회가 결과보고서를 보완해서 다시 냅니다.'}</span>
+    <label class="f">사유 *</label><textarea id="t-why-${id}" rows="2" maxlength="1000" placeholder="${r.status === '신청' ? '예) 사용 목적을 더 자세히 적어 주세요.' : '예) 현수막 사진도 함께 첨부해 주세요.'}"></textarea>
+    <div style="margin-top:10px;display:flex;gap:8px"><button class="warn" onclick="doReturn(${id})">↩ 되돌려 보내기</button><button class="sub" onclick="closeForms()">닫기</button></div></div>`;
+}
+async function doReturn(id) {
+  const why = $('t-why-' + id).value.trim(); if (!why) return msg('되돌려 보내는 사유를 적어 주세요.', 'err');
+  try { await rpc('char_return', { p_id: id, p_reason: why }); await refreshBadge(); await showAdmin(); msg('되돌려 보냈습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); }
+}
+async function doConfirm(id) {
+  if (!confirm('결과보고를 확인 처리할까요?')) return;
+  try { await rpc('char_confirm', { p_id: id }); await refreshBadge(); await showAdmin(); msg('확인했습니다. 지회 화면에 \'확인\'으로 바뀝니다.', 'ok'); } catch (e) { msg(e.message, 'err'); }
+}
+
+// ═════════ 파일 보기·내려받기 ═════════
+async function fOpen(path, name) {
+  const r = await sb.storage.from(BUCKET).createSignedUrl(path, 600);
+  if (r.error) return msg('파일을 열 수 없습니다: ' + r.error.message, 'err');
+  const url = r.data.signedUrl, ext = (String(name || path).match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase();
+  const view = isImg(name) ? `<img src="${esc(url)}" alt="" style="max-width:100%;max-height:72vh;display:block;margin:0 auto">`
+    : ext === 'pdf' ? `<iframe src="${esc(url)}" style="width:100%;height:72vh;border:0"></iframe>`
+    : `<div class="empty">이 파일(${esc(ext.toUpperCase() || '파일')})은 화면에서 바로 볼 수 없습니다. 아래 다운로드를 눌러 주세요.</div>`;
+  $('ovbox').innerHTML = `<b style="word-break:break-all">📎 ${esc(name)}</b><div style="margin-top:10px">${view}</div>
+    <div class="bar"><button class="sub" onclick="$('ov').classList.remove('open')">닫기</button><button data-p="${esc(path)}" data-n="${esc(name)}" onclick="fDown(this.dataset.p,this.dataset.n)">⬇ 다운로드</button></div>`;
+  $('ov').classList.add('open');
+}
+$('ov').addEventListener('click', e => { if (e.target.id === 'ov') $('ov').classList.remove('open'); });
+async function fDown(path, name) {
+  const r = await sb.storage.from(BUCKET).createSignedUrl(path, 600, { download: name || true });
+  if (r.error) return msg('내려받을 수 없습니다: ' + r.error.message, 'err');
+  const a = document.createElement('a'); a.href = r.data.signedUrl; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+}
+async function fAll(id) {
+  const r = LIST.find(x => x.id === id); if (!r) return;
+  for (const f of r.send_files || []) { await fDown(f.path, f.name); await new Promise(ok => setTimeout(ok, 700)); }
+}
+
+init();
+</script>
+</body>
+</html>

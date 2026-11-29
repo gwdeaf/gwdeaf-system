@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<script>/* 이 홈 화면이 다른 화면(iframe) 안에 잘못 열리면 겹쳐 보이지 않게 멈추고, 바깥 화면에 알려 다시 불러오게 함 */
+(function(){ try { if (window.self !== window.top && window.top.location.origin === location.origin) { document.documentElement.style.display = 'none'; window.top.postMessage({ type:'nested-home' }, location.origin); if (window.stop) window.stop(); } } catch(e){} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>강원특별자치도농아인협회 통합 업무시스템</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -677,11 +679,14 @@ function renderNav(){
   if (isAttAdmin()) h += kidHtml('att', true, 'trip', '출장 대장');
   h += topHtml('car:s:', '🚗', '차량운행일지', "go('car')");   // 지회 직원 누구나
   var bookMgr = ME.role === 'admin' || (ME.is_hq && hasPerm('book.manage'));
-  if (hasPerm('edu.') || bookMgr) {
+  var charMgr = ME.role === 'admin' || (ME.is_hq && hasPerm('char.manage'));
+  if (hasPerm('edu.') || bookMgr || charMgr) {
     h += grpHtml('📚', '수어교육관리');
     if (hasPerm('edu.')) [['dash','대시보드'],['courses','강좌'],['apply','접수·강사비'],['report','보고·통계'],['files','자료요청']].forEach(function(k){ if (EDU_HIDE.indexOf(k[0]) < 0) { var kh = kidHtml('edu', false, k[0], k[1]); if (k[0] === 'courses') kh = kh.replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="edu-badge"></span></a>'); h += kh; } });
     if (!ME.is_hq) h += kidHtml('book', false, 'order', '교재 주문');   // 도협회는 주문 관리만
     if (bookMgr) h += kidHtml('book', false, 'admin', '교재 주문 관리').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="book-badge"></span></a>');
+    if (!ME.is_hq && hasPerm('edu.')) h += kidHtml('char', false, 'apply', '수어캐릭터 신청').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="char-badge"></span></a>');   // 지회
+    if (ME.is_hq && charMgr) h += kidHtml('char', false, 'admin', '수어캐릭터 관리').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="char-badge"></span></a>');   // 도협회 담당
   }
   h += grpHtml('📝', '공문 작성') + kidHtml('doc', false, 'write', '문서 작성') + kidHtml('doc', false, 'recv', '받은 문서 (도↔시군)').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="docr-badge"></span></a>') + kidHtml('doc', false, 'sent', '보낸 문서 (도↔시군)') + kidHtml('doc', false, 'ledger', '발송 대장') + kidHtml('doc', false, 'rledger', '수신 대장');
   h += grpHtml('🤟', '수어통역') + kidHtml('interp', false, 'log', '통역일지') + kidHtml('interp', false, 'counsel', '상담일지')
@@ -764,8 +769,8 @@ function wlMark(t){ document.querySelectorAll('#wltabs button').forEach(function
 function wlDate(v){ try { $('frame').contentWindow.postMessage({ type: 'wl-date', date: v }, location.origin); } catch(e){} }
 function toggleSide(){ $('side').classList.toggle('open'); $('scrim').classList.toggle('open'); }
 function closeSide(){ $('side').classList.remove('open'); $('scrim').classList.remove('open'); }
-var SUBAPP = { book:'/book/', doc:'/doc/', interp:'/interp/', worklog:'/worklog/', acct:'/acct/', cert:'/cert/', perf:'/perf/' };
-var SUBDEF = { book:'order', doc:'write', interp:'log', worklog:'write', acct:'prop', cert:'issue', perf:'dash' };   // 하위 메뉴 없이 열면 첫 메뉴
+var SUBAPP = { book:'/book/', char:'/char/', doc:'/doc/', interp:'/interp/', worklog:'/worklog/', acct:'/acct/', cert:'/cert/', perf:'/perf/' };
+var SUBDEF = { book:'order', char:'apply', doc:'write', interp:'log', worklog:'write', acct:'prop', cert:'issue', perf:'dash' };   // 하위 메뉴 없이 열면 첫 메뉴
 function go(kind, tab, adm){
   tab = tab || ''; adm = !!adm; closeSide();
   $('view-prep').classList.add('hide');
@@ -895,7 +900,7 @@ function pvShow(kind, tab, adm){
   markNav(); window.scrollTo(0, 0);
 }
 function fromHash(){
-  var m = /^#(att|car|edu|book|doc|interp|worklog|acct|cert|member|access)(-admin)?(?:\/(.+))?$/.exec(location.hash || ''); if (!m) return false;
+  var m = /^#(att|car|edu|book|char|doc|interp|worklog|acct|cert|member|access)(-admin)?(?:\/(.+))?$/.exec(location.hash || ''); if (!m) return false;
   if (m[1] === 'edu' && !hasPerm('edu.')) return false;
   go(m[1], m[3] ? decodeURIComponent(m[3]) : '', !!m[2]); return true;
 }
@@ -970,6 +975,12 @@ window.addEventListener('message', function(e){
   if (e.origin !== location.origin) return;
   var d = e.data || {};
   if (d.type === 'wl-view' && e.source === $('frame').contentWindow) { HELPTAB = 'worklog:' + (d.view === 'writer' ? 'write' : d.view); wlMark(d.view); if (d.date && document.activeElement !== $('wl-date')) $('wl-date').value = d.date; $('wl-st').textContent = d.status || ''; return; }
+  if (d.type === 'nested-home' && e.source === $('frame').contentWindow) {   // 안쪽 화면에 홈이 겹쳐 열린 경우
+    var pk = String(FR.key || '').split(':'), ptab = FR.tab || ''; FR.key = '';
+    if (pk[0] && !window._nestTry) { window._nestTry = 1; setTimeout(function(){ window._nestTry = 0; }, 30000); go(pk[0], ptab, pk[1] === 'a'); }
+    else { $('frame').src = 'about:blank'; go('home'); toast('화면을 불러오지 못했어요. 메뉴를 다시 눌러 주세요.'); }
+    return;
+  }
   if (d.type === 'att-ready' && e.source === $('frame').contentWindow) {
     FR.ready = true; $('floading').classList.add('hide');
     if (FR.tab !== FR.loadedGo) { FR.loadedGo = FR.tab; e.source.postMessage({ type:'att-go', tab:FR.tab }, location.origin); }
@@ -999,6 +1010,7 @@ window.addEventListener('message', function(e){
   if (d.type === 'doc-badge' && e.source === $('frame').contentWindow) { docBadge(); return; }
   if (d.type === 'edu-badge' && e.source === $('frame').contentWindow) { eduBadge(); return; }
   if (d.type === 'book-badge' && e.source === $('frame').contentWindow) { bookBadgeSet(d.n); return; }
+  if (d.type === 'char-badge' && e.source === $('frame').contentWindow) { charBadgeSet(d.n); return; }
   if (d.type === 'nav-go' && e.source === $('frame').contentWindow && d.kind) { go(d.kind, d.tab || '', !!d.adm); return; }
   if (d.type === 'edu-tab' && e.source === $('frame').contentWindow && FR.key === 'edu:s') {
     if (!document.querySelector('#nav [data-id="' + mid('edu', false, d.tab) + '"]')) return;
@@ -1084,14 +1096,16 @@ function setPunch(t){
   $('punch').innerHTML = row('🟢 출근', t.in) + row('🔴 퇴근', t.out) + (t.trip ? row('🚗 출장', t.trip, '#1e40af') : '')
     + (PUNCH_STD ? '<div class="mute" style="margin-top:8px">내 기준 시각 — 출근 ' + esc(PUNCH_STD.in) + ' · 퇴근 ' + esc(PUNCH_STD.out) + '</div>' : '');
 }
-var CHEER = [["오늘도 한 걸음, 충분히 잘하고 있어요.", "One step today is enough. You're doing great."], ["작은 일도 정성껏, 그게 큰 힘이 됩니다.", "Small things done with care add up to great things."], ["오늘의 수고가 누군가의 하루를 밝혀요.", "Your effort today brightens someone's day."], ["천천히 가도 괜찮아요. 멈추지만 않으면 돼요.", "It's okay to go slowly, as long as you keep going."], ["당신의 손끝에서 소통이 시작됩니다.", "Communication begins at your fingertips."], ["힘든 날도 지나가요. 오늘도 응원해요.", "Hard days pass too. Cheering for you today."], ["웃으며 시작하면 하루가 가벼워져요.", "Start with a smile and the day feels lighter."], ["완벽보다 꾸준함이 더 멀리 갑니다.", "Consistency goes further than perfection."], ["오늘 할 수 있는 만큼만, 그걸로 충분해요.", "Do what you can today. That's enough."], ["함께라서 더 든든한 하루예요.", "Together, today feels stronger."], ["쉼도 일의 일부예요. 잠깐 숨 고르세요.", "Rest is part of the work. Take a breath."], ["당신이 있어 이 일이 빛나요.", "This work shines because of you."], ["어제보다 조금 더 나은 오늘이면 돼요.", "Just a little better than yesterday."], ["좋은 하루는 좋은 마음에서 시작돼요.", "A good day starts with a good heart."], ["오늘도 고맙습니다. 수고 많으세요.", "Thank you for today. You're working hard."], ["문제는 풀라고 있는 거예요. 할 수 있어요.", "Problems are meant to be solved. You can do it."], ["작은 친절이 큰 변화를 만들어요.", "Small kindness makes big change."], ["오늘의 나를 칭찬해 주세요.", "Give yourself some credit today."], ["한 사람의 노력이 모두의 길이 됩니다.", "One person's effort becomes everyone's path."], ["서두르지 말고, 포기하지 말고.", "Don't rush, don't give up."], ["오늘도 마음 따뜻한 하루 되세요.", "Have a warm-hearted day."], ["할 일이 많아도 하나씩이면 돼요.", "Lots to do? One thing at a time."], ["당신의 미소가 사무실을 밝혀요.", "Your smile lights up the office."], ["꾸준히 쌓은 하루가 실력이 됩니다.", "Days built steadily become skill."], ["실수해도 괜찮아요. 배우는 중이니까요.", "Mistakes are fine. We're all learning."], ["오늘은 어제보다 더 잘될 거예요.", "Today will go better than yesterday."], ["마음을 전하는 일, 정말 멋진 일이에요.", "Connecting hearts is truly wonderful work."], ["잠깐의 여유가 더 큰 힘을 줘요.", "A moment of ease gives greater strength."], ["오늘의 노력은 반드시 돌아와요.", "Today's effort always comes back to you."], ["기대되는 하루, 즐겁게 시작해요.", "Let's start this promising day with joy."], ["당신은 생각보다 훨씬 잘하고 있어요.", "You're doing much better than you think."], ["좋은 동료가 되어 줘서 고마워요.", "Thanks for being a great colleague."], ["한 번에 하나, 차근차근 해봐요.", "One at a time, step by step."], ["오늘도 무리하지 말고 건강 챙기세요.", "Don't overdo it, take care of yourself."], ["작은 성취를 마음껏 기뻐하세요.", "Celebrate your small wins."], ["물 한 잔 마시고 힘내요!", "Drink some water and cheer up!"], ["당신의 하루를 응원합니다.", "Cheering on your day."], ["포기하지 않는 마음이 가장 큰 재능이에요.", "Never giving up is the greatest talent."], ["오늘 만나는 사람에게 따뜻한 한마디를.", "Share a kind word with someone today."], ["천 리 길도 한 걸음부터예요.", "A journey of a thousand miles begins with one step."], ["오늘의 작은 시작이 내일의 큰 결과로.", "Today's small start, tomorrow's big result."], ["힘들 땐 도움을 청해도 괜찮아요.", "It's okay to ask for help."], ["당신의 수고를 모두가 알고 있어요.", "Everyone knows how hard you work."], ["밝은 생각이 밝은 하루를 만들어요.", "Bright thoughts make a bright day."], ["오늘도 나답게, 내 속도로.", "Be yourself today, at your own pace."], ["배움에는 끝이 없어 더 즐거워요.", "Learning never ends, and that's the fun."], ["함께 웃는 하루가 되길 바라요.", "Hope today is full of shared smiles."], ["어려운 일도 함께하면 가벼워져요.", "Hard things get lighter together."], ["오늘 하루도 충분히 의미 있어요.", "Today is meaningful, just as it is."], ["잘하고 있어요. 지금 이대로 좋아요.", "You're doing well. Just as you are."], ["새로운 하루, 새로운 기회예요.", "A new day is a new chance."], ["마음이 통하면 길이 열려요.", "When hearts connect, paths open."], ["오늘의 피곤함은 내일의 보람이에요.", "Today's tiredness is tomorrow's reward."], ["가끔은 하늘을 올려다봐요.", "Look up at the sky now and then."], ["당신 덕분에 오늘도 든든해요.", "Thanks to you, today feels secure."], ["긍정의 한마디가 하루를 바꿔요.", "One positive word can change a day."], ["오늘도 파이팅! 끝까지 힘내요.", "You've got this! Keep going till the end."], ["모든 노력은 흔적을 남겨요.", "Every effort leaves its mark."], ["스스로를 믿어 보세요. 충분해요.", "Believe in yourself. You're enough."], ["오늘 하루도 정말 수고했어요.", "You did a great job today."], ["오늘 하루, 나에게 다정하게.", "Be gentle with yourself today."], ["좋은 일은 생각보다 가까이 있어요.", "Good things are closer than you think."], ["커피 한 잔의 여유로 시작해요.", "Start with the ease of a cup of coffee."], ["당신의 꼼꼼함이 모두를 지켜요.", "Your care keeps everyone safe."], ["오늘도 우리 함께 잘 해봐요.", "Let's do well together today."], ["마음먹은 일, 오늘 하나만 해봐요.", "Try just one thing you've set your mind to."], ["지금 이 순간도 소중해요.", "This very moment matters too."], ["잘 쉬어야 잘 일할 수 있어요.", "Rest well to work well."], ["당신의 목소리 없는 말이 세상을 바꿔요.", "Your silent words change the world."], ["오늘 받은 고마움을 기억해요.", "Remember the thanks you received today."], ["느려도 괜찮아요, 방향이 맞으면 돼요.", "Slow is fine if the direction is right."], ["하루의 끝에 웃을 수 있기를.", "May you smile at the end of the day."], ["작은 변화가 큰 내일을 만들어요.", "Small changes make a big tomorrow."], ["오늘의 어려움은 내일의 이야기예요.", "Today's struggle is tomorrow's story."], ["당신이 하는 일은 꼭 필요한 일이에요.", "What you do truly matters."], ["기분 좋은 인사로 하루를 열어요.", "Open the day with a cheerful greeting."], ["한숨 대신 심호흡 한 번!", "Take a deep breath instead of a sigh!"], ["오늘도 성장하는 중이에요.", "You're growing today, too."], ["나를 믿는 만큼 해낼 수 있어요.", "You can achieve as much as you believe."], ["함께 일해서 즐거워요.", "It's a joy working together."], ["오늘의 계획, 가볍게 하나씩.", "Today's plan, lightly, one by one."], ["당신의 배려가 큰 힘이 돼요.", "Your thoughtfulness is a great strength."], ["비 온 뒤에 땅이 굳어요.", "After rain, the ground grows firm."], ["오늘도 무사히, 즐겁게.", "Safe and joyful today."], ["스스로에게 박수 한 번 보내요.", "Give yourself a round of applause."], ["모든 시작은 서툴러요. 괜찮아요.", "Every start is clumsy. That's okay."], ["행복은 가까운 곳에 있어요.", "Happiness is close by."], ["오늘 하루도 반짝이길 바라요.", "Hope your day sparkles."], ["당신의 열정이 모두에게 전해져요.", "Your passion reaches everyone."], ["내일의 나에게 고마운 오늘을.", "Make today one tomorrow's you will thank."]];   // 오늘의 응원 문장 [한글, 영어]
+var CHEER = [["오늘도 한 걸음, 충분히 잘하고 있어요.", "One step today is enough. You're doing great."], ["작은 일도 정성껏, 그게 큰 힘이 됩니다.", "Small things done with care add up to great things."], ["오늘의 수고가 누군가의 하루를 밝혀요.", "Your effort today brightens someone's day."], ["천천히 가도 괜찮아요. 멈추지만 않으면 돼요.", "It's okay to go slowly, as long as you keep going."], ["당신의 손끝에서 소통이 시작됩니다.", "Communication begins at your fingertips."], ["힘든 날도 지나가요. 오늘도 응원해요.", "Hard days pass too. Cheering for you today."], ["웃으며 시작하면 하루가 가벼워져요.", "Start with a smile and the day feels lighter."], ["완벽보다 꾸준함이 더 멀리 갑니다.", "Consistency goes further than perfection."], ["오늘 할 수 있는 만큼만, 그걸로 충분해요.", "Do what you can today. That's enough."], ["함께라서 더 든든한 하루예요.", "Together, today feels stronger."], ["쉼도 일의 일부예요. 잠깐 숨 고르세요.", "Rest is part of the work. Take a breath."], ["당신이 있어 이 일이 빛나요.", "This work shines because of you."], ["어제보다 조금 더 나은 오늘이면 돼요.", "Just a little better than yesterday."], ["좋은 하루는 좋은 마음에서 시작돼요.", "A good day starts with a good heart."], ["오늘도 고맙습니다. 수고 많으세요.", "Thank you for today. You're working hard."], ["문제는 풀라고 있는 거예요. 할 수 있어요.", "Problems are meant to be solved. You can do it."], ["작은 친절이 큰 변화를 만들어요.", "Small kindness makes big change."], ["오늘의 나를 칭찬해 주세요.", "Give yourself some credit today."], ["한 사람의 노력이 모두의 길이 됩니다.", "One person's effort becomes everyone's path."], ["서두르지 말고, 포기하지 말고.", "Don't rush, don't give up."], ["오늘도 마음 따뜻한 하루 되세요.", "Have a warm-hearted day."], ["할 일이 많아도 하나씩이면 돼요.", "Lots to do? One thing at a time."], ["당신의 미소가 사무실을 밝혀요.", "Your smile lights up the office."], ["꾸준히 쌓은 하루가 실력이 됩니다.", "Days built steadily become skill."], ["실수해도 괜찮아요. 배우는 중이니까요.", "Mistakes are fine. We're all learning."], ["오늘은 어제보다 더 잘될 거예요.", "Today will go better than yesterday."], ["마음을 전하는 일, 정말 멋진 일이에요.", "Connecting hearts is truly wonderful work."], ["잠깐의 여유가 더 큰 힘을 줘요.", "A moment of ease gives greater strength."], ["오늘의 노력은 반드시 돌아와요.", "Today's effort always comes back to you."], ["기대되는 하루, 즐겁게 시작해요.", "Let's start this promising day with joy."], ["당신은 생각보다 훨씬 잘하고 있어요.", "You're doing much better than you think."], ["좋은 동료가 되어 줘서 고마워요.", "Thanks for being a great colleague."], ["한 번에 하나, 차근차근 해봐요.", "One at a time, step by step."], ["오늘도 무리하지 말고 건강 챙기세요.", "Don't overdo it, take care of yourself."], ["작은 성취를 마음껏 기뻐하세요.", "Celebrate your small wins."], ["물 한 잔 마시고 힘내요!", "Drink some water and cheer up!"], ["당신의 하루를 응원합니다.", "Cheering on your day."], ["포기하지 않는 마음이 가장 큰 재능이에요.", "Never giving up is the greatest talent."], ["오늘 만나는 사람에게 따뜻한 한마디를.", "Share a kind word with someone today."], ["천 리 길도 한 걸음부터예요.", "A journey of a thousand miles begins with one step."], ["오늘의 작은 시작이 내일의 큰 결과로.", "Today's small start, tomorrow's big result."], ["힘들 땐 도움을 청해도 괜찮아요.", "It's okay to ask for help."], ["당신의 수고를 모두가 알고 있어요.", "Everyone knows how hard you work."], ["밝은 생각이 밝은 하루를 만들어요.", "Bright thoughts make a bright day."], ["오늘도 나답게, 내 속도로.", "Be yourself today, at your own pace."], ["배움에는 끝이 없어 더 즐거워요.", "Learning never ends, and that's the fun."], ["함께 웃는 하루가 되길 바라요.", "Hope today is full of shared smiles."], ["어려운 일도 함께하면 가벼워져요.", "Hard things get lighter together."], ["오늘 하루도 충분히 의미 있어요.", "Today is meaningful, just as it is."], ["잘하고 있어요. 지금 이대로 좋아요.", "You're doing well. Just as you are."], ["새로운 하루, 새로운 기회예요.", "A new day is a new chance."], ["마음이 통하면 길이 열려요.", "When hearts connect, paths open."], ["오늘의 피곤함은 내일의 보람이에요.", "Today's tiredness is tomorrow's reward."], ["가끔은 하늘을 올려다봐요.", "Look up at the sky now and then."], ["당신 덕분에 오늘도 든든해요.", "Thanks to you, today feels secure."], ["긍정의 한마디가 하루를 바꿔요.", "One positive word can change a day."], ["오늘도 파이팅! 끝까지 힘내요.", "You've got this! Keep going till the end."], ["모든 노력은 흔적을 남겨요.", "Every effort leaves its mark."], ["스스로를 믿어 보세요. 충분해요.", "Believe in yourself. You're enough."], ["오늘 하루도 정말 수고했어요.", "You did a great job today."], ["오늘 하루, 나에게 다정하게.", "Be gentle with yourself today."], ["좋은 일은 생각보다 가까이 있어요.", "Good things are closer than you think."], ["커피 한 잔의 여유로 시작해요.", "Start with the ease of a cup of coffee."], ["당신의 꼼꼼함이 모두를 지켜요.", "Your care keeps everyone safe."], ["오늘도 우리 함께 잘 해봐요.", "Let's do well together today."], ["마음먹은 일, 오늘 하나만 해봐요.", "Try just one thing you've set your mind to."], ["지금 이 순간도 소중해요.", "This very moment matters too."], ["잘 쉬어야 잘 일할 수 있어요.", "Rest well to work well."], ["당신의 목소리 없는 말이 세상을 바꿔요.", "Your silent words change the world."], ["오늘 받은 고마움을 기억해요.", "Remember the thanks you received today."], ["느려도 괜찮아요, 방향이 맞으면 돼요.", "Slow is fine if the direction is right."], ["하루의 끝에 웃을 수 있기를.", "May you smile at the end of the day."], ["작은 변화가 큰 내일을 만들어요.", "Small changes make a big tomorrow."], ["오늘의 어려움은 내일의 이야기예요.", "Today's struggle is tomorrow's story."], ["당신이 하는 일은 꼭 필요한 일이에요.", "What you do truly matters."], ["기분 좋은 인사로 하루를 열어요.", "Open the day with a cheerful greeting."], ["한숨 대신 심호흡 한 번!", "Take a deep breath instead of a sigh!"], ["오늘도 성장하는 중이에요.", "You're growing today, too."], ["나를 믿는 만큼 해낼 수 있어요.", "You can achieve as much as you believe."], ["함께 일해서 즐거워요.", "It's a joy working together."], ["오늘의 계획, 가볍게 하나씩.", "Today's plan, lightly, one by one."], ["당신의 배려가 큰 힘이 돼요.", "Your thoughtfulness is a great strength."], ["비 온 뒤에 땅이 굳어요.", "After rain, the ground grows firm."], ["오늘도 무사히, 즐겁게.", "Safe and joyful today."], ["스스로에게 박수 한 번 보내요.", "Give yourself a round of applause."], ["모든 시작은 서툴러요. 괜찮아요.", "Every start is clumsy. That's okay."], ["행복은 가까운 곳에 있어요.", "Happiness is close by."], ["오늘 하루도 반짝이길 바라요.", "Hope your day sparkles."], ["당신의 열정이 모두에게 전해져요.", "Your passion reaches everyone."], ["내일의 나에게 고마운 오늘을.", "Make today one tomorrow's you will thank."], ["오늘 내 손이 누군가의 귀가 됩니다.", "Today, my hands become someone's ears."], ["작은 쉼표가 긴 문장을 완성해요.", "Small pauses complete long sentences."], ["꽃은 하루아침에 피지 않아요.", "Flowers don't bloom overnight."], ["오늘도 서로의 언어가 되어 줘요.", "Let's be each other's language today."], ["천천히 정확하게, 그게 진짜 빠른 길이에요.", "Slow and accurate is the real fast way."], ["오늘 하루 고생한 나에게 맛있는 한 끼를.", "Treat yourself to a good meal today."], ["눈을 맞추면 마음도 맞춰져요.", "When eyes meet, hearts align."], ["할 수 있다고 믿는 순간 반은 이룬 거예요.", "Believing you can is halfway there."], ["오늘의 좋은 기억 하나를 남겨 봐요.", "Keep one good memory from today."], ["당신의 하루가 누군가에게 희망이에요.", "Your day is someone's hope."]];   // 오늘의 응원 문장 [한글, 영어]
 function render(){
   var cl = chapLabel();
   $('brand-tx').innerHTML = ORG + '<br>' + (cl ? esc(cl) + ' ' : '') + '통합 업무시스템';
   document.title = ORG + (cl ? cl : '') + ' 통합 업무시스템';   // 기관명과 지회명은 띄어 쓰지 않음 (강원특별자치도농아인협회춘천시지회)
   var name = ME.name || (ME.email || '').split('@')[0];
   $('hello').innerHTML = esc(name) + ' <span style="color:var(--pri,#3b5bdb)">' + esc(ME.chapter_name || '') + '</span>';   // 예: 김유진 도협회 (부서는 옆 드롭다운)
-  var ci = Math.floor((Date.now() + 9 * 3600000) / 86400000) % CHEER.length;   // 한국 날짜 기준으로 날마다 바뀜
+  var day = Math.floor((Date.now() + 9 * 3600000) / 86400000), seed = String(ME.email || name) + ':' + day, hh = 0;   // 사람마다 다르게, 날마다 바뀜 (같은 날 같은 사람은 같은 말)
+  for (var si = 0; si < seed.length; si++) hh = (hh * 31 + seed.charCodeAt(si)) >>> 0;
+  var ci = hh % CHEER.length;
   $('cheer').innerHTML = '<b>' + esc(CHEER[ci][0]) + '</b><i>' + esc(CHEER[ci][1]) + '</i>';
   $('today').textContent = new Date().toLocaleDateString('ko-KR', { timeZone:'Asia/Seoul', year:'numeric', month:'long', day:'numeric', weekday:'long' });
   $('me-av').textContent = name.charAt(0);
@@ -1411,7 +1425,7 @@ function autoRefresh(){
 var INQ = [], INQ_CUR = null, INQ_T = null;
 async function inqBadge(){
   try { var r = await sb.rpc('inq_badge'); var n = r.data || 0, b = $('inq-badge'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } } catch(e){}
-  docBadge(); bookBadge(); eduBadge(); supBadge();
+  docBadge(); bookBadge(); charBadge(); eduBadge(); supBadge();
 }
 // 선임: 후임이 신청해서 내가 처리할 건수 (시간외 사전신청·보고 확인·대체휴무)
 var SUPN = {};   // { total, req(시간외·대체휴무), sisu(시수·병가 시간), alt(대체시수) }
@@ -1428,6 +1442,8 @@ async function eduBadge(){ var b = $('edu-badge'); if (!b) return; try { var r =
 var BOOKN = 0;
 function bookBadgeSet(n){ BOOKN = n || 0; var b = $('book-badge'); if (b) { b.textContent = BOOKN; b.classList.toggle('hide', !BOOKN); } }
 async function bookBadge(){ if (!$('book-badge')) return; try { var r = await sb.rpc('book_badge'); bookBadgeSet(r.data || 0); } catch(e){} }
+function charBadgeSet(n){ var b = $('char-badge'); if (b) { b.textContent = n || 0; b.classList.toggle('hide', !n); } }
+async function charBadge(){ if (!$('char-badge')) return; try { var r = await sb.rpc('char_badge'); charBadgeSet(r.data || 0); } catch(e){} }
 async function docBadge(){
   var b = $('docr-badge'); if (!b) return;
   try { var r = await sb.rpc('doc_recv_badge'); var n = r.data || 0; b.textContent = n; b.classList.toggle('hide', !n); } catch(e){}
@@ -1740,6 +1756,7 @@ function mgrCatalog(){
     { id:'acct', ic:'💰', l:'회계 집행 현황', ok: hasPerm('acct.'), go: function(){ go('acct', 'status'); } },
     { id:'doc', ic:'📝', l:'공문 대장', ok: true, go: function(){ go('doc', 'ledger'); } },
     { id:'book', ic:'📦', l:'교재 주문 관리', ok: ME.role === 'admin' || (ME.is_hq && hasPerm('book.manage')), go: function(){ go('book', 'admin'); } },
+    { id:'char', ic:'🧸', l:'수어캐릭터 관리', ok: ME.role === 'admin' || (ME.is_hq && hasPerm('char.manage')), go: function(){ go('char', 'admin'); } },
     { id:'inq', ic:'💬', l:'문의함', ok: true, go: function(){ go('inq'); } }
   ].filter(function(x){ return x.ok; });
 }

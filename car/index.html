@@ -259,6 +259,21 @@ body.pc .head{margin-bottom:6px}
 <body>
 <div id="app"></div>
 <a id="homeFab" href="/" style="position:fixed;right:12px;bottom:12px;z-index:60;background:#fff;color:#2f5bd6;border:1px solid #dfe3ee;border-radius:22px;padding:9px 14px;font-weight:700;font-size:calc(14px * var(--k));text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.12)">🏠 업무 홈</a>
+<style>/* 휴대폰 화면 맞춤 (관리자 화면) */
+@media (max-width:640px){
+  .side{flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .side::-webkit-scrollbar{display:none}
+  .side button{padding:8px 12px;font-size:14px;flex:0 0 auto}
+  .cfghead{flex-direction:column;align-items:stretch;gap:8px}
+  .cfghead>div:first-child{width:100%}
+  .hbtns,.cont.t-log .hbtns{flex-wrap:wrap;justify-content:flex-start}
+  .hbtns>*{flex:0 0 auto}
+  .tb{display:block;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch}
+  .tb td,.tb th{padding:8px 8px}
+  .mprev{display:none}   /* 정비 관리대장 미리보기는 휴대폰에서 숨김 ([목록 인쇄]는 그대로 됨) */
+  #printArea:not(.mprev){overflow-x:auto}
+}
+</style>
 <style>@media print{#homeFab{display:none!important}}</style>
 <div class="toast" id="toast"></div>
 
@@ -1083,7 +1098,7 @@ function adminMaintView(){
   <table class="tb"><tr><th>차량</th><th>일시</th><th>구분</th><th>정비소</th><th>담당</th><th>주행거리(km)</th><th>비용(원)</th><th>내용</th><th></th></tr>
   ${rows.map(m=>`<tr><td>${esc(m.car)}</td><td>${esc(m.date)}</td><td>${esc(m.kind)}</td><td>${esc(m.shop)}</td><td>${esc(m.who)}</td><td>${esc(nf(m.km))}</td><td>${esc(nf(m.cost))}</td><td>${esc(m.memo)}</td><td><button class="mini" onclick="maintEdit('${esc(m.id)}')">수정</button></td></tr>`).join("")||'<tr><td colspan="9">정비 기록이 없습니다</td></tr>'}
   </table></div>
-  <div id="printArea">${mPrintHtml(targets)}</div>`;
+  <div id="printArea" class="mprev">${mPrintHtml(targets)}</div>`;
 }
 function mPrintHtml(targets){
   return targets.map(c=>{
@@ -1159,7 +1174,7 @@ function adminCfgView(){
   ${LIST_ERR?`<div class="err" style="margin-top:6px">차량·운전자 목록을 불러오지 못했습니다: ${esc(LIST_ERR)}</div>`:''}
   ${STAFF_ERR?`<div class="err" style="margin-top:6px">직원 명단을 불러오지 못했습니다. 27번 SQL을 실행했는지 확인해 주세요. (${esc(STAFF_ERR)})</div>`:''}
   <div class="sechd"><b>➕ 추가 운전자</b><button class="addbtn" onclick="adminDraft.drivers.push({n:'',u:true});render()">+ 운전자 추가</button></div>
-  <div class="lbl">직원 명단에 없는 사람(외부 기사, 자원봉사자 등)만 추가합니다. <span style="opacity:.5">(화면 판: 11-27)</span></div>
+  <div class="lbl">직원 명단에 없는 사람(외부 기사, 자원봉사자 등)만 추가합니다. <span style="opacity:.5">(화면 판: 11-29)</span></div>
   <div class="drvgrid">${drivers.map((x,i)=>`<div class="drvcell"><input value="${esc(x.n)}" placeholder="이름" oninput="adminDraft.drivers[${i}].n=this.value"><label class="useck"><input type="checkbox" ${x.u!==false?'checked':''} onchange="adminDraft.drivers[${i}].u=this.checked"> 사용</label><button onclick="adminDel('drivers',${i})">삭제</button></div>`).join("")}</div>
   </div>`;
 }

@@ -120,8 +120,11 @@ function showApply() {
     <label class="f">사용 목적 *</label><textarea id="a-purpose" rows="3" maxlength="1000" placeholder="예) 2026 수어문화제 홍보 포스터 및 현수막">${esc(r.purpose || '')}</textarea>
     <div class="grid2"><div><label class="f">사용 기간 (시작) *</label><input id="a-from" type="date" value="${esc(ymd(r.use_from))}"></div>
       <div><label class="f">사용 기간 (끝) *</label><input id="a-to" type="date" value="${esc(ymd(r.use_to))}"></div></div>
+    <label class="f">파일 첨부 <span class="hint">(선택 · 기획안, 시안, 참고 이미지 등 · 한 파일 20MB까지)</span></label>
+    <input type="file" multiple onchange="pickAdd('a',this)"><div id="pk-a"></div>
     <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button id="a-go" onclick="doSubmit()">📨 제출</button>${r.id ? '<button class="sub" onclick="EDIT=null;go(\'my\')">취소</button>' : ''}</div>
     <div class="hint" style="margin-top:8px">제출하면 도협회 캐릭터 담당 직원에게 전달됩니다. 파일이 오면 <b>신청 내역</b>에서 받을 수 있습니다.</div></div>`;
+  PICK.a = (r.req_files || []).map(f => Object.assign({}, f)); pickDraw('a');
   const cnt = () => { $('a-cnt').textContent = '총 ' + linesOf($('a-chars').value).length + '개'; };
   $('a-chars').addEventListener('input', cnt); cnt();
 }
@@ -132,8 +135,14 @@ async function doSubmit() {
   if (!p.use_from || !p.use_to) return msg('사용 기간을 골라 주세요.', 'err');
   if (p.use_to < p.use_from) return msg('사용 기간의 끝 날짜가 시작 날짜보다 빠릅니다.', 'err');
   $('a-go').disabled = true;
-  try { await rpc('char_submit', { p }); EDIT = null; await refreshBadge(); go('my'); msg('제출했습니다. 도협회 담당자에게 전달되었습니다. (캐릭터 ' + chars.length + '개)', 'ok'); }
-  catch (e) { msg(e.message, 'err'); $('a-go').disabled = false; }
+  let r;
+  try { r = await rpc('char_submit', { p }); } catch (e) { msg(e.message, 'err'); $('a-go').disabled = false; return; }
+  let warn = '';
+  if ((PICK.a || []).length || (EDIT && (EDIT.req_files || []).length)) {   // 번호가 생긴 뒤 그 번호 폴더에 파일을 올림
+    try { $('a-go').textContent = '파일 올리는 중…'; const files = await pickUpload('a', r); await rpc('char_req_files', { p_id: r.id, p_files: files }); }
+    catch (e) { warn = ' 다만 파일 첨부는 실패했습니다(' + e.message + '). 신청 내역에서 [고치기]로 다시 첨부해 주세요.'; }
+  }
+  EDIT = null; await refreshBadge(); go('my'); msg('제출했습니다. 도협회 담당자에게 전달되었습니다. (캐릭터 ' + chars.length + '개)' + warn, warn ? 'err' : 'ok');
 }
 
 // ═════════ 공통: 신청 카드 ═════════
@@ -141,7 +150,7 @@ function reqHead(r) {
   return `<div class="top"><span class="no">#${r.id}</span>${D.me.is_hq ? `<b>${esc(r.chapter_name)}</b>` : ''}<span class="chip s-${esc(r.status)}">${esc(r.status === '반려' ? '되돌아옴' : r.status)}</span>
     <span>캐릭터 <b>${r.count}</b>개</span><span class="when">신청 ${md(r.created_at)} · ${esc(r.created_by)}</span></div>
   <dl class="kv"><dt>캐릭터</dt><dd><div class="names">${(r.chars || []).map(n => `<span>${esc(n)}</span>`).join('')}</div></dd>
-    <dt>사용 목적</dt><dd>${esc(r.purpose)}</dd><dt>사용 기간</dt><dd>${esc(ymd(r.use_from))} ~ ${esc(ymd(r.use_to))}</dd></dl>
+    <dt>사용 목적</dt><dd>${esc(r.purpose)}</dd><dt>사용 기간</dt><dd>${esc(ymd(r.use_from))} ~ ${esc(ymd(r.use_to))}</dd>${(r.req_files || []).length ? `<dt>첨부</dt><dd>${fileChips(r.req_files)}</dd>` : ''}</dl>
   ${r.return_reason && (r.status === '반려' || r.status === '보완요청') ? `<div class="reason">↩ ${r.status === '반려' ? '신청서 되돌림' : '결과보고 보완 요청'} (${md(r.returned_at)}): ${esc(r.return_reason)}</div>` : ''}`;
 }
 function fileChips(files) { return (files || []).length ? `<div class="files">${files.map(f => `<a class="fchip" href="#" data-p="${esc(f.path)}" data-n="${esc(f.name)}" onclick="fOpen(this.dataset.p,this.dataset.n);return false">📎 ${esc(f.name)} <span class="hint" style="margin:0">${fsize(f.size)}</span></a>`).join('')}</div>` : ''; }

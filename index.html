@@ -106,6 +106,7 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .bfbox{margin-top:8px}.bfbox>label.btn{display:inline-flex!important;width:auto!important;margin:0!important;font-weight:700}.bflist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;white-space:normal}
 .bfchip{display:inline-flex;align-items:center;gap:4px;background:#f1f5ff;border:1px solid #d6e0fb;border-radius:8px;padding:4px 8px;font-size:13px;color:#1e3a8a;text-decoration:none;max-width:100%;word-break:break-all}
 .bfchip a{color:#b04a4a;text-decoration:none;font-weight:700;margin-left:2px}
+.ntpop{max-width:720px;width:94vw}.ntpop h3{word-break:break-word}.ntpop .ntb{max-height:60vh;overflow:auto;padding:4px 2px 6px;font-size:15px}.ntmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--mute);font-size:.82rem;margin:-4px 0 12px}
 .ntb .meta{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--mute);font-size:.8rem;white-space:normal}
 /* 내 근태 */
 .ring{display:flex;align-items:center;gap:16px;margin-bottom:14px}
@@ -1297,16 +1298,20 @@ async function loadNotices(){
       + (n.audience && n.audience !== 'all' ? '<span class="badge b-aud">' + esc(n.audience_label) + '</span>' : '')
       + '<span class="badge ' + (n.all ? 'b-all' : 'b-chap') + '">' + esc(n.scope) + '</span>'
       + '<span class="t">' + esc(n.title) + ((n.files || []).length ? ' 📎' : '') + '</span><span class="d">' + fmtDate(n.created_at) + '</span></div>'
-      + '<div class="ntb hide" id="nb' + i + '">' + esc(n.body || ((n.files || []).length ? '' : '(내용 없음)')) + bfLinks(n.files)
-      + '<div class="meta"><span>작성: ' + esc(n.author) + (n.start_on || n.end_on ? ' · 게시 ' + esc(n.start_on || '') + ' ~ ' + esc(n.end_on || '') : '') + '</span>'
-      + (n.can_edit ? '<button class="btn sm" onclick="openNotice(' + i + ')">수정</button><button class="btn sm red" onclick="delNotice(' + n.id + ')">삭제</button>' : '')
-      + '</div></div></div>';
+      + '</div>';
   }).join('');
   ntCount();
 }
-function toggleNotice(i){
-  $('nb' + i).classList.toggle('hide');
-  var n = NOTICES[i];
+function toggleNotice(i){   // 공지를 누르면 화면 가운데 팝업으로 보여 줌
+  var n = NOTICES[i]; if (!n) return;
+  $('modal').innerHTML = '<div class="modal ntpop"><h3>' + (n.important ? '<span class="badge b-imp">중요</span> ' : '') + esc(n.title) + '</h3>'
+    + '<div class="ntmeta"><span class="badge ' + (n.all ? 'b-all' : 'b-chap') + '">' + esc(n.scope) + '</span>'
+    + (n.audience && n.audience !== 'all' ? '<span class="badge b-aud">' + esc(n.audience_label) + '</span>' : '')
+    + '<span>' + esc(n.author) + ' · ' + fmtDate(n.created_at) + (n.start_on || n.end_on ? ' · 게시 ' + esc(n.start_on || '') + ' ~ ' + esc(n.end_on || '') : '') + '</span></div>'
+    + '<div class="ntb">' + esc(n.body || ((n.files || []).length ? '' : '(내용 없음)')) + bfLinks(n.files) + '</div>'
+    + '<div class="mfoot">' + (n.can_edit ? '<button class="btn sm" onclick="openNotice(' + i + ')">수정</button><button class="btn sm red" onclick="closeModal();delNotice(' + n.id + ')">삭제</button>' : '')
+    + '<button class="btn pri" onclick="closeModal()">닫기</button></div></div>';
+  $('modal').classList.remove('hide');
   if (ntIsNew(n)) { NREAD[n.id] = 1; var d = $('nn' + i); if (d) d.remove(); ntCount(); sb.rpc('notice_mark_read', { p_id: n.id }).then(function(){}, function(){}); }
 }
 function openNotice(i){
@@ -1329,6 +1334,9 @@ function openNotice(i){
 }
 function ntScope(){ var v = (document.querySelector('input[name=nt-sc]:checked') || {}).value; $('nt-chs').classList.toggle('hide', v !== 'pick'); }
 function closeModal(){ $('modal').classList.add('hide'); $('modal').innerHTML = ''; }
+// 공지 팝업은 바깥(어두운 곳)을 누르거나 Esc를 누르면 닫힘 (글쓰기 창은 실수로 닫히지 않게 그대로)
+document.addEventListener('click', function(e){ if (e.target === $('modal') && $('modal').querySelector('.ntpop')) closeModal(); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && $('modal') && $('modal').querySelector('.ntpop')) closeModal(); });
 /* ── 첨부 파일 (공지·문의) : Storage 'board-files' (비공개), 5개·20MB까지 ── */
 var BF_MAX = 5, BF_SIZE = 20 * 1024 * 1024, BF = {};   // BF[칸] = [{ file } 또는 이미 붙은 { path, name, size }]
 function bfSize(n){ n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
@@ -1413,7 +1421,7 @@ var AUTO_AT = Date.now();
 function autoRefresh(){
   AUTO_AT = Date.now();
   try {
-    if (!$('view-home').classList.contains('hide')) { if (!document.querySelector('#notices .ntb:not(.hide)') && $('modal').classList.contains('hide')) loadNotices(); loadBoard(); if (typeof loadCal === 'function') loadCal(); }
+    if (!$('view-home').classList.contains('hide')) { if ($('modal').classList.contains('hide')) loadNotices(); loadBoard(); if (typeof loadCal === 'function') loadCal(); }
     if ($('view-inq') && !$('view-inq').classList.contains('hide')) {
       loadInqQuiet();
       var box = $('inq-reply');   // 답글을 쓰는 중이면 글이 지워지지 않게 대화는 그대로 둠

@@ -1201,7 +1201,7 @@
       <div class="form-group"><label>직위</label><input type="text" id="trq-pos" readonly style="width:100%;background:#f5f3ee;"></div>
       <div class="form-group"><label>연락처</label><input type="text" id="trq-contact" placeholder="010-0000-0000" style="width:100%"></div>
       <div class="form-group"><label>동행자 <span class="hint">(없으면 비워 두세요)</span></label>
-        <div style="display:flex;gap:6px;"><select id="trq-pass-sel" style="flex:1;min-width:0"></select><button class="btn btn-outline btn-sm" type="button" onclick="tripAddPassenger()">+ 추가</button></div>
+        <div style="display:flex;gap:6px;"><select id="trq-pass-sel" style="flex:1;min-width:0" onchange="tripAddPassenger()"></select><button class="btn btn-outline btn-sm" type="button" onclick="tripAddPassenger()">+ 추가</button></div>
         <div id="trq-pass-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div></div>
     </div>
     <div class="form-grid tq2" style="margin-top:0.8rem;">
@@ -6278,6 +6278,7 @@ function tripRenderPassengers() {
     : '<span class="hint">동행자 없음</span>';
 }
 function submitTrip() {
+  tripAddPassenger();   // 이름을 고르고 [+ 추가]를 안 눌렀어도 동행자로 넣음
   var sel = document.getElementById('trq-pay').value;
   var pay = sel === '__etc' ? document.getElementById('trq-pay-etc').value.trim() : sel;
   var btn = document.getElementById('trq-submit-btn'); btn.disabled = true;

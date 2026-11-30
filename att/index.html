@@ -1452,6 +1452,10 @@
         <label>신청 일수 <span style="font-weight:400;color:#888;font-size:0.75rem">(자동계산)</span></label>
         <input type="text" id="leave-days" readonly style="background:#f5f3ee;color:var(--text-muted);" placeholder="날짜 선택 후 자동계산">
       </div>
+      <div class="form-group">
+        <label>잔여일수 <span style="font-weight:400;color:#888;font-size:0.75rem">(이번 휴가 뒤 남는 연차 · 신청서에 인쇄)</span></label>
+        <input type="text" id="leave-remain" readonly style="background:#eaf6ef;color:#14532d;font-weight:700;" placeholder="날짜 선택 후 자동계산">
+      </div>
     </div>
     <div class="form-grid" style="margin-top:0.8rem;">
       <div class="form-group">
@@ -4258,7 +4262,7 @@ function printHistItem(type, row) {
   var u = leaveUser, p = h.pd;
   var base = { name:u.name, position:u.position||'', dept:u.dept||'', contact:u.contact||'' };
   if (type==='휴가') {
-    printLeaveReq(Object.assign(base, { type:p.leaveType, start:p.start, end:p.end, days:p.days, reason:p.reason||'', delegate:'', date:h.date }));
+    printLeaveReq(Object.assign(base, { type:p.leaveType, start:p.start, end:p.end, days:p.days, reason:p.reason||'', delegate:p.delegate||'', remain:(p.remain === 0 || (p.remain !== '' && p.remain != null)) ? Number(p.remain) : '', date:h.date }));
   } else if (type==='시간외') {
     printOvertimeReq(Object.assign(base, { workDate:p.workDate, startT:p.startT, endT:p.endT, paidH:p.paidH, pay:Number(p.pay||0).toLocaleString(),
       content:p.content||'', date:h.date, photoUrl:p.photoUrl||'', gpsStart:p.gpsStart||'', gpsEnd:p.gpsEnd||'', gpsStartMap:p.gpsStartMap||'', gpsEndMap:p.gpsEndMap||'' }));
@@ -4633,6 +4637,8 @@ function renderLeaveApplyBalance() {
       + (left < 0 ? ' <span style="color:#c0392b;">⚠️ 남은 연차보다 많아요</span>' : '');
   }
   box.innerHTML = html;
+  var rf = document.getElementById('leave-remain');   // 신청서 '잔여일수' 칸과 같은 값
+  if (rf) rf.value = n > 0 ? fmtDays(Math.round(((laBal.remaining || 0) - (isAnnual ? n : 0)) * 1000) / 1000) + (isAnnual ? '' : ' (연차에서 안 빠짐)') : '';
 }
 function calcLeaveDaysLeave() {
   var s = document.getElementById('leave-start').value;
@@ -4675,7 +4681,7 @@ function submitLeaveReq() {
     remain: laBal ? Math.round(((laBal.remaining || 0) - (type.indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : ''
   };
   gasRunLeave('submitLeave', JSON.stringify({
-    name: leaveUser.name, leaveType: type, startDate: start, endDate: end, days, reason
+    name: leaveUser.name, leaveType: type, startDate: start, endDate: end, days, reason, delegate: delegate, remain: lastLeaveReqData.remain
   }), function(res) {
     if (res.ok) {
       showLeaveAlert('✅ 휴가가 확정되었습니다. 신청서를 출력해 주세요. (출력 창이 안 열리면 [🖨️ 출력]을 누르세요) — 낸 신청은 위쪽 <a href="#" onclick="goMyHist();return false">📋 내 신청 내역</a>에서 다시 보고 출력할 수 있습니다.', 'success', 'alert-area-leave-apply');

@@ -1415,6 +1415,7 @@
     <button type="button" class="lp-b" data-p="sisu" onclick="laPanel('sisu')">시수 <small id="la-sisu-sum"></small></button>
     <button type="button" class="lp-b" data-p="alt" onclick="laPanel('alt')">대체시수</button>
     <button type="button" class="lp-b" data-p="comp" onclick="laPanel('comp')">대체휴무</button>
+    <button type="button" class="lp-b" onclick="goMyHist()" style="margin-left:auto">📋 내 신청 내역</button>
   </div>
   <div id="lp-leave" class="lp-pane">
   <div class="card">
@@ -4266,6 +4267,8 @@ function printHistItem(type, row) {
   }
 }
 
+// 휴가(시수) 신청 화면에서 바로 '내 근태현황 › 내 신청 내역'으로
+function goMyHist() { switchTab('leave'); lvTab('hist'); try { loadLeaveHist(); } catch (e) {} }
 // ===== 내 신청 내역 로드 =====
 function loadLeaveHist() {
   if (!leaveUser) { showLeaveLoginView(); return; }
@@ -4675,7 +4678,7 @@ function submitLeaveReq() {
     name: leaveUser.name, leaveType: type, startDate: start, endDate: end, days, reason
   }), function(res) {
     if (res.ok) {
-      showLeaveAlert('✅ 휴가가 확정되었습니다. 신청서를 출력해 주세요. (출력 창이 안 열리면 [🖨️ 출력]을 누르세요)', 'success', 'alert-area-leave-apply');
+      showLeaveAlert('✅ 휴가가 확정되었습니다. 신청서를 출력해 주세요. (출력 창이 안 열리면 [🖨️ 출력]을 누르세요) — 낸 신청은 위쪽 <a href="#" onclick="goMyHist();return false">📋 내 신청 내역</a>에서 다시 보고 출력할 수 있습니다.', 'success', 'alert-area-leave-apply');
       document.getElementById('leave-submit-btn').style.display = 'none';
       document.getElementById('leave-after-submit').style.display = 'flex';
       leaveAutoAppend(lastLeaveReqData);

@@ -540,7 +540,8 @@ function lineBlock(x){
     <div class="row" style="margin:8px 0;flex-wrap:wrap">${x.ap.map((a,n)=>`<span style="flex:1;min-width:110px;display:flex;flex-direction:column;gap:2px">
         <input value="${esc(a.t)}" placeholder="직책" oninput="drafts['${k}'].ap[${n}].t=this.value;apPrev('${k}')">
         <label style="font-size:12px;color:#666;display:inline-flex;align-items:center;gap:4px;margin:0"><input type="checkbox" style="width:auto" ${a.c?"checked":""} onchange="drafts['${k}'].ap[${n}].c=this.checked;apPrev('${k}')"> 협조</label></span>`).join("")}</div>
-    <input value="${esc(x.to)}" placeholder="수신처 (예: 강원특별자치도수어통역센터장 귀하)" oninput="drafts['${k}'].to=this.value">
+    <label style="font-size:13px;font-weight:700;margin:6px 0 2px;display:block">📮 수신처 <span class="muted" style="font-weight:400">— 휴가·출장 등 신청서 맨 아래 "OOO 귀하"에 들어갑니다. 비워 두면 "기관장 귀하"로 나옵니다.</span></label>
+    <input value="${esc(x.to)}" placeholder="예) 강원도수어문화원장 귀하" oninput="drafts['${k}'].to=this.value">
     <div id="pv-${k}">${previewHTML(x.ap)}</div>
     <div class="row"><button class="btn" onclick="apSave('${k}')">저장</button>${x.saved?`<button class="btn red" onclick="apRemove('${k}')">삭제</button>`:(!basic?`<button class="btn sub" onclick="delete drafts['${k}'];linesView()">취소</button>`:"")}</div></div>`;
 }

@@ -47,6 +47,8 @@
   .print-only { display: none; }
   table.sheet { border-collapse: collapse; font-size: 13px; } table.sheet th { background: #f1f4f9; white-space: nowrap; padding: 5px; border: 1px solid #c9d1dc; }
   .cbbad { background: #fdecea !important; outline: 2px solid #e5484d; }
+  .cbpop { display: none; position: fixed; z-index: 9999; background: #fff; border: 1px solid #c9d1dc; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.12); padding: 4px; max-height: 240px; overflow: auto; font-size: 14px; }
+  .cbpop div { padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; } .cbpop div:hover, .cbpop div.on { background: #eaf0ff; color: #2f5bd6; }
   table.sheet td { border: 1px solid #c9d1dc; padding: 0; } table.sheet td.n { text-align: center; color: #888; padding: 0 4px; font-size: 12px; }
   table.sheet input { border: 0; border-radius: 0; padding: 6px 5px; min-height: 0; font-size: 13px; width: 100%; background: transparent; }
   table.sheet input:focus { outline: 2px solid #2f5bd6; background: #f5f8ff; } table.sheet tr.bad td { background: #fdecea; } button.sm { padding: 4px 8px; font-size: 12px; min-height: 0; }
@@ -288,7 +290,7 @@ function fmtDateTyping(el) {   // 1109 → 11-09, 20261109 → 2026-11-09 (타�
   el.value = v.length > 6 ? v.slice(0, 4) + '-' + v.slice(4, 6) + '-' + v.slice(6) : v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v.length > 2 ? v.slice(0, 2) + '-' + v.slice(2) : v;
 }
 function comboFix(el) {   // 칸을 벗어날 때: 목록 값으로 맞춤. 맞는 게 없으면 원래 값으로 되돌림
-  const opts = listOpts(el.getAttribute('list')), v = el.value.trim();
+  const opts = listOpts(el.dataset.list), v = el.value.trim();
   if (!v) { if (el.dataset.req === '1') el.value = el.dataset.last || opts[0] || ''; return; }
   const m = pickOpt(opts, v);
   if (m) { el.value = m; el.dataset.last = m; el.classList.remove('cbbad'); }
@@ -300,12 +302,11 @@ function comboInit() {
     const s = document.getElementById(id); if (!s || s.tagName !== 'SELECT') return;
     const opts = [...s.options].map((o) => o.value || o.textContent), cur = s.value || opts[0];
     const dl = document.createElement('datalist'); dl.id = 'cb_' + id; dl.innerHTML = opts.map((o) => `<option value="${esc(o)}">`).join('');
-    const inp = document.createElement('input'); inp.id = id; inp.className = 'combo'; inp.setAttribute('list', dl.id); inp.autocomplete = 'off';
+    const inp = document.createElement('input'); inp.id = id; inp.className = 'combo'; inp.dataset.list = dl.id; inp.autocomplete = 'off';
     inp.value = cur; inp.dataset.last = cur; inp.dataset.req = '1'; inp.placeholder = '고르거나 입력';
     inp.addEventListener('focus', () => inp.select());
     inp.addEventListener('change', () => comboFix(inp));
     inp.addEventListener('blur', () => comboFix(inp));
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); comboFix(inp); } });
     s.replaceWith(inp); inp.after(dl);
   });
   ['deafCount', 'hearingCount', 'c_people'].forEach((id) => {
@@ -320,7 +321,7 @@ function sheetCellPrep(root) {
     if (i.dataset.prep) return; i.dataset.prep = '1';
     const k = SH_KIND[i.dataset.k];
     if (k) { i.setAttribute('inputmode', 'numeric'); i.placeholder = k === 'date' ? '11-09' : k === 'time' ? '09:30' : '0'; }
-    if (i.getAttribute('list')) { i.autocomplete = 'off'; i.placeholder = '고르거나 입력'; }
+    if (i.getAttribute('list')) { i.dataset.list = i.getAttribute('list'); i.removeAttribute('list'); i.autocomplete = 'off'; i.placeholder = '고르거나 입력'; }
   });
 }
 document.addEventListener('input', (e) => {
@@ -331,14 +332,49 @@ document.addEventListener('input', (e) => {
 }, true);
 document.addEventListener('focusout', (e) => {
   const i = e.target; if (!i.closest || !i.closest('#shBody, #cshBody') || !i.dataset.k) return;
-  if (i.getAttribute('list')) comboFix(i);
+  if (i.dataset.list) comboFix(i);
   const k = SH_KIND[i.dataset.k];
   if (k === 'time' && i.value) i.value = shTime(i.value);
 });
+// 자동완성 목록: 타이핑하면 맞는 항목을 칸 아래에 보여 줌 (초성 'ㅊ'도 됨). ↑↓로 고르고 Enter, 또는 눌러서 선택
+const CBP = { el: null, box: null, items: [], i: -1 };
+function cbMatches(opts, v) {
+  v = String(v || '').trim(); if (!v) return opts.slice();
+  const lv = v.toLowerCase(), c = choseong(v), out = [];
+  const add = (o) => { if (out.indexOf(o) < 0) out.push(o); };
+  opts.forEach((o) => { if (o.toLowerCase().startsWith(lv)) add(o); });
+  opts.forEach((o) => { if (choseong(o).startsWith(c)) add(o); });
+  opts.forEach((o) => { if (o.includes(v)) add(o); });
+  return out;
+}
+function cbShow(el) {
+  if (!CBP.box) { CBP.box = document.createElement('div'); CBP.box.className = 'cbpop'; document.body.appendChild(CBP.box);
+    CBP.box.addEventListener('mousedown', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; e.preventDefault(); cbPick(b.dataset.v); }); }
+  CBP.el = el; CBP.items = cbMatches(listOpts(el.dataset.list), el.value === el.dataset.last ? '' : el.value);
+  if (!CBP.items.length) { cbHide(); return; }
+  CBP.i = el.value && el.value !== el.dataset.last ? 0 : -1;
+  CBP.box.innerHTML = CBP.items.map((o, k) => `<div data-v="${esc(o)}" class="${k === CBP.i ? 'on' : ''}">${esc(o)}</div>`).join('');
+  const r = el.getBoundingClientRect();
+  CBP.box.style.left = Math.round(r.left) + 'px'; CBP.box.style.top = Math.round(r.bottom + 2) + 'px'; CBP.box.style.minWidth = Math.round(r.width) + 'px';
+  CBP.box.style.display = 'block';
+}
+function cbHide() { if (CBP.box) CBP.box.style.display = 'none'; CBP.el = null; CBP.i = -1; }
+function cbPick(v) { const el = CBP.el; if (!el) return; el.value = v; el.dataset.last = v; el.classList.remove('cbbad'); cbHide(); el.dispatchEvent(new Event('input', { bubbles: true })); }
+document.addEventListener('focusin', (e) => { const i = e.target; if (i && i.dataset && i.dataset.list) cbShow(i); });
+document.addEventListener('input', (e) => { const i = e.target; if (i && i.dataset && i.dataset.list && CBP.el !== null && i === CBP.el || (i && i.dataset && i.dataset.list && document.activeElement === i)) cbShow(i); });
+document.addEventListener('focusout', (e) => { if (e.target === CBP.el) setTimeout(() => { if (document.activeElement !== CBP.el) cbHide(); }, 0); });
 document.addEventListener('keydown', (e) => {
-  const i = e.target; if (e.key !== 'Enter' || !i.closest || !i.closest('#shBody, #cshBody') || !i.getAttribute('list')) return;
-  e.preventDefault(); comboFix(i);
+  const i = e.target; if (!i || !i.dataset || !i.dataset.list) return;
+  const open = CBP.box && CBP.box.style.display === 'block' && CBP.el === i;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && open) {
+    e.preventDefault(); CBP.i = (CBP.i + (e.key === 'ArrowDown' ? 1 : -1) + CBP.items.length) % CBP.items.length;
+    [...CBP.box.children].forEach((d, k) => d.classList.toggle('on', k === CBP.i)); return;
+  }
+  if (e.key === 'Enter') { e.preventDefault(); if (open && CBP.i >= 0) cbPick(CBP.items[CBP.i]); else { comboFix(i); cbHide(); } return; }
+  if (e.key === 'Escape' && open) { cbHide(); return; }
+  if (e.key === 'Tab' && open && CBP.i >= 0 && i.value && i.value !== i.dataset.last) cbPick(CBP.items[CBP.i]);
 });
+window.addEventListener('scroll', () => { if (CBP.el) cbShow(CBP.el); }, true);
 ['shBody', 'cshBody'].forEach((id) => { const b = document.getElementById(id); if (b) new MutationObserver(() => sheetCellPrep(b)).observe(b, { childList: true }); });
 comboInit();
 

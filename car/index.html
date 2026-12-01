@@ -533,24 +533,103 @@ function loadTess(){
 }
 function ocrPick(id){
   const f=document.createElement("input"); f.type="file"; f.accept="image/*"; f.capture="environment";
-  f.onchange=()=>{ if(f.files[0]) ocrRun(f.files[0], id); };
+  f.onchange=()=>{ if(f.files[0]) ocrAuto(f.files[0], id); };
   f.click();
 }
-async function ocrRun(file,id){
+/* 찍자마자 바로 읽기: 사진 전체 + 가운데 부분 몇 군데를 자동으로 잘라 읽고 가장 그럴듯한 숫자를 고름.
+   직전 기록과 맞지 않을 때만 [숫자 부분 직접 골라 읽기]를 보여 줌 */
+function ocrAuto(file,id){
+  const url=URL.createObjectURL(file), img=new Image();
+  img.onload=()=>{ const W=img.naturalWidth, H=img.naturalHeight;
+    const regions=[null, {x:W*.15,y:H*.3,w:W*.7,h:H*.4}, {x:W*.1,y:H*.4,w:W*.8,h:H*.3}, {x:W*.25,y:H*.35,w:W*.5,h:H*.3}];
+    ocrRun(img,id,regions,file); };
+  img.onerror=()=>{ const m=$("#ocrMsg"); if(m) m.textContent="사진을 열지 못했습니다. 다시 찍어 주세요."; };
+  img.src=url;
+}
+/* 1) 찍은 사진에서 주행거리 숫자 부분을 상자로 고름 (상자를 끌어서 옮기고, 아래 막대로 크기 조절) */
+function ocrCrop(file,id){
+  const url=URL.createObjectURL(file), img=new Image();
+  img.onload=()=>{
+    const ov=document.createElement("div");
+    ov.style.cssText="position:fixed;inset:0;background:rgba(15,23,42,.85);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px";
+    ov.innerHTML=`<div style="color:#fff;font-size:calc(17px * var(--k));text-align:center;line-height:1.5"><b>주행거리(ODO) 숫자</b>가 노란 상자 안에 들어오게<br>상자를 끌어서 옮기고, 아래 막대로 크기를 맞추세요.</div>
+      <div id="ocW" style="position:relative;max-width:100%;max-height:60vh;touch-action:none"><img id="ocI" src="${url}" style="max-width:100%;max-height:60vh;display:block;border-radius:8px">
+      <div id="ocB" style="position:absolute;border:3px solid #facc15;box-shadow:0 0 0 9999px rgba(0,0,0,.45);border-radius:6px;cursor:move"></div></div>
+      <input type="range" id="ocS" min="15" max="100" value="55" style="width:min(420px,90vw)">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="addbtn" id="ocGo" style="width:auto;padding:0 22px">이 부분 읽기</button><button class="addbtn" id="ocAll" style="width:auto;padding:0 18px;background:#fff;color:#334155">사진 전체 읽기</button><button class="addbtn" id="ocX" style="width:auto;padding:0 18px;background:#fff;color:#334155">닫기</button></div>`;
+    document.body.appendChild(ov);
+    const W=ov.querySelector("#ocW"), I=ov.querySelector("#ocI"), B=ov.querySelector("#ocB"), S=ov.querySelector("#ocS");
+    let bx={x:0,y:0,w:0,h:0};
+    const place=()=>{ const iw=I.clientWidth, ih=I.clientHeight, w=iw*S.value/100, h=Math.min(ih, w*0.38);
+      if(!bx.w){ bx.x=(iw-w)/2; bx.y=(ih-h)/2; } else { bx.x+= (bx.w-w)/2; bx.y+=(bx.h-h)/2; }
+      bx.w=w; bx.h=h; bx.x=Math.max(0,Math.min(iw-w,bx.x)); bx.y=Math.max(0,Math.min(ih-h,bx.y));
+      Object.assign(B.style,{left:bx.x+"px",top:bx.y+"px",width:w+"px",height:h+"px"}); };
+    setTimeout(place,30); S.oninput=place;
+    let drag=null;
+    B.onpointerdown=e=>{ drag={sx:e.clientX,sy:e.clientY,x:bx.x,y:bx.y}; B.setPointerCapture(e.pointerId); };
+    B.onpointermove=e=>{ if(!drag) return; const iw=I.clientWidth, ih=I.clientHeight;
+      bx.x=Math.max(0,Math.min(iw-bx.w,drag.x+e.clientX-drag.sx)); bx.y=Math.max(0,Math.min(ih-bx.h,drag.y+e.clientY-drag.sy));
+      B.style.left=bx.x+"px"; B.style.top=bx.y+"px"; };
+    B.onpointerup=()=>{ drag=null; };
+    const close=()=>{ ov.remove(); URL.revokeObjectURL(url); };
+    ov.querySelector("#ocX").onclick=close;
+    ov.querySelector("#ocAll").onclick=()=>{ close(); ocrRun(img,id,null); };
+    ov.querySelector("#ocGo").onclick=()=>{ const k=img.naturalWidth/I.clientWidth; const r={x:bx.x*k,y:bx.y*k,w:bx.w*k,h:bx.h*k}; close(); ocrRun(img,id,r); };
+  };
+  img.src=url;
+}
+/* 2) 사진 다듬기: 고른 부분만 잘라 크게 키우고 흑백·대비 → 글자를 검게(밝은 화면) / 뒤집어서(어두운 화면) 두 가지 */
+function ocrPrep(img,r){
+  r=r||{x:0,y:0,w:img.naturalWidth,h:img.naturalHeight};
+  const scale=Math.max(1, Math.min(4, 1400/r.w)), W=Math.round(r.w*scale), H=Math.round(r.h*scale);
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d");
+  g.imageSmoothingQuality="high"; g.drawImage(img,r.x,r.y,r.w,r.h,0,0,W,H);
+  const d=g.getImageData(0,0,W,H), p=d.data, gray=new Uint8ClampedArray(W*H), hist=new Array(256).fill(0);
+  for(let i=0,k=0;i<p.length;i+=4,k++){ const v=(p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114)|0; gray[k]=v; hist[v]++; }
+  // 오츠(Otsu) 기준값으로 흑백 나누기
+  let sum=0; for(let t=0;t<256;t++) sum+=t*hist[t];
+  let sB=0,wB=0,best=0,th=128; const N=W*H;
+  for(let t=0;t<256;t++){ wB+=hist[t]; if(!wB) continue; const wF=N-wB; if(!wF) break; sB+=t*hist[t];
+    const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if(v>best){ best=v; th=t; } }
+  let dark=0; for(let k=0;k<N;k++) if(gray[k]<th) dark++;
+  const out=[];
+  [false,true].forEach(inv=>{   // 숫자가 밝은 화면(어두운 바탕)이면 뒤집어야 검은 글자가 됨
+    const o=g.createImageData(W,H), q=o.data;
+    for(let k=0,i=0;k<N;k++,i+=4){ let b=gray[k]<th?0:255; if(inv) b=255-b; q[i]=q[i+1]=q[i+2]=b; q[i+3]=255; }
+    const c2=document.createElement("canvas"); c2.width=W; c2.height=H; c2.getContext("2d").putImageData(o,0,0); out.push(c2);
+  });
+  if(dark>N/2) out.reverse();   // 어두운 부분이 많으면(밤·LCD) 뒤집은 쪽을 먼저
+  return out;
+}
+/* 3) 여러 방식으로 읽고, 직전 계기판과 비교해서 가장 그럴듯한 숫자를 고름 */
+async function ocrRun(img,id,r,file){
   const msg=$("#ocrMsg"), setMsg=t=>{ if(msg) msg.innerHTML=t; };
   setMsg("📷 계기판 숫자를 읽는 중입니다... (처음에는 조금 걸립니다)");
   try{
     await loadTess();
     const w=await Tesseract.createWorker("eng");
-    await w.setParameters({tessedit_char_whitelist:"0123456789"});
-    const {data}=await w.recognize(file);
+    const list = Array.isArray(r) ? r : [r];   // 자동 읽기는 여러 부분, 직접 고르면 한 부분
+    const votes={};
+    for(const reg of list){
+      await w.setParameters({tessedit_char_whitelist:"0123456789", tessedit_pageseg_mode: reg ? "6" : "11"});
+      const sources=ocrPrep(img,reg).concat(reg?[]:[img]);
+      for(const src of sources){
+        try{ const {data}=await w.recognize(src); (String(data.text).replace(/\s+/g," ").match(/\d{3,7}/g)||[]).forEach(n=>{ n=n.replace(/^0+(?=\d)/,""); votes[n]=(votes[n]||0)+1; }); }catch(e){}
+      }
+    }
     await w.terminate();
-    const nums=(data.text.match(/\d{3,8}/g)||[]).sort((a,b)=>b.length-a.length);
-    if(!nums.length){ setMsg("숫자를 읽지 못했습니다. 사진을 다시 찍거나 직접 입력해 주세요."); return; }
-    $("#"+id).value=nums[0];
-    $("#"+id).dataset.auto="";
-    if(id==="odoE") calc();
-    setMsg(`인식된 숫자: <b>${nums[0]}</b> · 실제 계기판과 같은지 <b>꼭 확인</b>하고, 틀리면 아래 칸에서 고쳐 주세요.`);
+    const ref = id==="odoE" ? +(tripOf(car)||{}).odoS||0 : +($("#odoS")&&$("#odoS").defaultValue)||0;
+    const maxGap = id==="odoE" ? 2000 : 5000;   // 한 번 운행·지난 기록 이후로 이보다 많이 늘 수는 없다고 봄
+    const cand=Object.keys(votes).map(n=>{ const v=+n, ok=ref ? (id==="odoE" ? v>ref : v>=ref) && v-ref<=maxGap : n.length>=4;
+      return {n, v, ok, score:(ok?100:0) + votes[n]*10 + n.length - (ref&&ok ? (v-ref)/maxGap : 0)}; }).sort((a,b)=>b.score-a.score);
+    window.__ocrFile=file||null;
+    const again = file ? ` <button class="edit" style="margin:2px" onclick="window.__ocrFile&&ocrCrop(window.__ocrFile,'${id}')">✂️ 숫자 부분 직접 골라 읽기</button>` : "";
+    if(!cand.length){ setMsg("숫자를 읽지 못했습니다. 숫자가 크게 나오게 다시 찍거나 직접 입력해 주세요."+again); return; }
+    const pick=n=>{ $("#"+id).value=n; $("#"+id).dataset.auto=""; if(id==="odoE") calc(); };
+    const top=cand[0];
+    pick(top.n);
+    const others=cand.slice(1,4).map(x=>`<button class="edit" style="margin:2px" onclick="(function(){const e=$('#${id}');e.value='${x.n}';e.dataset.auto='';${id==="odoE"?"calc();":""}})()">${(+x.n).toLocaleString()}</button>`).join("");
+    setMsg(`인식된 숫자: <b>${(+top.n).toLocaleString()}</b>${top.ok||!ref?"":` <span style="color:#dc2626">(${ref?"직전 계기판 "+ref.toLocaleString()+"km와 맞지 않습니다":""})</span>`} · 실제 계기판과 같은지 <b>꼭 확인</b>하세요.${others?`<br>다른 후보: ${others}`:""}${(!top.ok&&ref)?"<br>"+again:""}`);
   }catch(e){ setMsg(e.message||"숫자를 읽지 못했습니다. 직접 입력해 주세요."); }
 }
 

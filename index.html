@@ -262,6 +262,12 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .nform .chlist{max-height:160px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-top:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:2px 10px}
 .nform .chlist label{display:flex;align-items:center;gap:6px;font-size:.86rem;font-weight:500;margin:0}
 .nform .chlist input{width:auto}
+.b-poll{background:#efe9ff;color:#6a3fd1}.b-poll.done{background:var(--ok-soft);color:var(--ok)}.b-poll.end{background:#eef0f4;color:var(--mute)}
+.pollbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px}.pollbox.hide{display:none}.pollbox .popt{display:flex;gap:6px;margin-top:6px}.pollbox .popt input{flex:1}
+.pv{border:1px solid var(--line);border-radius:12px;padding:12px;margin:4px 0 8px}.pv h4{margin:0 0 4px;font-size:.95rem}.pv .pvm{color:var(--mute);font-size:.8rem;margin-bottom:8px}
+.pvo{position:relative;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-top:6px;cursor:pointer;overflow:hidden;font-size:.92rem}
+.pvo.sel{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri) inset}.pvo .bar{position:absolute;left:0;top:0;bottom:0;background:var(--pri-soft);z-index:0}.pvo>*:not(.bar){position:relative;z-index:1}.pvo .n{margin-left:auto;font-weight:700;color:var(--pri);white-space:nowrap}
+.pvo.off{cursor:default}.pvo .who{display:block;color:var(--mute);font-size:.76rem;font-weight:400}
 .nform .radios{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}.nform .radios label{display:flex;align-items:center;gap:5px;font-weight:500;margin:0}.nform .radios input{width:auto}
 #frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
 .floading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--mute);font-weight:600;z-index:2}
@@ -693,6 +699,7 @@ function renderNav(){
   h += grpHtml('🤟', '수어통역') + kidHtml('interp', false, 'log', '통역일지') + kidHtml('interp', false, 'counsel', '상담일지')
     + (['interp.view', 'interp.report', 'interp.review'].some(function(k){ return (ME.perms || []).indexOf(k) >= 0; }) ? kidHtml('interp', false, 'stats', '통계') : '');
   h += grpHtml('📒', '업무일지') + kidHtml('worklog', false, 'write', '업무일지 작성') + kidHtml('worklog', false, 'print', '업무일지 인쇄');
+  h += topHtml('card:s:', '📇', '내 명함', "go('card')");   // 직원 누구나: 명함 만들기·보내기
   if (hasPerm('acct.')) h += grpHtml('💰', '회계') + kidHtml('acct', false, 'prop', '품의') + kidHtml('acct', false, 'res', '결의') + kidHtml('acct', false, 'cash', '출납부') + kidHtml('acct', false, 'ledger', '원장') + kidHtml('acct', false, 'bank', '통장 내역') + kidHtml('acct', false, 'status', '집행 현황');
   if (hasPerm('perf.')) {   // 사업실적 (회원명단은 회원관리와 같은 자료)
     h += grpHtml('📈', '사업실적');
@@ -817,7 +824,7 @@ function go(kind, tab, adm){
   } else {
     var url = SUBAPP[kind] ? SUBAPP[kind] + '?embed=1&go=' + encodeURIComponent(tab)
       : kind === 'att' ? '/att/?embed=1&mode=' + (adm ? 'admin' : 'staff') + '&go=' + encodeURIComponent(tab)
-      : kind === 'car' ? '/car/?embed=1' + (adm ? '&admin=1' : '') : kind === 'edu' ? '/edu/?embed=1' : kind === 'doc' ? '/doc/?embed=1' : kind === 'interp' ? '/interp/?embed=1' : kind === 'worklog' ? '/worklog/?embed=1' : kind === 'acct' ? '/acct/?embed=1' : kind === 'cert' ? '/cert/?embed=1' : kind === 'member' ? '/member/?embed=1' : kind === 'movie' ? '/movie/?embed=1' : kind === 'org' ? '/access.html?embed=1&view=org&go=' + encodeURIComponent(tab || 'org') : '/access.html?embed=1';
+      : kind === 'car' ? '/car/?embed=1' + (adm ? '&admin=1' : '') : kind === 'edu' ? '/edu/?embed=1' : kind === 'doc' ? '/doc/?embed=1' : kind === 'interp' ? '/interp/?embed=1' : kind === 'worklog' ? '/worklog/?embed=1' : kind === 'acct' ? '/acct/?embed=1' : kind === 'cert' ? '/cert/?embed=1' : kind === 'member' ? '/member/?embed=1' : kind === 'card' ? '/card/?embed=1' : kind === 'movie' ? '/movie/?embed=1' : kind === 'org' ? '/access.html?embed=1&view=org&go=' + encodeURIComponent(tab || 'org') : '/access.html?embed=1';
     FR = { key:key, ready:false, tab:tab, loadedGo:tab };
     $('floading').classList.remove('hide'); fr.src = url;
   }
@@ -1286,6 +1293,7 @@ function ntCount(){
 }
 async function loadNotices(){
   try { var rr = await sb.rpc('notice_read_ids'); NREAD = {}; (rr.data || []).forEach(function(id){ NREAD[id] = 1; }); } catch(e){}
+  try { var pm = await sb.rpc('poll_marks'); POLLM = pm.data || {}; } catch(e){ POLLM = {}; }
   var r = await sb.rpc('list_notices', { p_limit: 30 });
   if (r.error) { $('notices').innerHTML = '<div class="empty">공지를 불러오지 못했습니다.<br>' + esc(r.error.message) + '</div>'; return; }
   NOTICES = r.data || [];
@@ -1297,6 +1305,7 @@ async function loadNotices(){
       + (n.mine_sent ? '<span class="badge b-sent">보낸 공지</span>' : '')
       + (n.audience && n.audience !== 'all' ? '<span class="badge b-aud">' + esc(n.audience_label) + '</span>' : '')
       + '<span class="badge ' + (n.all ? 'b-all' : 'b-chap') + '">' + esc(n.scope) + '</span>'
+      + pollBadge(n.id)
       + '<span class="t">' + esc(n.title) + ((n.files || []).length ? ' 📎' : '') + '</span><span class="d">' + fmtDate(n.created_at) + '</span></div>'
       + '</div>';
   }).join('');
@@ -1308,10 +1317,12 @@ function toggleNotice(i){   // 공지를 누르면 화면 가운데 팝업으로
     + '<div class="ntmeta"><span class="badge ' + (n.all ? 'b-all' : 'b-chap') + '">' + esc(n.scope) + '</span>'
     + (n.audience && n.audience !== 'all' ? '<span class="badge b-aud">' + esc(n.audience_label) + '</span>' : '')
     + '<span>' + esc(n.author) + ' · ' + fmtDate(n.created_at) + (n.start_on || n.end_on ? ' · 게시 ' + esc(n.start_on || '') + ' ~ ' + esc(n.end_on || '') : '') + '</span></div>'
-    + '<div class="ntb">' + esc(n.body || ((n.files || []).length ? '' : '(내용 없음)')) + bfLinks(n.files) + '</div>'
+    + '<div class="ntb">' + esc(n.body || ((n.files || []).length || POLLM[n.id] ? '' : '(내용 없음)')) + bfLinks(n.files) + '</div>'
+    + (POLLM[n.id] ? '<div id="ntpoll" data-id="' + n.id + '"><div class="mute" style="font-size:13px">투표를 불러오는 중...</div></div>' : '')
     + '<div class="mfoot">' + (n.can_edit ? '<button class="btn sm" onclick="openNotice(' + i + ')">수정</button><button class="btn sm red" onclick="closeModal();delNotice(' + n.id + ')">삭제</button>' : '')
     + '<button class="btn pri" onclick="closeModal()">닫기</button></div></div>';
   $('modal').classList.remove('hide');
+  if (POLLM[n.id]) pollLoad(n.id);
   if (ntIsNew(n)) { NREAD[n.id] = 1; var d = $('nn' + i); if (d) d.remove(); ntCount(); sb.rpc('notice_mark_read', { p_id: n.id }).then(function(){}, function(){}); }
 }
 function openNotice(i){
@@ -1322,6 +1333,7 @@ function openNotice(i){
     + '<label>제목</label><input type="text" id="nt-t" maxlength="100" value="' + esc(n ? n.title : '') + '">'
     + '<label>내용</label><textarea id="nt-b">' + esc(n ? n.body : '') + '</textarea>'
     + bfBox('nt', n ? (n.files || []) : [])
+    + pollForm(n)
     + (M.hq ? '<label>보는 사람</label><select id="nt-aud">' + M.audiences.map(function(a){ return '<option value="' + a.v + '"' + (a.v === aud ? ' selected' : '') + '>' + esc(a.label) + (a.v === 'all' ? '' : ' (그 업무 권한이 있는 직원만)') + '</option>'; }).join('') + '</select>'
         : '<input type="hidden" id="nt-aud" value="all">')   // 지회 공지는 우리 직원 모두에게
     + ((M.hq || M.multi) ? '<label>받는 곳</label><div class="radios">'
@@ -1331,6 +1343,7 @@ function openNotice(i){
     + '<label class="ck"><input type="checkbox" id="nt-i"' + (n && n.important ? ' checked' : '') + '> 중요 공지로 표시 (맨 위)</label>'
     + '<div class="mfoot"><button class="btn" onclick="closeModal()">취소</button><button class="btn pri" onclick="saveNotice(' + (n ? n.id : 'null') + ')">저장</button></div></div>';
   $('modal').classList.remove('hide'); bfDraw('nt');
+  if (n && POLLM[n.id]) pollFill(n.id);
 }
 function ntScope(){ var v = (document.querySelector('input[name=nt-sc]:checked') || {}).value; $('nt-chs').classList.toggle('hide', v !== 'pick'); }
 function closeModal(){ $('modal').classList.add('hide'); $('modal').innerHTML = ''; }
@@ -1404,11 +1417,101 @@ async function saveNotice(id){
   var ids = sc === 'pick' ? [].map.call(document.querySelectorAll('#nt-chs input:checked'), function(x){ return Number(x.value); }) : [];
   if (sc === 'pick' && !ids.length) { toast('받을 지회를 골라 주세요.'); return; }
   var files; try { if ((BF.nt || []).some(function(x){ return x.file; })) toast('파일을 올리는 중입니다...'); files = await bfUpload('nt'); } catch (e) { toast(e.message); return; }
+  var pp = pollRead(); if (pp && pp.err) { toast(pp.err); return; }
   var r = await sb.rpc('notice_save', { p: { id: id || '', title: t, body: $('nt-b').value, important: $('nt-i').checked, audience: $('nt-aud').value,
     scope: sc, chapter_ids: ids, start_on: $('nt-s').value, end_on: $('nt-e').value, files: files } });
   if (r.error) { if (files.uploaded.length) sb.storage.from('board-files').remove(files.uploaded).catch(function(){}); toast(r.error.message); return; }
+  var nid = r.data || id;
+  if (pp || (id && POLLM[id])) {
+    var pr = await sb.rpc('poll_save', { p_notice_id: nid, p: pp || null });
+    if (pr.error) { closeModal(); toast('공지는 저장했지만 투표는 저장하지 못했습니다: ' + pr.error.message); loadNotices(); SYSNOTE = {}; return; }
+  }
   closeModal(); toast('저장했습니다.'); loadNotices(); SYSNOTE = {};
 }
+/* ── 공지 투표: 1인 1표(마감 전까지 바꾸기 가능), 결과는 투표 후 또는 마감 후 공개 ── */
+var POLLM = {};   // {공지id: {closed, voted}}
+function pollBadge(id){
+  var m = POLLM[id]; if (!m) return '';
+  return m.closed ? '<span class="badge b-poll end">투표 마감</span>' : (m.voted ? '<span class="badge b-poll done">투표함</span>' : '<span class="badge b-poll">투표</span>');
+}
+function pollForm(n){
+  var has = !!(n && POLLM[n.id]);
+  return '<label class="ck"><input type="checkbox" id="pl-on"' + (has ? ' checked' : '') + ' onchange="$(\'pl-box\').classList.toggle(\'hide\', !this.checked)"> 🗳 투표 추가</label>'
+    + '<div class="pollbox' + (has ? '' : ' hide') + '" id="pl-box">'
+    + '<div class="mute" style="font-size:12px">항목 (2~10개)</div><div id="pl-opts">' + pollOptRow('') + pollOptRow('') + '</div>'
+    + '<button type="button" class="btn sm" style="margin-top:6px" onclick="pollAddOpt()">+ 항목 추가</button>'
+    + '<label class="ck"><input type="checkbox" id="pl-multi"> 여러 개 고를 수 있게</label>'
+    + '<label class="ck"><input type="checkbox" id="pl-anon" checked> 익명 투표 (누가 골랐는지 숨김)</label>'
+    + '<label>결과 공개</label><div class="radios"><label><input type="radio" name="pl-sr" value="vote" checked> 투표하면 바로 보기</label><label><input type="radio" name="pl-sr" value="close"> 마감 후 공개</label></div>'
+    + '<label>마감 (비우면 마감 없음)</label><input type="datetime-local" id="pl-close">'
+    + '<div class="mute" id="pl-note" style="font-size:12px;margin-top:6px"></div></div>';
+}
+function pollOptRow(v){ return '<div class="popt"><input type="text" maxlength="100" placeholder="예: 새 디자인" value="' + esc(v) + '"><button type="button" class="btn sm" onclick="this.parentNode.remove()" title="빼기">✕</button></div>'; }
+function pollAddOpt(){ var b = $('pl-opts'); if (b.children.length >= 10) { toast('항목은 10개까지입니다.'); return; } b.insertAdjacentHTML('beforeend', pollOptRow('')); }
+function pollLocal(iso){ if (!iso) return ''; var d = new Date(new Date(iso).getTime() + 9 * 3600e3); return d.toISOString().slice(0, 16); }   // 한국 시간으로 칸에 넣기
+async function pollFill(id){   // 수정할 때 기존 투표 불러오기
+  var r = await sb.rpc('poll_get', { p_notice_id: id }); var p = r.data; if (!p || !$('pl-opts')) return;
+  $('pl-opts').innerHTML = (p.options || []).map(pollOptRow).join('');
+  $('pl-multi').checked = !!p.multi; $('pl-anon').checked = !!p.anonymous;
+  var sr = document.querySelector('input[name=pl-sr][value=' + (p.show_result === 'close' ? 'close' : 'vote') + ']'); if (sr) sr.checked = true;
+  $('pl-close').value = pollLocal(p.close_at);
+  if (p.total) { $('pl-note').textContent = '이미 ' + p.total + '명이 투표했습니다. 항목·복수선택·익명은 바꿀 수 없고, 결과 공개와 마감은 바꿀 수 있습니다. 체크를 끄면 투표가 삭제됩니다.'; $('pl-anon').disabled = true; }
+}
+function pollRead(){   // 글쓰기 창의 투표 칸 → 저장할 값 (끄면 null)
+  if (!$('pl-on') || !$('pl-on').checked) return null;
+  var opts = [].map.call(document.querySelectorAll('#pl-opts input'), function(x){ return x.value.trim(); }).filter(Boolean);
+  if (opts.length < 2) return { err: '투표 항목을 2개 이상 적어 주세요.' };
+  var c = $('pl-close').value;
+  return { options: opts, multi: $('pl-multi').checked, anonymous: $('pl-anon').checked,
+    show_result: (document.querySelector('input[name=pl-sr]:checked') || {}).value || 'vote',
+    close_at: c ? c + ':00+09:00' : '' };
+}
+var PVSEL = [];
+async function pollLoad(id){
+  var r = await sb.rpc('poll_get', { p_notice_id: id }), box = $('ntpoll');
+  if (!box || String(box.dataset.id) !== String(id)) return;
+  if (r.error || !r.data) { box.innerHTML = '<div class="mute" style="font-size:13px">투표를 불러오지 못했습니다.' + (r.error ? ' ' + esc(r.error.message) : '') + '</div>'; return; }
+  PVSEL = (r.data.mine || []).slice(); pollDraw(id, r.data);
+}
+function pollDraw(id, p){
+  var box = $('ntpoll'); if (!box) return;
+  var voted = !!(p.mine && p.mine.length), open = !p.closed, total = p.total || 0;
+  var meta = (p.multi ? '여러 개 선택' : '하나만 선택') + ' · ' + (p.anonymous ? '익명' : '기명') + ' · ' + total + '명 참여'
+    + (p.close_at ? ' · ' + (p.closed ? '마감됨' : fmtDate(p.close_at) + ' ' + new Date(p.close_at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }) + ' 마감') : '')
+    + (!p.see ? ' · ' + (p.show_result === 'close' ? '결과는 마감 후 공개' : '투표하면 결과가 보여요') : '');
+  var max = Math.max.apply(null, (p.counts || [0]).concat([1]));
+  box.innerHTML = '<div class="pv"><h4>🗳 투표</h4><div class="pvm">' + meta + '</div>'
+    + (p.options || []).map(function(o, i){
+        var sel = PVSEL.indexOf(i) >= 0, cnt = p.see && p.counts ? p.counts[i] : null;
+        var pct = cnt !== null && total ? Math.round(cnt / total * 100) : 0;
+        var who = p.see && p.voters && p.voters[i] && p.voters[i].length ? '<span class="who">' + esc(p.voters[i].join(', ')) + '</span>' : '';
+        return '<div class="pvo' + (sel ? ' sel' : '') + (open ? '' : ' off') + '"' + (open ? ' onclick="pollPick(' + id + ',' + i + ',' + (p.multi ? 1 : 0) + ')"' : '') + '>'
+          + (cnt !== null ? '<span class="bar" style="width:' + (cnt / max * 100) + '%"></span>' : '')
+          + '<span>' + (p.multi ? (sel ? '☑' : '☐') : (sel ? '◉' : '○')) + '</span><span>' + esc(o) + who + '</span>'
+          + (cnt !== null ? '<span class="n">' + cnt + '명 · ' + pct + '%</span>' : '') + '</div>';
+      }).join('')
+    + (open ? '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:10px">'
+        + (voted ? '<button class="btn sm" onclick="pollSend(' + id + ',true)">투표 취소</button>' : '')
+        + '<button class="btn sm pri" onclick="pollSend(' + id + ')">' + (voted ? '다시 투표' : '투표하기') + '</button></div>' : '')
+    + '</div>';
+  box._p = p;
+}
+function pollPick(id, i, multi){
+  var k = PVSEL.indexOf(i);
+  if (multi) { if (k >= 0) PVSEL.splice(k, 1); else PVSEL.push(i); } else PVSEL = [i];
+  pollDraw(id, $('ntpoll')._p);
+}
+async function pollSend(id, cancel){
+  if (!cancel && !PVSEL.length) { toast('항목을 골라 주세요.'); return; }
+  var r = await sb.rpc('poll_vote', { p_notice_id: id, p_choice: cancel ? [] : PVSEL });
+  if (r.error) { toast(r.error.message); return; }
+  PVSEL = ((r.data && r.data.mine) || []).slice();
+  if (POLLM[id]) POLLM[id].voted = !cancel;
+  pollDraw(id, r.data); toast(cancel ? '투표를 취소했습니다.' : '투표했습니다.');
+  var i = (NOTICES || []).findIndex(function(n){ return n.id === id; });
+  if (i >= 0) { var row = document.querySelectorAll('#notices .nt')[i]; if (row) { var b = row.querySelector('.b-poll'); if (b) b.outerHTML = pollBadge(id); } }
+}
+
 async function delNotice(id){
   if (!confirm('이 공지를 삭제할까요?')) return;
   var r = await sb.rpc('delete_notice', { p_id: id });

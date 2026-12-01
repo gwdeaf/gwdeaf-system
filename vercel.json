@@ -56,6 +56,10 @@
       "destination": "/api/share?k=f&token=:token"
     },
     {
+      "source": "/c/:token",
+      "destination": "/card/view.html"
+    },
+    {
       "source": "/lib/:path*",
       "destination": "/404.html"
     }

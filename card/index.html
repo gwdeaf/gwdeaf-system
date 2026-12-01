@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 명함</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj4KPHJlY3Qgd2lkdGg9IjE5MiIgaGVpZ2h0PSIxOTIiIHJ4PSI0MiIgZmlsbD0iIzI1NjNlYiIvPgo8cmVjdCB4PSIyOSIgeT0iNTIiIHdpZHRoPSIxMzQiIGhlaWdodD0iODgiIHJ4PSIxNCIgZmlsbD0iI2ZmZiIvPgo8Y2lyY2xlIGN4PSI2NiIgY3k9Ijg0IiByPSIxMSIgZmlsbD0iIzI1NjNlYiIvPgo8cGF0aCBkPSJNNDkgMTE4di0yYTE3IDE3IDAgMCAxIDM0IDB2MnoiIGZpbGw9IiMyNTYzZWIiLz4KPHBhdGggZD0iTTk5IDg3aDQzbS00MyAyMGgzMyIgc3Ryb2tlPSIjMjU2M2ViIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4=" type="image/svg+xml">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<meta name="theme-color" content="#f3f4f6">
+<meta name="description" content="명함에서 번호를 읽고 문자로 내 명함을 보내세요.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#f3f4f6;color:#111;min-height:100vh}
+.wrap{max-width:460px;margin:0 auto;padding:20px}
+h1{font-size:1.6rem;margin:8px 0 16px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}
+h3{margin:0 0 10px;font-size:16px}
+.card{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:16px}
+.help{color:#555;font-size:14px;margin:0 0 6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:7px 10px;border:1px solid transparent;border-radius:9px;font-family:inherit;font-size:.875rem;font-weight:650;line-height:1.3;background:#1d4ed8;color:#fff;text-align:center;word-break:keep-all;cursor:pointer}
+.btn.gray{background:#fff;border-color:#cbd5e1;color:#334155}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn:not(:disabled):active{filter:brightness(.91)}
+.action-row{display:flex;align-items:stretch;gap:8px;margin-top:8px}
+.action-row>.btn{flex:1 1 0;min-width:0}
+.asset-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.asset-option>.btn{width:100%}
+.asset-current{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.asset-current>.btn,.asset-current>.photo{margin-top:6px}
+.share-help{margin:8px 0 0}
+#shareStatus:empty{display:none}
+label{display:block;font-size:14px;color:#555;margin:12px 0 4px}
+input[type=text],input[type=tel],input[type=email]{width:100%;padding:12px;font-size:17px;border:1px solid #d1d5db;border-radius:10px}
+.preview{white-space:pre-line;background:#f9fafb;border:1px dashed #cbd5e1;border-radius:12px;padding:14px;font-size:15px;line-height:1.7}
+.landscape-preview{display:block;width:100%;height:auto;aspect-ratio:1200 / 651;border-radius:12px;background:#172d6d;box-shadow:0 4px 12px rgba(37,99,235,.2)}
+.landscape-preview.white{border-radius:0;background:#fff}
+.hidden{display:none!important}
+.status{text-align:center;color:#555;padding:30px 10px;font-size:16px}
+.warn{color:#b45309;font-size:14px;min-height:18px;margin:6px 0 0}
+details{margin-top:10px;font-size:14px;color:#555}
+.ocr{font-size:12px;color:#777;white-space:pre-wrap;max-height:140px;overflow:auto;margin-top:8px}
+.bcard{position:relative;background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;border-radius:16px;padding:18px;box-shadow:0 4px 12px rgba(37,99,235,.3);overflow-wrap:anywhere}
+.bcard .row{display:flex;gap:14px;align-items:center}
+.bcard.has-logo .row{padding-right:calc(var(--logo-size) + 8px);min-height:var(--logo-size)}
+.bcard .row > div:last-child{min-width:0}
+.bcard .ph{width:72px;height:72px;object-fit:contain;flex:none}
+.bcard .nm{font-size:22px;font-weight:700}
+.bcard .nm-row{display:inline-flex;align-items:baseline;gap:.4em;white-space:nowrap}
+.bcard .tt{font-size:.62em;font-weight:500;opacity:.9}
+.bcard .co{margin-top:2px}
+.bcard .institution{font-size:17px;font-weight:650}
+.bcard .department{font-size:13px;opacity:.88}
+.bcard .org{font-size:12px;margin-top:12px;padding:10px 8px 0;border-top:1px solid rgba(255,255,255,.35);white-space:nowrap;overflow:hidden;-webkit-text-size-adjust:none;text-size-adjust:none}
+.bcard .org span{display:block;width:max-content;white-space:nowrap;transform:scale(var(--org-scale,1));transform-origin:left center}
+.bcard.t-vert .org span{position:relative;left:50%;transform:translateX(-50%) scale(var(--org-scale,1));transform-origin:center}
+.bcard .line{font-size:14px;margin-top:6px;word-break:break-all}
+.photo{display:block;width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb}
+#f_logoPreview{object-fit:contain}
+.bcard .info{flex:1;min-width:0}
+.bcard{--logo-size:56px}
+.bcard .logo{position:absolute;top:18px;right:18px;width:var(--logo-size);height:var(--logo-size);object-fit:contain}
+.bcard.t-white{background:#fff;color:#111827;border:1px solid #d1d5db;border-left:6px solid #2563eb;border-radius:0;box-shadow:none}
+.bcard.t-white .tt{color:#2563eb}
+.bcard.t-white .department{color:#4b5563}
+.bcard.t-white .org{color:#4b5563;border-top-color:#e5e7eb}
+.bcard.t-vert{max-width:280px;margin:0 auto;text-align:center}
+.bcard.t-vert .row{flex-direction:column;text-align:center}
+.bcard.t-vert .ph{width:84px;height:84px}
+.bcard.t-vert.has-logo .row{padding:calc(var(--logo-size) + 8px) 0 0}
+.tplrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tplbtn[aria-pressed="true"]{background:#eaf1ff;border-color:#2563eb;color:#1d4ed8}
+.draft-preview{margin-top:14px}
+@media(max-width:390px){.bcard{--logo-size:38px}.bcard .row{gap:9px}.bcard .ph{width:48px;height:48px}}
+.gate{text-align:center;padding:40px 16px;color:#555}.gate a{color:#1d4ed8;font-weight:700}
+.links{margin:8px 0 0;padding:0;list-style:none;font-size:13px}.links li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eef0f4}.links li .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155}.links li .s{font-size:12px;color:#64748b;white-space:nowrap}.links li.off .u{color:#9ca3af;text-decoration:line-through}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:.8rem}
+body.embed .wrap{padding-top:8px}body.embed h1{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card gate hidden" id="gate"></div>
+
+  <!-- 홈 -->
+  <section id="home">
+    <h1>📇 명함 주고받기</h1>
+    <div class="card">
+      <p class="help">상대방의 종이 명함을 찍으면 번호를 자동으로 읽어요.</p>
+      <div class="action-row">
+        <button class="btn" id="btnScan">명함 촬영</button>
+        <button class="btn gray" id="btnManual">번호 입력</button>
+        <button class="btn gray" id="btnMy">내 명함 설정</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>내 명함 미리보기</h3>
+      <div class="preview" id="myPreview"></div>
+    </div>
+    <div class="card">
+      <h3>공유 링크 관리</h3>
+      <p class="help">보낸 명함 링크는 기간 없이 계속 열려요. 더 이상 보여 주고 싶지 않으면 공유를 중지하세요.</p>
+      <ul class="links" id="linkList"><li><span class="u">불러오는 중…</span></li></ul>
+      <div class="action-row">
+        <button class="btn gray" id="btnNewLink">새 링크로 바꾸기</button>
+        <button class="btn gray" id="btnStopAll">모든 공유 중지</button>
+      </div>
+      <p class="warn" id="linkWarn" role="status"></p>
+    </div>
+  </section>
+
+  <!-- 인식 중 -->
+  <section id="scan" class="hidden">
+    <div class="card status" id="scanStatus" role="status">명함을 읽고 있어요...</div>
+    <button class="btn gray" id="btnScanManual">번호 직접 입력</button>
+  </section>
+
+  <!-- 인식 결과 -->
+  <section id="result" class="hidden">
+    <div class="card">
+      <h3>상대방 번호</h3>
+      <label for="phoneInput">인식된 번호를 확인하거나 직접 입력하세요.</label>
+      <input type="tel" id="phoneInput" autocomplete="off" placeholder="010-0000-0000">
+      <div class="action-row">
+        <button class="btn" id="btnSendLink">링크 보내기</button>
+        <button class="btn gray" id="btnCopyLink">링크 복사</button>
+        <button class="btn gray" id="btnCopyPhone">번호 복사</button>
+      </div>
+      <p class="help share-help">받는 사람은 로그인 없이 명함과 사진을 볼 수 있어요. 링크를 전달받은 사람도 열 수 있으니, 그만 보여 주려면 홈의 '공유 링크 관리'에서 중지하세요.</p>
+      <label for="cardLink" id="cardLinkLabel" hidden>명함 링크</label>
+      <input type="text" id="cardLink" readonly hidden>
+      <p class="warn" id="phoneWarn" role="status"></p>
+      <details>
+        <summary>인식된 글자 보기</summary>
+        <div class="ocr" id="ocrText"></div>
+      </details>
+    </div>
+    <div class="card">
+      <h3>보낼 내용 (내 명함)</h3>
+      <div class="preview" id="sendPreview"></div>
+      <div class="action-row">
+        <button class="btn" id="btnShareImage">이미지 공유</button>
+        <button class="btn gray" id="btnSaveImage">이미지 저장</button>
+        <button class="btn gray" id="btnSend">텍스트 문자</button>
+      </div>
+      <p class="help share-help" id="imageHelp"></p>
+      <p class="warn" id="shareStatus" role="status"></p>
+    </div>
+    <div class="action-row">
+      <button class="btn gray" id="btnRetry">다시 촬영</button>
+      <button class="btn gray" id="btnHome1">처음으로</button>
+    </div>
+  </section>
+
+  <!-- 내 명함 입력 -->
+  <section id="mycard" class="hidden">
+    <div class="card">
+      <h3>내 명함 입력</h3>
+      <p class="help">내 명함은 업무시스템에 저장돼요. 어느 기기에서 로그인해도 같은 명함이 나와요.</p>
+      <label for="f_name">이름 *</label>
+      <input type="text" id="f_name">
+      <label for="f_title">직위</label>
+      <input type="text" id="f_title">
+      <label for="f_company">기관명</label>
+      <input type="text" id="f_company">
+      <label for="f_department">부서명</label>
+      <input type="text" id="f_department" maxlength="300">
+      <label for="f_orgEn">단체명 (영문, 카드 맨 아래)</label>
+      <input type="text" id="f_orgEn" lang="en" spellcheck="false" maxlength="300">
+      <label for="f_phone">휴대폰 번호 *</label>
+      <input type="tel" id="f_phone" placeholder="010-0000-0000">
+      <label for="f_email">이메일</label>
+      <input type="email" id="f_email">
+      <div role="group" aria-labelledby="templateLabel">
+        <label id="templateLabel">명함 디자인</label>
+        <div class="tplrow">
+          <button class="btn gray tplbtn" data-tpl="blue" aria-pressed="false">A 파란 바탕</button>
+          <button class="btn gray tplbtn" data-tpl="white" aria-pressed="false">B 흰 바탕</button>
+          <button class="btn gray tplbtn" data-tpl="vert" aria-pressed="false">C 파란 세로형</button>
+          <button class="btn gray tplbtn" data-tpl="white-vert" aria-pressed="false">D 흰색 세로형</button>
+        </div>
+      </div>
+      <div class="asset-actions" role="group" aria-label="사진과 기관 로고">
+        <div class="asset-option">
+          <button class="btn gray" id="btnPickPhoto">사진 선택</button>
+          <div class="asset-current">
+            <img id="f_photoPreview" class="photo hidden" alt="내 사진 미리보기">
+            <button class="btn gray hidden" id="btnRemovePhoto">사진 제거</button>
+          </div>
+        </div>
+        <div class="asset-option">
+          <button class="btn gray" id="btnPickLogo">로고 선택</button>
+          <div class="asset-current">
+            <img id="f_logoPreview" class="photo hidden" alt="기관 로고 미리보기">
+            <button class="btn gray hidden" id="btnRemoveLogo">로고 제거</button>
+          </div>
+        </div>
+      </div>
+      <section class="draft-preview" aria-labelledby="draftPreviewLabel">
+        <h3 id="draftPreviewLabel">저장 전 미리보기</h3>
+        <div class="preview" id="draftPreview"></div>
+      </section>
+      <p class="warn" id="formWarn" role="status"></p>
+      <div class="action-row">
+        <button class="btn" id="btnSaveMy">저장</button>
+        <button class="btn gray" id="btnBackMy">돌아가기</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="photoInput" accept="image/*" class="hidden">
+<input type="file" id="logoInput" accept="image/*" class="hidden">
+
+<script>
+const transparentArtworkCache = new Map();
+
+function removeLightCardBackground(pixels, width, height) {
+  const count = width * height;
+  const isLight = index => {
+    const offset = index * 4;
+    const red = pixels[offset];
+    const green = pixels[offset + 1];
+    const blue = pixels[offset + 2];
+    return pixels[offset + 3] >= 245 && Math.min(red, green, blue) >= 228 &&
+      Math.max(red, green, blue) - Math.min(red, green, blue) <= 18;
+  };
+  const corners = [0, width - 1, count - width, count - 1];
+  if (corners.some(index => pixels[index * 4 + 3] < 245) ||
+      corners.filter(isLight).length < 2) return false;
+
+  const visited = new Uint8Array(count);
+  const queue = new Uint32Array(count);
+  let size = 0;
+  function enqueue(index) {
+    if (visited[index] || !isLight(index)) return;
+    visited[index] = 1;
+    queue[size++] = index;
+  }
+  for (let x = 0; x < width; x++) {
+    enqueue(x);
+    enqueue(count - width + x);
+  }
+  for (let y = 1; y < height - 1; y++) {
+    enqueue(y * width);
+    enqueue((y + 1) * width - 1);
+  }
+  for (let i = 0; i < size; i++) {
+    const index = queue[i];
+    const x = index % width;
+    if (x > 0) enqueue(index - 1);
+    if (x < width - 1) enqueue(index + 1);
+    if (index >= width) enqueue(index - width);
+    if (index < count - width) enqueue(index + width);
+  }
+
+  // Avoid turning nearly featureless or all-white originals into blank images.
+  if (!size || size >= count * .995) return false;
+  for (let i = 0; i < size; i++) pixels[queue[i] * 4 + 3] = 0;
+  return true;
+}
+
+function transparentCardSource(src) {
+  if (!src) return Promise.resolve('');
+  if (!transparentArtworkCache.has(src)) {
+    if (transparentArtworkCache.size >= 8) {
+      transparentArtworkCache.delete(transparentArtworkCache.keys().next().value);
+    }
+    const converted = new Promise(resolve => {
+      const image = new Image();
+      image.onerror = () => resolve(src);
+      image.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(1, 400 / Math.max(image.naturalWidth, image.naturalHeight));
+          const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+          const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          context.drawImage(image, 0, 0, width, height);
+          const data = context.getImageData(0, 0, width, height);
+          if (!removeLightCardBackground(data.data, width, height)) {
+            resolve(src);
+            return;
+          }
+          context.putImageData(data, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        } catch {
+          resolve(src);
+        }
+      };
+      image.src = src;
+    });
+    transparentArtworkCache.set(src, converted);
+  }
+  return transparentArtworkCache.get(src);
+}
+
+async function makeCardArtworkTransparent(image) {
+  const original = image.getAttribute('src');
+  const transparent = await transparentCardSource(original);
+  if (transparent && transparent !== original && image.getAttribute('src') === original) {
+    image.src = transparent;
+  }
+}
+
+function fitEnglishOrganizationLine(line) {
+  if (!line?.clientWidth) return;
+  const text = line.firstElementChild;
+  const style = getComputedStyle(line);
+  const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const available = Math.max(0, line.clientWidth - padding - 2);
+  if (!available || !text.offsetWidth) return;
+  // Measure the unscaled width so Safari's font sizing can't clip the final letters.
+  text.style.setProperty('--org-scale', Math.min(1, available / text.offsetWidth));
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* 업무시스템 로그인 공유 (anon 공개 키만. service role 키는 서버 api/card.js 에서만 씁니다) */
+const SB_URL = 'https://uamlualqqcqmpdkprjfs.supabase.co';
+const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhbWx1YWxxcWNxbXBka3ByamZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNjE0OTMsImV4cCI6MjExMDYzNzQ5M30._f4p4pfcKaYbmjKRXOPpkMo7Ydcc26oVVI6lRFYsLkY';
+const sb = supabase.createClient(SB_URL, SB_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
+let UID = '', ME = null, loadedPhoto = '', loadedLogo = '';
+const $ = id => document.getElementById(id);
+const FIELDS = ['name', 'title', 'company', 'department', 'orgEn', 'phone', 'email'];
+const DEFAULT_ORG = 'Gangwon Sign Language Culture Center';
+let myCard = loadCard({});
+let pendingPhoto = myCard.photo || '';
+let pendingLogo = myCard.logo || '';
+let pendingTpl = myCard.template;
+let scanAttempt = 0;
+let ocrScript;
+let imageSource;
+let cardImage;
+const imageName = '내-명함.png';
+
+/* ---------- 저장 ---------- */
+function loadCard(card) {
+  if (!card || typeof card !== 'object' || Array.isArray(card)) card = {};
+  const orgEn = typeof card.orgEn === 'string' ? card.orgEn :
+    typeof card.companyEnglish === 'string' ? card.companyEnglish : DEFAULT_ORG;
+  return { ...card, orgEn, template: getTemplate(card.template) };
+}
+function getTemplate(template) {
+  return ['white', 'vert', 'white-vert'].includes(template) ? template : 'blue';
+}
+/* ---------- 업무시스템에 저장 (business_cards 표 + card-assets 저장소) ---------- */
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error('사진을 읽지 못했어요.'));
+    r.readAsDataURL(blob);
+  });
+}
+async function downloadAsset(path) {
+  if (!path) return '';
+  try {
+    const { data, error } = await sb.storage.from('card-assets').download(path);
+    if (error || !data) return '';
+    return await blobToDataUrl(data);
+  } catch { return ''; }
+}
+// 사진·로고: 바뀐 경우에만 올리고, 지운 경우에는 저장소에서도 지움
+async function syncAsset(kind, dataUrl, loaded, oldPath) {
+  if (dataUrl === loaded) return oldPath || null;
+  const folder = UID + '/';
+  const remove = async () => {
+    const { data } = await sb.storage.from('card-assets').list(UID, { search: kind });
+    const names = (data || []).filter(f => f.name.indexOf(kind + '.') === 0).map(f => folder + f.name);
+    if (names.length) await sb.storage.from('card-assets').remove(names);
+  };
+  if (!dataUrl) { await remove(); return null; }
+  const isPng = /^data:image\/png/.test(dataUrl);
+  const path = folder + kind + (isPng ? '.png' : '.jpg');
+  const blob = await (await fetch(dataUrl)).blob();
+  await remove();
+  const { error } = await sb.storage.from('card-assets').upload(path, blob, { contentType: isPng ? 'image/png' : 'image/jpeg', upsert: true });
+  if (error) throw new Error((kind === 'photo' ? '사진' : '로고') + ' 올리기 실패 - ' + error.message);
+  return path;
+}
+async function saveCard(c) {
+  const { data: old } = await sb.from('business_cards').select('photo_path,logo_path').eq('user_id', UID).maybeSingle();
+  const photoPath = await syncAsset('photo', hasCardPhoto(c) ? c.photo : '', loadedPhoto, old && old.photo_path);
+  const logoPath = await syncAsset('logo', hasCardLogo(c) ? c.logo : '', loadedLogo, old && old.logo_path);
+  const row = {
+    user_id: UID, name: c.name, title: c.title || null, company: c.company || null, department: c.department || null,
+    org_en: c.orgEn || null, phone: c.phone, email: c.email || null, template: getTemplate(c.template),
+    photo_path: photoPath, logo_path: logoPath, updated_at: new Date().toISOString()
+  };
+  const { error } = await sb.from('business_cards').upsert(row, { onConflict: 'user_id' });
+  if (error) throw new Error(error.message);
+  loadedPhoto = hasCardPhoto(c) ? c.photo : '';
+  loadedLogo = hasCardLogo(c) ? c.logo : '';
+}
+function gate(html) {
+  $('gate').innerHTML = html;
+  $('gate').classList.remove('hidden');
+  ['home', 'scan', 'result', 'mycard'].forEach(s => $(s).classList.add('hidden'));
+}
+async function boot() {
+  ['home', 'scan', 'result', 'mycard'].forEach(s => $(s).classList.add('hidden'));
+  $('gate').classList.remove('hidden');
+  $('gate').textContent = '내 명함을 불러오는 중이에요…';
+  const { data: s } = await sb.auth.getSession();
+  if (!s || !s.session) { gate('업무시스템에 로그인해야 쓸 수 있어요.<br><br><a href="/" target="_top">업무 홈에서 로그인하기</a>'); return; }
+  UID = s.session.user.id;
+  try { const r = await sb.rpc('whoami'); ME = r.data; } catch { ME = null; }
+  if (!ME || !ME.ok) { gate('등록되지 않았거나 사용이 중지된 계정이에요.<br>지회 담당자에게 문의해 주세요.'); return; }
+  const { data: row, error } = await sb.from('business_cards').select('*').eq('user_id', UID).maybeSingle();
+  if (error) { gate('명함을 불러오지 못했어요.<br>' + esc(error.message)); return; }
+  if (row) {
+    const [photo, logo] = await Promise.all([downloadAsset(row.photo_path), downloadAsset(row.logo_path)]);
+    loadedPhoto = photo; loadedLogo = logo;
+    myCard = loadCard({ name: row.name, title: row.title || '', company: row.company || '', department: row.department || '',
+      orgEn: row.org_en == null ? '' : row.org_en, phone: row.phone, email: row.email || '', template: row.template, photo, logo });
+  } else {
+    // 처음: 직원 정보로 미리 채워 둠 (저장 전까지는 없는 명함)
+    myCard = loadCard({ name: '', title: ME.position || '', company: ME.chapter_name || '', department: ME.dept || '', email: ME.email || '' });
+    myCard.draftName = ME.name || '';
+  }
+  pendingPhoto = myCard.photo || ''; pendingLogo = myCard.logo || ''; pendingTpl = myCard.template;
+  $('gate').classList.add('hidden');
+  renderMy();
+  show('home');
+  loadLinks();
+}
+
+
+/* ---------- 화면 전환 ---------- */
+function show(id) {
+  ['home', 'scan', 'result', 'mycard'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  if (id === 'result') {
+    $('shareStatus').textContent = '';
+    $('cardLinkLabel').hidden = true;
+    $('cardLink').hidden = true;
+    prepareCardImage();
+  }
+}
+
+/* ---------- 내 명함 문장 만들기 ---------- */
+function buildMessage(c) {
+  const lines = [];
+  if (c.name) lines.push('[명함] ' + [c.name, c.title].filter(Boolean).join(' '));
+  lines.push(...organizationLines(c).map(line => line.text));
+  if (c.phone) lines.push('☎ ' + c.phone);
+  if (c.email) lines.push('✉ ' + c.email);
+  if (c.orgEn) lines.push(c.orgEn);
+  return lines.join('\n');
+}
+function organizationLines(card) {
+  return [
+    { text: card.company, kind: 'institution', size: 44, weight: '650', lineHeight: 54 },
+    { text: card.department, kind: 'department', size: 32, weight: '500', lineHeight: 42 }
+  ].filter(line => line.text);
+}
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+// 명함을 그림처럼 보여주는 카드
+function hasCardPhoto(card) {
+  return /^data:image\/(?:jpeg|png);base64,[a-z0-9+/=]+$/i.test(card.photo || '');
+}
+function hasCardLogo(card) {
+  return /^data:image\/png;base64,[a-z0-9+/=]+$/i.test(card.logo || '');
+}
+
+function cardHtml(c) {
+  const photo = hasCardPhoto(c) ? '<img class="ph" src="' + c.photo + '" alt="">' : '';
+  const template = getTemplate(c.template);
+  const logo = hasCardLogo(c) ? '<img class="logo" src="' + c.logo + '" alt="기관 로고">' : '';
+  const info = '<div class="info">' +
+    '<div class="nm"><span class="nm-row"><span>' + esc(c.name) + '</span>' +
+    (c.title ? '<span class="tt">' + esc(c.title) + '</span>' : '') + '</span></div>' +
+    organizationLines(c).map(line => '<div class="co ' + line.kind + '">' + esc(line.text) + '</div>').join('') +
+    (c.phone ? '<div class="line">☎ ' + esc(c.phone) + '</div>' : '') +
+    (c.email ? '<div class="line">✉ ' + esc(c.email) + '</div>' : '') +
+    '</div>';
+  const org = c.orgEn ? '<div class="org" lang="en"><span>' + esc(c.orgEn) + '</span></div>' : '';
+  const classes = template === 'white-vert' ? 't-white t-vert' : 't-' + template;
+  return '<div class="bcard ' + classes + (logo ? ' has-logo' : '') + '">' +
+    logo + '<div class="row">' + photo + info + '</div>' + org + '</div>';
+}
+function renderMy() {
+  const has = myCard.name && myCard.phone;
+  if (has) {
+    renderCardPreview($('myPreview'), myCard);
+    renderCardPreview($('sendPreview'), myCard);
+  } else {
+    previewRequests.delete($('myPreview'));
+    previewRequests.delete($('sendPreview'));
+    $('myPreview').innerHTML = '<p class="help">아직 내 명함이 없어요. "내 명함 설정"에서 입력해 주세요.</p>';
+    $('sendPreview').replaceChildren();
+  }
+}
+
+const landscapeWidth = 1200;
+const landscapeHeight = 651;
+const previewRequests = new WeakMap();
+
+function renderCardPreview(container, card) {
+  const template = getTemplate(card.template);
+  if (template === 'blue' || template === 'white') {
+    renderLandscapePreview(container, card, template === 'white');
+    return;
+  }
+  previewRequests.delete(container);
+  container.innerHTML = cardHtml(card);
+  if (template === 'vert') {
+    container.querySelectorAll('.bcard img').forEach(makeCardArtworkTransparent);
+  }
+  fitOrganization(container);
+}
+
+async function renderLandscapePreview(container, card, white) {
+  const preview = document.createElement('canvas');
+  preview.width = landscapeWidth;
+  preview.height = landscapeHeight;
+  styleLandscapePreview(preview, card, white);
+  previewRequests.set(container, preview);
+  if (!container.querySelector('.landscape-preview')) container.replaceChildren(preview);
+  try {
+    const canvas = await createCardCanvas(card);
+    if (previewRequests.get(container) !== preview) return;
+    styleLandscapePreview(canvas, card, white);
+    container.replaceChildren(canvas);
+  } catch {
+    if (previewRequests.get(container) === preview) {
+      container.innerHTML = '<p class="help">명함 미리보기를 표시할 수 없어요.</p>';
+    }
+  }
+}
+
+function styleLandscapePreview(canvas, card, white) {
+  canvas.className = 'landscape-preview' + (white ? ' white' : '');
+  canvas.setAttribute('role', 'img');
+  const description = [card.name, card.title, card.company, card.department, card.phone, card.email, card.orgEn]
+    .filter(Boolean).join(' · ');
+  canvas.setAttribute('aria-label', description);
+}
+
+function fitOrganization(container) {
+  const line = container.querySelector('.nm');
+  if (line?.clientWidth) {
+    const text = line.firstElementChild;
+    text.style.fontSize = '';
+    const width = text.getBoundingClientRect().width;
+    if (width > line.clientWidth) {
+      const size = parseFloat(getComputedStyle(line).fontSize);
+      text.style.fontSize = (size * (line.clientWidth - 1) / width) + 'px';
+    }
+  }
+  fitEnglishOrganizationLine(container.querySelector('.org'));
+}
+
+const organizationObserver = new ResizeObserver(entries => {
+  entries.forEach(entry => fitOrganization(entry.target));
+});
+organizationObserver.observe($('myPreview'));
+organizationObserver.observe($('sendPreview'));
+organizationObserver.observe($('draftPreview'));
+document.fonts?.ready.then(() => {
+  ['myPreview', 'sendPreview', 'draftPreview'].forEach(id => fitOrganization($(id)));
+});
+
+/* ---------- 명함 이미지 공유 ---------- */
+function cardFont(size, weight) {
+  return weight + ' ' + size + 'px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+}
+
+function wrapCardText(context, text, width) {
+  const lines = [];
+  let line = '';
+  for (const character of text) {
+    if (line && context.measureText(line + character).width > width) {
+      lines.push(line.trimEnd());
+      line = '';
+    }
+    if (line || character !== ' ') line += character;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function createCardImage(card) {
+  const canvas = await createCardCanvas(card);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(new File([blob], imageName, { type: 'image/png' })) :
+      reject(new Error('이미지를 만들 수 없어요.')), 'image/png');
+  });
+}
+
+async function createCardCanvas(card) {
+  const template = getTemplate(card.template);
+  const vertical = template === 'vert' || template === 'white-vert';
+  const white = template === 'white' || template === 'white-vert';
+  const artwork = async src => loadCardImage(white ? src : await transparentCardSource(src));
+  const [photo, logo] = await Promise.all([
+    artwork(hasCardPhoto(card) ? card.photo : ''),
+    artwork(hasCardLogo(card) ? card.logo : '')
+  ]);
+  const canvas = document.createElement('canvas');
+  canvas.width = vertical ? 760 : landscapeWidth;
+  if (!vertical) {
+    canvas.height = landscapeHeight;
+    drawLandscapeCard(canvas, card, photo, logo, white);
+    return canvas;
+  }
+  const context = canvas.getContext('2d');
+  const ink = white ? '#111827' : '#fff';
+  const muted = white ? '#374151' : '#dbeafe';
+  const blocks = [
+    { text: card.name, title: card.title || '', lineHeight: 88, gap: 20 },
+    ...organizationLines(card).map((line, index, lines) => ({
+      text: line.text, font: cardFont(line.size, line.weight), lineHeight: line.lineHeight,
+      gap: index === lines.length - 1 ? 40 : 0, color: line.kind === 'institution' ? ink : muted
+    })),
+    { text: card.phone, font: cardFont(44, '600'), lineHeight: 56, gap: 8, color: ink },
+    { text: card.email, font: cardFont(38, '400'), lineHeight: 49, gap: 0, color: muted }
+  ].filter(block => block.text);
+  const padding = 80;
+  const logoSize = 138;
+  const tile = 210;
+  const logoSpace = logo ? logoSize + 30 : 0;
+  const textWidth = canvas.width - padding * 2;
+  let textHeight = 0;
+  for (const block of blocks) {
+    if (block.title !== undefined) {
+      block.lines = [block.text];
+    } else {
+      context.font = block.font;
+      block.lines = wrapCardText(context, block.text, textWidth);
+    }
+    textHeight += block.lines.length * block.lineHeight + block.gap;
+  }
+  const footer = (card.orgEn || '').replace(/\s+/g, ' ').trim();
+  const footerWidth = canvas.width - padding * 2;
+  const footerHeight = footer ? 48 + padding : 0;
+  const photoSpace = photo ? tile + 36 : 0;
+  const mainHeight = textHeight + padding * 2 + logoSpace + photoSpace;
+  canvas.height = mainHeight + footerHeight;
+  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gradient.addColorStop(0, '#172d6d');
+  gradient.addColorStop(1, '#2563eb');
+  context.fillStyle = white ? '#fff' : gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  if (white) {
+    context.fillStyle = '#2563eb';
+    context.fillRect(0, 0, 18, canvas.height);
+  }
+  if (logo) {
+    drawContainedImage(context, logo, canvas.width - padding - logoSize, padding, logoSize);
+  }
+  const tileX = (canvas.width - tile) / 2;
+  const tileTop = padding + logoSpace;
+  if (photo) drawContainedImage(context, photo, tileX, tileTop, tile);
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const textX = canvas.width / 2;
+  let y = tileTop + photoSpace;
+  for (const block of blocks) {
+    if (block.title !== undefined) {
+      drawCardHeading(context, card, ink, muted, textX, y + 68, textWidth, true);
+      y += block.lineHeight + block.gap;
+      continue;
+    }
+    context.font = block.font;
+    context.fillStyle = block.color;
+    for (const line of block.lines) {
+      context.fillText(line, textX, y + block.lineHeight / 2);
+      y += block.lineHeight;
+    }
+    y += block.gap;
+  }
+  if (footer) {
+    context.fillStyle = white ? '#d1d5db' : 'rgba(255, 255, 255, 0.35)';
+    context.fillRect(padding, mainHeight, canvas.width - padding * 2, 2);
+    drawFittedCardLine(context, footer, 36, '500', muted, textX,
+      mainHeight + footerHeight / 2, footerWidth - 32);
+  }
+  return canvas;
+}
+
+function drawLandscapeCard(canvas, card, photo, logo, white) {
+  const context = canvas.getContext('2d');
+  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gradient.addColorStop(0, '#172d6d');
+  gradient.addColorStop(1, '#2563eb');
+  context.fillStyle = white ? '#fff' : gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  if (white) {
+    context.fillStyle = '#2563eb';
+    context.fillRect(0, 0, 18, canvas.height);
+  }
+  const margin = 80;
+  if (photo) drawContainedImage(context, photo, margin, 139, 246);
+  if (logo) drawContainedImage(context, logo, 1002, 62, 118);
+  const ink = white ? '#111827' : '#fff';
+  const muted = white ? '#374151' : '#dbeafe';
+  const x = photo ? 390 : margin;
+  context.textBaseline = 'middle';
+  drawCardHeading(context, card, ink, muted, x, 149, (logo ? 970 : 1120) - x, false);
+  const lines = [
+    ...organizationLines(card).map((line, index) => [
+      line.text, line.size, line.weight, 214 + index * 51, line.kind === 'institution' ? ink : muted, 1120
+    ]),
+    [card.phone, 44, '600', 358, ink, 1120],
+    [card.email, 38, '400', 420, muted, 1120]
+  ];
+  for (const [text, size, weight, y, color, edge] of lines) {
+    if (text) drawFittedCardLine(context, text, size, weight, color, x, y, edge - x);
+  }
+  if (card.orgEn) {
+    context.fillStyle = white ? '#d1d5db' : 'rgba(255, 255, 255, 0.35)';
+    context.fillRect(margin, 523, 1040, 2);
+    drawFittedCardLine(context, card.orgEn, 36, '500', muted, margin + 16, 587, 1008);
+  }
+}
+
+function drawCardHeading(context, card, ink, muted, x, baseline, width, centered) {
+  const name = (card.name || '').trim();
+  const title = (card.title || '').trim();
+  context.save();
+  context.font = cardFont(74, '700');
+  const nameWidth = context.measureText(name).width;
+  context.font = cardFont(34, '500');
+  const titleWidth = context.measureText(title).width;
+  const gap = title ? 18 : 0;
+  const totalWidth = nameWidth + titleWidth + gap;
+  const scale = Math.min(1, width / (totalWidth || 1));
+  const start = centered ? x - totalWidth * scale / 2 : x;
+  context.textAlign = 'left';
+  context.textBaseline = 'alphabetic';
+  context.font = cardFont(74 * scale, '700');
+  context.fillStyle = ink;
+  context.fillText(name, start, baseline);
+  if (title) {
+    context.font = cardFont(34 * scale, '500');
+    context.fillStyle = muted;
+    context.fillText(title, start + (nameWidth + gap) * scale, baseline);
+  }
+  context.restore();
+}
+
+function drawFittedCardLine(context, text, size, weight, color, x, y, width) {
+  const line = text.replace(/\s+/g, ' ').trim();
+  context.font = cardFont(size, weight);
+  const naturalWidth = context.measureText(line).width;
+  if (naturalWidth > width) context.font = cardFont(size * width / naturalWidth, weight);
+  context.fillStyle = color;
+  context.fillText(line, x, y, width);
+}
+
+function loadCardImage(src) {
+  if (!src) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+}
+
+function drawContainedImage(context, image, x, y, size) {
+  const fit = Math.min(size / image.naturalWidth, size / image.naturalHeight);
+  const width = image.naturalWidth * fit;
+  const height = image.naturalHeight * fit;
+  context.drawImage(image, x + (size - width) / 2, y + (size - height) / 2, width, height);
+}
+
+function supportsImageShare(file) {
+  return typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] });
+}
+
+function renderImageActions(file) {
+  const canShare = file && supportsImageShare(file);
+  $('btnShareImage').disabled = !file;
+  $('btnShareImage').textContent = canShare ? '이미지 공유' : '이미지 저장';
+  $('btnSaveImage').classList.toggle('hidden', !canShare);
+  $('imageHelp').textContent = canShare
+    ? '공유 메뉴에서 메시지나 카카오톡을 선택하고 받는 사람을 지정하세요.'
+    : '저장한 이미지를 메시지나 카카오톡 대화에 첨부할 수 있어요.';
+}
+
+async function prepareCardImage() {
+  if (cardImage && imageSource === myCard) {
+    renderImageActions(cardImage);
+    return;
+  }
+  const card = myCard;
+  imageSource = card;
+  cardImage = null;
+  renderImageActions(null);
+  $('btnShareImage').textContent = '이미지 만드는 중…';
+  try {
+    const file = await createCardImage(card);
+    if (imageSource !== card) return;
+    cardImage = file;
+    renderImageActions(file);
+  } catch {
+    if (imageSource !== card) return;
+    $('btnShareImage').textContent = '이미지 다시 만들기';
+    $('btnShareImage').disabled = false;
+    $('imageHelp').textContent = '이미지를 만들지 못했어요. 버튼을 눌러 다시 시도해 주세요.';
+  }
+}
+
+function downloadCardImage() {
+  if (!cardImage) return;
+  const url = URL.createObjectURL(cardImage);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = imageName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  $('shareStatus').textContent = '다운로드한 명함 이미지를 대화에 첨부하세요.';
+}
+
+async function shareCardImage() {
+  $('shareStatus').textContent = '';
+  if (!cardImage) {
+    await prepareCardImage();
+    return;
+  }
+  if (!supportsImageShare(cardImage)) {
+    downloadCardImage();
+    return;
+  }
+  try {
+    await navigator.share({ files: [cardImage] });
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      $('shareStatus').textContent = '공유 메뉴를 열지 못했어요. 이미지 저장을 눌러 첨부해 주세요.';
+    }
+  }
+}
+
+async function copyRecipient() {
+  const input = $('phoneInput');
+  const phone = normalizePhone(input.value);
+  if (!isValidPhone(phone)) {
+    $('phoneWarn').textContent = '복사할 번호를 먼저 확인해 주세요.';
+    input.focus();
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(phone);
+    $('phoneWarn').textContent = '번호를 복사했어요. 메시지 받는 사람 칸에 붙여넣으세요.';
+  } catch {
+    input.focus();
+    input.select();
+    $('phoneWarn').textContent = '선택된 번호를 복사해 주세요.';
+  }
+}
+
+/* ---------- 사진 ---------- */
+// 사진을 작게 줄여서 저장 (저장 공간 절약)
+function imageToDataUrl(file, type = 'image/jpeg') {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 400 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL(type, 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('사진을 열 수 없어요.'));
+    };
+    img.src = url;
+  });
+}
+async function onPhotoPicked(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    pendingPhoto = await imageToDataUrl(file, /^image\/(?:png|webp)$/i.test(file.type) ? 'image/png' : 'image/jpeg');
+    setFormPhoto();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+function setFormPhoto() {
+  const img = $('f_photoPreview');
+  if (pendingPhoto) {
+    img.src = pendingPhoto;
+    img.classList.remove('hidden');
+  } else {
+    img.removeAttribute('src');
+    img.classList.add('hidden');
+  }
+  $('btnRemovePhoto').classList.toggle('hidden', !pendingPhoto);
+  renderDraftPreview();
+}
+
+async function onLogoPicked(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    pendingLogo = await imageToDataUrl(file, 'image/png');
+    setFormLogo();
+    $('formWarn').textContent = '';
+  } catch (error) {
+    $('formWarn').textContent = error.message;
+  }
+}
+
+function setFormLogo() {
+  const preview = $('f_logoPreview');
+  const hasLogo = hasCardLogo({ logo: pendingLogo });
+  if (hasLogo) preview.src = pendingLogo;
+  else preview.removeAttribute('src');
+  preview.classList.toggle('hidden', !hasLogo);
+  $('btnRemoveLogo').classList.toggle('hidden', !hasLogo);
+  renderDraftPreview();
+}
+
+function setTplButtons() {
+  document.querySelectorAll('.tplbtn').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.tpl === pendingTpl));
+  });
+}
+
+function readDraftCard() {
+  const card = { ...myCard, photo: pendingPhoto, logo: pendingLogo, template: pendingTpl };
+  FIELDS.forEach(field => { card[field] = $('f_' + field).value.trim(); });
+  return card;
+}
+
+function renderDraftPreview() {
+  const draft = readDraftCard();
+  const digits = normalizePhone(draft.phone);
+  if (isValidPhone(digits)) draft.phone = formatPhone(digits);
+  if (!draft.name) draft.name = '이름';
+  renderCardPreview($('draftPreview'), draft);
+}
+
+/* ---------- 번호 처리 ---------- */
+function normalizePhone(raw) {
+  let digits = (raw || '').replace(/\D/g, '');
+  if (digits.startsWith('82')) digits = digits.slice(2);
+  if (digits && !digits.startsWith('0')) digits = '0' + digits;
+  return digits;
+}
+
+function isValidPhone(digits) {
+  return /^(?:02\d{7,8}|0[1-9]\d{8,9})$/.test(digits);
+}
+
+function formatPhone(value) {
+  const digits = (value || '').replace(/\D/g, '');
+  const prefix = digits.startsWith('02') ? 2 : 3;
+  if (digits.length <= prefix) return digits;
+  const remainder = digits.slice(prefix);
+  const middle = remainder.length >= 7 ? remainder.length - 4 : 4;
+  return [digits.slice(0, prefix), remainder.slice(0, middle), remainder.slice(middle)]
+    .filter(Boolean).join('-');
+}
+
+function attachPhoneFormatter(input) {
+  input.addEventListener('blur', () => {
+    const digits = normalizePhone(input.value);
+    if (isValidPhone(digits)) input.value = formatPhone(digits);
+  });
+}
+
+// 휴대폰 번호를 우선하고, 없으면 일반 전화번호를 찾습니다.
+function findPhone(text) {
+  const mobile = text.match(/\b(?:82[-. \t]*)?0?1[016789][-. \t]*\d{3,4}[-. \t]*\d{4}\b/g) || [];
+  const other = text.match(/\b(?:82[-. \t]*0?|0)(?:2|[3-6]\d|70|80)[-. \t]*\d{3,4}[-. \t]*\d{4}\b/g) || [];
+  return [...mobile, ...other].map(normalizePhone).find(isValidPhone) || '';
+}
+
+/* ---------- 사진 → 작은 그림 (인식 속도를 위해) ---------- */
+function fileToCanvas(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('사진을 열 수 없어요. 다시 찍어 주세요.'));
+    };
+    img.src = url;
+  });
+}
+
+/* ---------- 촬영 → 글자 인식 ---------- */
+const OCR_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/kor/4.0.0_best_int';
+
+function loadOcr() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!ocrScript) {
+    ocrScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = OCR_URL;
+      script.onload = () => window.Tesseract ? resolve() : reject(new Error('인식 초기화 실패'));
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('글자 인식 프로그램을 불러오지 못했어요.'));
+      };
+      document.head.append(script);
+    }).catch(error => {
+      ocrScript = null;
+      throw error;
+    });
+  }
+  return ocrScript;
+}
+
+async function onFile(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+
+  const attempt = ++scanAttempt;
+  show('scan');
+  $('scanStatus').textContent = '사진을 준비하고 있어요…';
+  let text = '';
+  let failed = false;
+  let worker;
+  let timer;
+
+  async function recognize() {
+    const canvas = await fileToCanvas(file);
+    await loadOcr();
+    if (attempt !== scanAttempt) return '';
+    $('scanStatus').textContent = '글자 인식을 준비하고 있어요. 처음에는 시간이 걸릴 수 있어요.';
+    worker = await Tesseract.createWorker('kor', 1, {
+      langPath: LANG_PATH,
+      logger: message => {
+        if (attempt === scanAttempt && message.status === 'recognizing text') {
+          $('scanStatus').textContent = '글자 읽는 중… ' + Math.round(message.progress * 100) + '%';
+        }
+      }
+    });
+    if (attempt !== scanAttempt) {
+      await worker.terminate();
+      return '';
+    }
+    const { data } = await worker.recognize(canvas);
+    return data.text || '';
+  }
+
+  try {
+    text = await Promise.race([
+      recognize(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('인식 시간 초과')), 60000);
+      })
+    ]);
+  } catch {
+    failed = true;
+  } finally {
+    clearTimeout(timer);
+    if (worker) worker.terminate().catch(() => {});
+  }
+
+  if (attempt !== scanAttempt) return;
+  scanAttempt++;
+  const phone = findPhone(text);
+  $('phoneInput').value = formatPhone(phone);
+  $('ocrText').textContent = text.trim() || (failed ? '사진을 읽지 못했어요.' : '인식된 글자가 없어요.');
+  $('phoneWarn').textContent = phone ? '' : '번호를 읽지 못했어요. 다시 촬영하거나 직접 입력해 주세요.';
+  renderMy();
+  show('result');
+}
+
+// 촬영 없이 번호만 입력해서 보내기
+function startManual() {
+  scanAttempt++;
+  if (!myCard.name || !myCard.phone) {
+    alert('먼저 내 명함을 입력해 주세요.');
+    openMyForm();
+    return;
+  }
+  $('phoneInput').value = '';
+  $('phoneWarn').textContent = '';
+  $('ocrText').textContent = '(촬영하지 않고 직접 입력했어요)';
+  renderMy();
+  show('result');
+  $('phoneInput').focus();
+}
+
+/* ---------- 문자 앱 열기 (내 명함이 미리 채워짐) ---------- */
+function openSms(body) {
+  const to = normalizePhone($('phoneInput').value);
+  if (!isValidPhone(to)) {
+    $('phoneWarn').textContent = '상대방 전화번호를 확인해 주세요.';
+    $('phoneInput').focus();
+    return;
+  }
+  $('phoneWarn').textContent = '';
+  // 아이폰은 &, 안드로이드는 ? 를 씁니다
+  const isAppleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const sep = isAppleMobile ? '&' : '?';
+  location.href = 'sms:' + to + sep + 'body=' + encodeURIComponent(body);
+}
+
+/* ---------- 공유 링크 (/c/토큰) : 만들기·끄기는 서버(api/card.js)에서만 ---------- */
+async function cardApi(body) {
+  const { data: s } = await sb.auth.getSession();
+  const tok = s && s.session && s.session.access_token;
+  if (!tok) throw new Error('로그인이 만료되었어요. 업무 홈에서 다시 로그인해 주세요.');
+  const r = await fetch('/api/card', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch {}
+  if (!r.ok) throw new Error(j.error || ('요청 실패 (' + r.status + ')'));
+  return j;
+}
+
+let readyCard;
+let readyLink;
+
+async function prepareSharedLink() {
+  if (readyCard === myCard && readyLink) return readyLink;
+  const card = myCard;
+  const send = $('btnSendLink');
+  const copy = $('btnCopyLink');
+  send.disabled = copy.disabled = true;
+  $('phoneWarn').textContent = '명함 링크를 준비하는 중이에요.';
+  try {
+    const { url } = await cardApi({ action: 'link' });
+    if (card !== myCard) return '';
+    readyCard = card;
+    readyLink = url;
+    $('phoneWarn').textContent = '';
+    loadLinks();
+    return url;
+  } catch (error) {
+    $('phoneWarn').textContent = '링크를 만들지 못했어요. ' + error.message;
+    return '';
+  } finally {
+    send.disabled = copy.disabled = false;
+  }
+}
+
+async function sendCardLink() {
+  const to = normalizePhone($('phoneInput').value);
+  if (!isValidPhone(to)) {
+    openSms('');
+    return;
+  }
+  if (readyCard === myCard && readyLink) {
+    openSms('[명함보기]\n' + readyLink);
+    return;
+  }
+  const link = await prepareSharedLink();
+  if (!link) return;
+  $('phoneWarn').textContent = '명함 링크가 준비됐어요. 문자 앱 열기를 눌러 전송하세요.';
+  $('btnSendLink').textContent = '문자 앱 열기';
+  if (navigator.userActivation?.isActive) openSms('[명함보기]\n' + readyLink);
+}
+
+async function copyCardLink() {
+  const link = await prepareSharedLink();
+  if (!link) return;
+  try {
+    await navigator.clipboard.writeText(link);
+    $('phoneWarn').textContent = '명함 링크를 복사했어요. 문자 본문에 붙여넣으세요.';
+  } catch {
+    const input = $('cardLink');
+    input.value = link;
+    $('cardLinkLabel').hidden = false;
+    input.hidden = false;
+    input.focus();
+    input.select();
+    $('phoneWarn').textContent = '선택된 명함 링크를 복사해 주세요.';
+  }
+}
+
+/* ---------- 공유 링크 관리 ---------- */
+function shortDate(iso) {
+  return iso ? new Date(iso).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: '2-digit', month: '2-digit', day: '2-digit' }) : '';
+}
+async function loadLinks() {
+  const box = $('linkList');
+  try {
+    const { links } = await cardApi({ action: 'list' });
+    if (!links.length) {
+      box.innerHTML = '<li><span class="u">아직 만든 링크가 없어요. 명함을 보내면 자동으로 만들어져요.</span></li>';
+      return;
+    }
+    box.innerHTML = links.map(l => {
+      const off = !!l.revoked_at || (l.expires_at && new Date(l.expires_at) <= new Date());
+      return '<li class="' + (off ? 'off' : '') + '"><span class="u" title="' + esc(l.url) + '">' + esc(l.url.replace(/^https?:\/\//, '')) + '</span>'
+        + '<span class="s">' + shortDate(l.created_at) + (off ? ' · 중지됨' : ' · 공유 중') + '</span>'
+        + (off ? '' : '<button class="btn gray sm" data-t="' + esc(l.token) + '">중지</button>') + '</li>';
+    }).join('');
+    box.querySelectorAll('button[data-t]').forEach(b => { b.onclick = () => stopOne(b.dataset.t); });
+  } catch (e) {
+    box.innerHTML = '<li><span class="u">링크 목록을 불러오지 못했어요. ' + esc(e.message) + '</span></li>';
+  }
+}
+function resetReady() { readyCard = null; readyLink = ''; $('btnSendLink').textContent = '링크 보내기'; }
+async function stopOne(token) {
+  if (!confirm('이 링크로는 더 이상 명함이 보이지 않아요. 중지할까요?')) return;
+  try { await cardApi({ action: 'revoke', token }); resetReady(); $('linkWarn').textContent = '공유를 중지했어요.'; } catch (e) { $('linkWarn').textContent = e.message; }
+  loadLinks();
+}
+async function stopAll() {
+  if (!confirm('지금까지 보낸 모든 명함 링크가 열리지 않게 돼요. 중지할까요?')) return;
+  try { await cardApi({ action: 'revoke_all' }); resetReady(); $('linkWarn').textContent = '모든 공유를 중지했어요.'; } catch (e) { $('linkWarn').textContent = e.message; }
+  loadLinks();
+}
+async function newLink() {
+  if (!myCard.name || !myCard.phone) { $('linkWarn').textContent = '먼저 내 명함을 저장해 주세요.'; return; }
+  if (!confirm('지금까지 보낸 링크는 모두 중지되고, 앞으로는 새 링크가 보내져요. 바꿀까요?')) return;
+  try {
+    const { url } = await cardApi({ action: 'new' });
+    readyCard = myCard; readyLink = url; $('btnSendLink').textContent = '링크 보내기';
+    $('linkWarn').textContent = '새 링크로 바꿨어요.';
+  } catch (e) { $('linkWarn').textContent = e.message; }
+  loadLinks();
+}
+
+/* ---------- 내 명함 입력 ---------- */
+function openMyForm() {
+  FIELDS.forEach(f => $('f_' + f).value = myCard[f] || '');
+  if (!myCard.name && myCard.draftName) $('f_name').value = myCard.draftName;
+  pendingPhoto = myCard.photo || '';
+  pendingLogo = myCard.logo || '';
+  pendingTpl = myCard.template;
+  $('formWarn').textContent = '';
+  setFormPhoto();
+  setFormLogo();
+  setTplButtons();
+  show('mycard');
+}
+async function saveMyForm() {
+  const c = readDraftCard();
+  const digits = normalizePhone(c.phone);
+  if (!c.name || !isValidPhone(digits)) {
+    $('formWarn').textContent = '이름과 올바른 전화번호를 입력해 주세요.';
+    return;
+  }
+  if (c.email && !$('f_email').validity.valid) {
+    $('formWarn').textContent = '이메일 주소를 확인해 주세요.';
+    return;
+  }
+  c.phone = formatPhone(digits);
+  c.companyEnglish = c.orgEn;
+  delete c.draftName;
+  const btn = $('btnSaveMy');
+  btn.disabled = true; $('formWarn').textContent = '저장하는 중이에요…';
+  try {
+    await saveCard(c);
+  } catch (err) {
+    $('formWarn').textContent = '저장하지 못했어요: ' + (err && err.message || err);
+    return;
+  } finally { btn.disabled = false; }
+  $('formWarn').textContent = '';
+  myCard = c;
+  $('btnSendLink').textContent = '링크 보내기';
+  renderMy();
+  show('home');
+}
+
+/* ---------- 버튼 연결 ---------- */
+$('btnScan').onclick = () => {
+  if (!myCard.name || !myCard.phone) {
+    alert('먼저 내 명함을 입력해 주세요.');
+    openMyForm();
+    return;
+  }
+  $('fileInput').click();
+};
+$('fileInput').onchange = onFile;
+$('btnManual').onclick = startManual;
+$('btnScanManual').onclick = startManual;
+$('btnMy').onclick = openMyForm;
+$('btnSaveMy').onclick = saveMyForm;
+$('btnPickPhoto').onclick = () => $('photoInput').click();
+$('photoInput').onchange = onPhotoPicked;
+$('btnRemovePhoto').onclick = () => { pendingPhoto = ''; setFormPhoto(); };
+$('btnPickLogo').onclick = () => $('logoInput').click();
+$('logoInput').onchange = onLogoPicked;
+$('btnRemoveLogo').onclick = () => { pendingLogo = ''; setFormLogo(); };
+document.querySelectorAll('.tplbtn').forEach(button => {
+  button.onclick = () => {
+    pendingTpl = getTemplate(button.dataset.tpl);
+    setTplButtons();
+    renderDraftPreview();
+  };
+});
+FIELDS.forEach(field => $('f_' + field).addEventListener('input', renderDraftPreview));
+$('btnBackMy').onclick = () => show('home');
+$('btnSend').onclick = () => openSms(buildMessage(myCard));
+$('btnSendLink').onclick = sendCardLink;
+$('btnCopyLink').onclick = copyCardLink;
+$('btnShareImage').onclick = shareCardImage;
+$('btnSaveImage').onclick = downloadCardImage;
+$('btnCopyPhone').onclick = copyRecipient;
+$('phoneInput').addEventListener('input', () => { $('phoneWarn').textContent = ''; });
+$('btnRetry').onclick = () => $('fileInput').click();
+$('btnHome1').onclick = () => show('home');
+attachPhoneFormatter($('f_phone'));
+attachPhoneFormatter($('phoneInput'));
+$('btnNewLink').onclick = newLink;
+$('btnStopAll').onclick = stopAll;
+
+boot();
+</script>
+</body>
+</html>

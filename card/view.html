@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#eff4ff">
+<title>명함 보기</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: grid; align-items: center; background: #eff4ff; color: #10214a; font: 1rem/1.55 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  main { width: min(100%, 31rem); margin: auto; padding: 1.4rem; }
+  h1 { font-size: 1.15rem; margin: 0 0 1rem; }
+  [hidden] { display: none !important; }
+  .card { position: relative; border-radius: 1.4rem; background: linear-gradient(145deg, #172e6c, #164ab9); color: #fff; padding: 1.7rem; box-shadow: 0 .8rem 2rem #18386d26; overflow-wrap: anywhere; }
+  h2 { margin: 0; font-size: clamp(2rem, 8vw, 2.8rem); }
+  .name-row { display: inline-flex; align-items: baseline; gap: .4em; white-space: nowrap; }
+  .position { font-size: .5em; font-weight: 550; color: #dbeafe; }
+  .t-white .position { color: #2563eb; }
+  .work { margin: .3rem 0 0; }
+  .work span { display: block; }
+  .institution { font-size: 1.23rem; font-weight: 650; }
+  .department { font-size: .95rem; color: #e2ebff; }
+  address { display: grid; gap: .65rem; margin-top: 1.4rem; font-style: normal; }
+  .org { margin: 1.2rem 0 0; padding: .8rem 8px 0; border-top: 1px solid #ffffff59; color: #e2ebff; font-size: .9rem; white-space: nowrap; overflow: hidden; -webkit-text-size-adjust: none; text-size-adjust: none; }
+  .org span { display: block; width: max-content; white-space: nowrap; transform: scale(var(--org-scale, 1)); transform-origin: left center; }
+  .t-vert .org span { position: relative; left: 50%; transform: translateX(-50%) scale(var(--org-scale, 1)); transform-origin: center; }
+  .card.t-white { background: #fff; color: #111827; border: 1px solid #d1d5db; border-left: 6px solid #2563eb; border-radius: 0; box-shadow: none; }
+  .t-white .department, .t-white .org { color: #4b5563; }
+  .t-white .org { border-top-color: #e5e7eb; }
+  .t-white a { background: #eff4ff; }
+  .card.t-vert { max-width: 20rem; margin-inline: auto; text-align: center; }
+  .card { --logo-size: clamp(2.5rem, 13vw, 4rem); }
+  .has-logo .card-heading { padding-right: calc(var(--logo-size) + .65rem); min-height: var(--logo-size); }
+  .t-vert.has-logo .card-heading { padding: calc(var(--logo-size) + .65rem) 0 0; }
+  #photo { display: block; width: 5rem; height: 5rem; object-fit: contain; margin-bottom: 1rem; }
+  .t-vert #photo { margin-inline: auto; }
+  #logo { position: absolute; top: 1.7rem; right: 1.7rem; width: var(--logo-size); height: var(--logo-size); object-fit: contain; }
+  a { display: block; min-height: 2.75rem; border-radius: .7rem; padding: .55rem .8rem; background: #fff; color: #153575; font-weight: 650; }
+  a:focus-visible { outline: 3px solid #ffd764; outline-offset: 3px; }
+  a span { display: block; font-size: .875rem; color: #3c5076; }
+  .error { border-radius: 1rem; padding: 1.2rem; background: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>명함 보기</h1>
+  <article id="card" class="card" hidden>
+    <img id="logo" alt="기관 로고" hidden>
+    <div class="card-heading">
+      <img id="photo" alt="명함 사진" hidden>
+      <h2 id="headingName"><span id="nameRow" class="name-row"><span id="name"></span><span id="title" class="position" hidden></span></span></h2>
+      <p id="work" class="work" hidden>
+        <span id="institution" class="institution" hidden></span>
+        <span id="department" class="department" hidden></span>
+      </p>
+    </div>
+    <address>
+      <a id="phoneLink"><span>전화</span><strong id="phone"></strong></a>
+      <a id="emailLink" hidden><span>이메일</span><strong id="email"></strong></a>
+    </address>
+    <p id="orgEn" class="org" lang="en" hidden><span id="orgText"></span></p>
+  </article>
+  <p id="error" class="error" role="status">문자로 받은 명함 링크를 열어 주세요.</p>
+  <noscript><p>명함을 보려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
+</main>
+<script>
+const transparentArtworkCache = new Map();
+
+function removeLightCardBackground(pixels, width, height) {
+  const count = width * height;
+  const isLight = index => {
+    const offset = index * 4;
+    const red = pixels[offset];
+    const green = pixels[offset + 1];
+    const blue = pixels[offset + 2];
+    return pixels[offset + 3] >= 245 && Math.min(red, green, blue) >= 228 &&
+      Math.max(red, green, blue) - Math.min(red, green, blue) <= 18;
+  };
+  const corners = [0, width - 1, count - width, count - 1];
+  if (corners.some(index => pixels[index * 4 + 3] < 245) ||
+      corners.filter(isLight).length < 2) return false;
+
+  const visited = new Uint8Array(count);
+  const queue = new Uint32Array(count);
+  let size = 0;
+  function enqueue(index) {
+    if (visited[index] || !isLight(index)) return;
+    visited[index] = 1;
+    queue[size++] = index;
+  }
+  for (let x = 0; x < width; x++) {
+    enqueue(x);
+    enqueue(count - width + x);
+  }
+  for (let y = 1; y < height - 1; y++) {
+    enqueue(y * width);
+    enqueue((y + 1) * width - 1);
+  }
+  for (let i = 0; i < size; i++) {
+    const index = queue[i];
+    const x = index % width;
+    if (x > 0) enqueue(index - 1);
+    if (x < width - 1) enqueue(index + 1);
+    if (index >= width) enqueue(index - width);
+    if (index < count - width) enqueue(index + width);
+  }
+
+  // Avoid turning nearly featureless or all-white originals into blank images.
+  if (!size || size >= count * .995) return false;
+  for (let i = 0; i < size; i++) pixels[queue[i] * 4 + 3] = 0;
+  return true;
+}
+
+function transparentCardSource(src) {
+  if (!src) return Promise.resolve('');
+  if (!transparentArtworkCache.has(src)) {
+    if (transparentArtworkCache.size >= 8) {
+      transparentArtworkCache.delete(transparentArtworkCache.keys().next().value);
+    }
+    const converted = new Promise(resolve => {
+      const image = new Image();
+      if (/^https:/.test(src)) image.crossOrigin = 'anonymous';
+      image.onerror = () => resolve(src);
+      image.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          const ratio = Math.min(1, 400 / Math.max(image.naturalWidth, image.naturalHeight));
+          const width = canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+          const height = canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          context.drawImage(image, 0, 0, width, height);
+          const data = context.getImageData(0, 0, width, height);
+          if (!removeLightCardBackground(data.data, width, height)) {
+            resolve(src);
+            return;
+          }
+          context.putImageData(data, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        } catch {
+          resolve(src);
+        }
+      };
+      image.src = src;
+    });
+    transparentArtworkCache.set(src, converted);
+  }
+  return transparentArtworkCache.get(src);
+}
+
+async function makeCardArtworkTransparent(image) {
+  const original = image.getAttribute('src');
+  const transparent = await transparentCardSource(original);
+  if (transparent && transparent !== original && image.getAttribute('src') === original) {
+    image.src = transparent;
+  }
+}
+
+function fitEnglishOrganizationLine(line) {
+  if (!line?.clientWidth) return;
+  const text = line.firstElementChild;
+  const style = getComputedStyle(line);
+  const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const available = Math.max(0, line.clientWidth - padding - 2);
+  if (!available || !text.offsetWidth) return;
+  // Measure the unscaled width so Safari's font sizing can't clip the final letters.
+  text.style.setProperty('--org-scale', Math.min(1, available / text.offsetWidth));
+}
+</script>
+<script>
+  const element = id => document.getElementById(id);
+  function readCard(fragment) {
+    if (!/^#v1\.[A-Za-z0-9_-]{1,4096}$/.test(fragment)) return null;
+    try {
+      const encoded = fragment.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+      const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+      const fields = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      if (!Array.isArray(fields) || fields.length < 5 || fields.length > 8 ||
+          !fields.every(value => typeof value === 'string' && value.length <= 300)) return null;
+      const [name, phone, title, company, email, companyEnglish = '', template = 'blue', department = ''] = fields;
+      if (!['blue', 'white', 'vert', 'white-vert'].includes(template)) return null;
+      if (!name.trim() || !/^(?:02\d{7,8}|0[1-9]\d{8,9})$/.test(phone.replace(/-/g, ''))) return null;
+      if (email && !/^[^\s@?#&]+@[^\s@?#&]+\.[^\s@?#&]+$/.test(email)) return null;
+      return { name, phone, title, company, email, companyEnglish, template, department };
+    } catch {
+      return null;
+    }
+  }
+
+  let requestVersion = 0;
+  function fitOrganization() {
+    fitCardLine(element('headingName'), element('nameRow'));
+    fitEnglishOrganizationLine(element('orgEn'));
+  }
+  function fitCardLine(line, text) {
+    if (!line.clientWidth) return;
+    text.style.fontSize = '';
+    const width = text.getBoundingClientRect().width;
+    if (width > line.clientWidth) {
+      const fontSize = parseFloat(getComputedStyle(line).fontSize);
+      text.style.fontSize = (fontSize * (line.clientWidth - 1) / width) + 'px';
+    }
+  }
+  new ResizeObserver(fitOrganization).observe(element('card'));
+  document.fonts?.ready.then(fitOrganization);
+
+  async function showCard() {
+    const version = ++requestVersion;
+    const shortId = location.pathname.match(/^\/c\/([a-f0-9]{32})$/)?.[1];
+    let shared;
+    if (shortId) {
+      element('card').hidden = true;
+      element('error').hidden = false;
+      element('error').textContent = '명함을 불러오는 중이에요.';
+      try {
+        const response = await fetch('/api/card?token=' + shortId, { cache: 'no-store' });
+        if (response.ok) shared = await response.json();
+      } catch {}
+    }
+    if (version !== requestVersion) return;
+    const card = readCard(shortId ? shared?.fragment || '' : location.hash);
+    element('card').hidden = !card;
+    element('error').hidden = Boolean(card);
+    if (!card) {
+      element('error').textContent = shortId || location.hash
+        ? '명함 링크를 읽을 수 없어요. 보낸 사람에게 링크를 다시 요청해 주세요.'
+        : '문자로 받은 명함 링크를 열어 주세요.';
+      return;
+    }
+    const signedUrl = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/sign\/card-assets\/[^\s"'<>]+$/;   // 열 때마다 새로 만든 서명 주소(10분)
+    const photo = signedUrl.test(shared?.photo || '') ? shared.photo : '';
+    const logo = signedUrl.test(shared?.logo || '') ? shared.logo : '';
+    const classes = card.template === 'white-vert' ? 't-white t-vert' : 't-' + card.template;
+    element('card').className = 'card ' + classes + (logo ? ' has-logo' : '');
+    for (const [id, src] of [['photo', photo], ['logo', logo]]) {
+      element(id).hidden = !src;
+      const image = element(id);
+      if (src) {
+        image.src = src;
+        if (['blue', 'vert'].includes(card.template)) makeCardArtworkTransparent(image);
+      } else image.removeAttribute('src');
+    }
+    element('name').textContent = card.name;
+    element('title').textContent = card.title;
+    element('title').hidden = !card.title;
+    element('institution').textContent = card.company;
+    element('institution').hidden = !card.company;
+    element('department').textContent = card.department;
+    element('department').hidden = !card.department;
+    element('work').hidden = !card.company && !card.department;
+    element('phone').textContent = card.phone;
+    element('phoneLink').href = 'tel:' + card.phone.replace(/-/g, '');
+    element('email').textContent = card.email;
+    element('emailLink').hidden = !card.email;
+    if (card.email) element('emailLink').href = 'mailto:' + encodeURIComponent(card.email).replace('%40', '@');
+    else element('emailLink').removeAttribute('href');
+    element('orgText').textContent = card.companyEnglish;
+    element('orgEn').hidden = !card.companyEnglish;
+    fitOrganization();
+  }
+  window.addEventListener('hashchange', showCard);
+  showCard();
+</script>
+</body>
+</html>

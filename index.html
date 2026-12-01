@@ -477,7 +477,7 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
 .ndcal-g .d i{display:block;font-style:normal;font-size:.66rem;color:var(--pri);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
 .ndcal-l{margin-top:8px}
 .ndcal-l .it{display:flex;gap:8px;padding:7px 2px;border-top:1px solid var(--line);font-size:.85rem}
-.ndcal-l .it b{flex:none;width:86px;color:var(--mute);font-weight:700}
+.ndcal-l .it b{flex:none;min-width:96px;white-space:nowrap;color:var(--mute);font-weight:700;font-variant-numeric:tabular-nums}
 .ndcal-big{max-width:900px;width:94vw}
 
 .ndbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 10px;font-size:.8rem;font-weight:700;color:#4b5563;white-space:nowrap}
@@ -939,10 +939,10 @@ function go(kind, tab, adm){
       : kind === 'att' ? '/att/?embed=1&mode=' + (adm ? 'admin' : 'staff') + '&go=' + encodeURIComponent(tab)
       : kind === 'car' ? '/car/?embed=1' + (adm ? '&admin=1' : '') : kind === 'edu' ? '/edu/?embed=1' : kind === 'doc' ? '/doc/?embed=1' : kind === 'interp' ? '/interp/?embed=1' : kind === 'worklog' ? '/worklog/?embed=1' : kind === 'acct' ? '/acct/?embed=1' : kind === 'cert' ? '/cert/?embed=1' : kind === 'member' ? '/member/?embed=1' : kind === 'card' ? '/card/?embed=1' : kind === 'movie' ? '/movie/?embed=1' : kind === 'org' ? '/access.html?embed=1&view=org&go=' + encodeURIComponent(tab || 'org') : '/access.html?embed=1';
     FR = { key:key, ready:false, tab:tab, loadedGo:tab };
-    $('floading').classList.remove('hide'); fr.src = url;
+    $('floading').classList.remove('hide'); frameGo(fr, url);
   }
   markNav();
-  try { history.replaceState(null, '', '#' + kind + (adm ? '-admin' : '') + (tab ? '/' + tab : '')); } catch(e){}
+  backMark(); try { history.replaceState(history.state, '', '#' + kind + (adm ? '-admin' : '') + (tab ? '/' + tab : '')); } catch(e){}
 }
 
 /* ── 지회 화면 미리보기 (도협회 관리자 설명용) ──
@@ -1125,7 +1125,7 @@ window.addEventListener('message', function(e){
   if (d.type === 'sub-tab' && e.source === $('frame').contentWindow && SUBAPP[subKind()]) {   // 화면 안에서 이동해도 왼쪽 메뉴·위치 표시를 맞춤
     var k = subKind(); if (!document.querySelector('#nav [data-id="' + mid(k, false, d.tab) + '"]')) return;
     FR.tab = d.tab; CUR = mid(k, false, d.tab); markNav();
-    try { history.replaceState(null, '', '#' + k + '/' + d.tab); } catch(x){}
+    try { history.replaceState(history.state, '', '#' + k + '/' + d.tab); } catch(x){}
   }
   if (d.type === 'ot-report' && e.source === $('pframe').contentWindow) { closePunch(); go('att', 'overtime'); return; }   // 퇴근 → 시간외 보고서
   if (d.type === 'doc-badge' && e.source === $('frame').contentWindow) { docBadge(); return; }
@@ -1136,7 +1136,7 @@ window.addEventListener('message', function(e){
   if (d.type === 'edu-tab' && e.source === $('frame').contentWindow && FR.key === 'edu:s') {
     if (!document.querySelector('#nav [data-id="' + mid('edu', false, d.tab) + '"]')) return;
     FR.tab = d.tab; CUR = mid('edu', false, d.tab); markNav();
-    try { history.replaceState(null, '', '#edu/' + d.tab); } catch(x){}
+    try { history.replaceState(history.state, '', '#edu/' + d.tab); } catch(x){}
   }
 });
 
@@ -1284,7 +1284,18 @@ function mhOpen(id){
 }
 function mhBack(){ if (history.state && history.state.mh) history.back(); else mhClose(); }
 function mhClose(){ document.querySelectorAll('.card.mopen').forEach(function(c){ c.classList.remove('mopen'); }); document.body.classList.remove('mlock'); }
-window.addEventListener('popstate', function(){ if (document.querySelector('.card.mopen')) mhClose(); });   // 휴대폰 '뒤로' = 닫기
+/* ── 휴대폰 '뒤로' : 열린 창 닫기 → 메뉴 화면이면 홈으로 → 홈에서만 앱 종료 ──
+   · 홈이 아닌 화면으로 가면 기록을 하나 쌓아 두고(backMark), 뒤로를 누르면 그 기록을 쓰면서 홈으로 돌아옴
+   · 안쪽 화면(iframe)을 바꿀 때는 기록을 쌓지 않음(frameGo) → 뒤로가 엉뚱한 화면으로 가지 않음 */
+function frameGo(fr, url){ try { if (fr.contentWindow && fr.contentWindow.location.href !== 'about:blank' || fr.getAttribute('src')) { fr.contentWindow.location.replace(url); return; } } catch(e){} fr.src = url; }
+function backMark(){ try { if (!(history.state && history.state.app)) history.pushState({ app: 1 }, '', location.href); } catch(e){} }
+window.addEventListener('popstate', function(){
+  if (document.querySelector('.card.mopen')) { mhClose(); return; }                       // 휴대폰 홈 카드 크게 보기 → 닫기
+  var mo = $('modal'); if (mo && !mo.classList.contains('hide')) { closeModal(); if (CUR && CUR !== 'home:s:') backMark(); return; }   // 팝업 → 닫기
+  if ($('side') && $('side').classList.contains('open')) { closeSide(); if (CUR && CUR !== 'home:s:') backMark(); return; }       // 열린 메뉴 → 닫기
+  if (typeof closePunch === 'function' && $('pmodal') && !$('pmodal').classList.contains('hide')) { closePunch(); if (CUR && CUR !== 'home:s:') backMark(); return; }
+  if (CUR && CUR !== 'home:s:') go('home');                                                 // 메뉴 화면 → 홈 (홈에서 한 번 더 누르면 종료)
+});
 setInterval(function(){ if (window.innerWidth <= 860 && $('mtiles') && !$('view-home').classList.contains('hide')) mhRender(); }, 2000);
 async function loadQuick(){
   var box = $('quick'); if (!box) return;

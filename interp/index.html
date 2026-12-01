@@ -46,6 +46,7 @@
   .src { display: block; font-size: 10px; color: #8a94a6; font-weight: 400; line-height: 1.2; } @media print { .src { display: none; } }
   .print-only { display: none; }
   table.sheet { border-collapse: collapse; font-size: 13px; } table.sheet th { background: #f1f4f9; white-space: nowrap; padding: 5px; border: 1px solid #c9d1dc; }
+  .cbbad { background: #fdecea !important; outline: 2px solid #e5484d; }
   table.sheet td { border: 1px solid #c9d1dc; padding: 0; } table.sheet td.n { text-align: center; color: #888; padding: 0 4px; font-size: 12px; }
   table.sheet input { border: 0; border-radius: 0; padding: 6px 5px; min-height: 0; font-size: 13px; width: 100%; background: transparent; }
   table.sheet input:focus { outline: 2px solid #2f5bd6; background: #f5f8ff; } table.sheet tr.bad td { background: #fdecea; } button.sm { padding: 4px 8px; font-size: 12px; min-height: 0; }
@@ -268,6 +269,78 @@ function showScreen(id) { document.querySelectorAll('.screen').forEach((s) => s.
 function msg(el, text, ok) { $(el).innerHTML = text ? `<span class="${ok ? 'ok' : 'err'}">${esc(text)}</span>` : ''; }
 function fmtTime(el) { const v = el.value.replace(/[^0-9]/g, ''); el.value = v.length >= 3 ? v.slice(0, 2) + ':' + v.slice(2, 4) : v; }
 const okTime = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+// ===== 입력 서식 통일 =====
+// · 구분·종류처럼 정해진 항목: 고르기도 되고 타이핑도 됨 ('출' 또는 초성 'ㅊ' → 출장). 목록에 없는 말은 받지 않음
+// · 날짜·시간·인원: 숫자만 (시간은 0930 → 09:30 자동)
+// · 숫자 칸을 type=number 대신 글자 칸으로 둬서, 칸을 옮겨 다닐 때 한/영 입력이 저절로 바뀌는 일을 줄임
+const KO_CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function choseong(s) { return [...String(s || '')].map((ch) => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? KO_CHO[Math.floor(c / 588)] : ch; }).join(''); }
+function pickOpt(opts, v) {
+  v = String(v || '').trim(); if (!v) return '';
+  const lv = v.toLowerCase(), c = choseong(v);
+  return opts.find((o) => o === v) || opts.find((o) => o.toLowerCase().startsWith(lv)) || opts.find((o) => choseong(o).startsWith(c)) || opts.find((o) => o.includes(v)) || null;
+}
+function listOpts(id) { const dl = document.getElementById(id); return dl ? [...dl.options].map((o) => o.value) : []; }
+function digitsOnly(el, max) { const v = el.value.replace(/[^0-9]/g, '').slice(0, max || 6); if (v !== el.value) el.value = v; }
+function fmtDateTyping(el) {   // 1109 → 11-09, 20261109 → 2026-11-09 (타이핑할 때만)
+  const v = el.value.replace(/[^0-9]/g, '').slice(0, 8);
+  el.value = v.length > 6 ? v.slice(0, 4) + '-' + v.slice(4, 6) + '-' + v.slice(6) : v.length > 4 ? v.slice(0, 4) + '-' + v.slice(4) : v.length > 2 ? v.slice(0, 2) + '-' + v.slice(2) : v;
+}
+function comboFix(el) {   // 칸을 벗어날 때: 목록 값으로 맞춤. 맞는 게 없으면 원래 값으로 되돌림
+  const opts = listOpts(el.getAttribute('list')), v = el.value.trim();
+  if (!v) { if (el.dataset.req === '1') el.value = el.dataset.last || opts[0] || ''; return; }
+  const m = pickOpt(opts, v);
+  if (m) { el.value = m; el.dataset.last = m; el.classList.remove('cbbad'); }
+  else { el.classList.add('cbbad'); el.title = '목록에 있는 것만 쓸 수 있어요: ' + opts.join(', '); setTimeout(() => { el.value = el.dataset.req === '1' ? (el.dataset.last || opts[0] || '') : ''; el.classList.remove('cbbad'); }, 900); }
+}
+// 1건 쓰기 화면: 고르는 칸(select)을 '고르기 + 타이핑' 칸으로 바꿈 (id·값은 그대로)
+function comboInit() {
+  ['type', 'method', 'category', 'way', 'target', 'c_gubun', 'c_ctype', 'c_kind', 'c_method', 'c_target'].forEach((id) => {
+    const s = document.getElementById(id); if (!s || s.tagName !== 'SELECT') return;
+    const opts = [...s.options].map((o) => o.value || o.textContent), cur = s.value || opts[0];
+    const dl = document.createElement('datalist'); dl.id = 'cb_' + id; dl.innerHTML = opts.map((o) => `<option value="${esc(o)}">`).join('');
+    const inp = document.createElement('input'); inp.id = id; inp.className = 'combo'; inp.setAttribute('list', dl.id); inp.autocomplete = 'off';
+    inp.value = cur; inp.dataset.last = cur; inp.dataset.req = '1'; inp.placeholder = '고르거나 입력';
+    inp.addEventListener('focus', () => inp.select());
+    inp.addEventListener('change', () => comboFix(inp));
+    inp.addEventListener('blur', () => comboFix(inp));
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); comboFix(inp); } });
+    s.replaceWith(inp); inp.after(dl);
+  });
+  ['deafCount', 'hearingCount', 'c_people'].forEach((id) => {
+    const el = document.getElementById(id); if (!el) return;
+    el.type = 'text'; el.setAttribute('inputmode', 'numeric'); el.addEventListener('input', () => digitsOnly(el, 4));
+  });
+}
+// 시트 입력: 칸마다 서식
+const SH_KIND = { date: 'date', startTime: 'time', endTime: 'time', time: 'time', deafCount: 'num', hearingCount: 'num', people: 'num' };
+function sheetCellPrep(root) {
+  (root || document).querySelectorAll('#shBody input, #cshBody input').forEach((i) => {
+    if (i.dataset.prep) return; i.dataset.prep = '1';
+    const k = SH_KIND[i.dataset.k];
+    if (k) { i.setAttribute('inputmode', 'numeric'); i.placeholder = k === 'date' ? '11-09' : k === 'time' ? '09:30' : '0'; }
+    if (i.getAttribute('list')) { i.autocomplete = 'off'; i.placeholder = '고르거나 입력'; }
+  });
+}
+document.addEventListener('input', (e) => {
+  const i = e.target; if (!i.closest || !i.closest('#shBody, #cshBody') || !i.dataset.k) return;
+  if (e.inputType && e.inputType.indexOf('insertFromPaste') === 0) return;
+  const k = SH_KIND[i.dataset.k];
+  if (k === 'time') fmtTime(i); else if (k === 'num') digitsOnly(i, 4); else if (k === 'date') fmtDateTyping(i);
+}, true);
+document.addEventListener('focusout', (e) => {
+  const i = e.target; if (!i.closest || !i.closest('#shBody, #cshBody') || !i.dataset.k) return;
+  if (i.getAttribute('list')) comboFix(i);
+  const k = SH_KIND[i.dataset.k];
+  if (k === 'time' && i.value) i.value = shTime(i.value);
+});
+document.addEventListener('keydown', (e) => {
+  const i = e.target; if (e.key !== 'Enter' || !i.closest || !i.closest('#shBody, #cshBody') || !i.getAttribute('list')) return;
+  e.preventDefault(); comboFix(i);
+});
+['shBody', 'cshBody'].forEach((id) => { const b = document.getElementById(id); if (b) new MutationObserver(() => sheetCellPrep(b)).observe(b, { childList: true }); });
+comboInit();
 
 async function loginGoogle() {
   msg('loginMsg', '');
@@ -969,7 +1042,7 @@ document.addEventListener('paste', (e) => {
 function shDate(v, y) {
   v = String(v || '').trim(); let m;
   if ((m = v.match(/^(\d{4})[-./\s]+(\d{1,2})[-./\s]+(\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-  if ((m = v.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일?/)) || (m = v.match(/^(\d{1,2})[./](\d{1,2})$/))) return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  if ((m = v.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일?/)) || (m = v.match(/^(\d{1,2})[-./](\d{1,2})$/))) return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
   return v;
 }
 function shTime(v) {

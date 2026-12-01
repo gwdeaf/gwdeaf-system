@@ -95,6 +95,21 @@ body.embed .wrap{padding-top:8px}body.embed h1{display:none}
     <div class="card">
       <h3>내 명함 미리보기</h3>
       <div class="preview" id="myPreview"></div>
+      <div id="imgBox" class="hidden">
+        <label>디자인을 골라 이미지로 저장하기</label>
+        <div class="tplrow" id="homeTpl">
+          <button class="btn gray tplbtn" data-htpl="blue" aria-pressed="false">A 파란 바탕</button>
+          <button class="btn gray tplbtn" data-htpl="white" aria-pressed="false">B 흰 바탕</button>
+          <button class="btn gray tplbtn" data-htpl="vert" aria-pressed="false">C 파란 세로형</button>
+          <button class="btn gray tplbtn" data-htpl="white-vert" aria-pressed="false">D 흰색 세로형</button>
+        </div>
+        <div class="action-row">
+          <button class="btn" id="btnHomeSave">이미지 저장</button>
+          <button class="btn gray hidden" id="btnHomeShare">이미지 공유</button>
+          <button class="btn gray hidden" id="btnHomeKeep">이 디자인으로 저장</button>
+        </div>
+        <p class="warn" id="homeImgWarn" role="status"></p>
+      </div>
     </div>
     <div class="card">
       <h3>공유 링크 관리</h3>
@@ -202,6 +217,7 @@ body.embed .wrap{padding-top:8px}body.embed h1{display:none}
       <p class="warn" id="formWarn" role="status"></p>
       <div class="action-row">
         <button class="btn" id="btnSaveMy">저장</button>
+        <button class="btn gray" id="btnDraftImg">이미지 저장</button>
         <button class="btn gray" id="btnBackMy">돌아가기</button>
       </div>
     </div>
@@ -486,8 +502,9 @@ function cardHtml(c) {
 }
 function renderMy() {
   const has = myCard.name && myCard.phone;
+  if (typeof renderHomeImg === 'function') setTimeout(renderHomeImg, 0);
   if (has) {
-    renderCardPreview($('myPreview'), myCard);
+    renderCardPreview($('myPreview'), homeTpl ? { ...myCard, template: getTemplate(homeTpl) } : myCard);
     renderCardPreview($('sendPreview'), myCard);
   } else {
     previewRequests.delete($('myPreview'));
@@ -928,7 +945,7 @@ function setFormLogo() {
 }
 
 function setTplButtons() {
-  document.querySelectorAll('.tplbtn').forEach(button => {
+  document.querySelectorAll('.tplbtn[data-tpl]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.tpl === pendingTpl));
   });
 }
@@ -1297,7 +1314,7 @@ $('btnRemovePhoto').onclick = () => { pendingPhoto = ''; setFormPhoto(); };
 $('btnPickLogo').onclick = () => $('logoInput').click();
 $('logoInput').onchange = onLogoPicked;
 $('btnRemoveLogo').onclick = () => { pendingLogo = ''; setFormLogo(); };
-document.querySelectorAll('.tplbtn').forEach(button => {
+document.querySelectorAll('.tplbtn[data-tpl]').forEach(button => {
   button.onclick = () => {
     pendingTpl = getTemplate(button.dataset.tpl);
     setTplButtons();
@@ -1317,6 +1334,63 @@ $('btnRetry').onclick = () => $('fileInput').click();
 $('btnHome1').onclick = () => show('home');
 attachPhoneFormatter($('f_phone'));
 attachPhoneFormatter($('phoneInput'));
+
+/* ---------- 디자인 골라 이미지로 저장 (홈 · 입력 화면) ---------- */
+let homeTpl = '';
+function homeCard() { return { ...myCard, template: getTemplate(homeTpl || myCard.template) }; }
+function renderHomeImg() {
+  const has = myCard.name && myCard.phone;
+  $('imgBox').classList.toggle('hidden', !has);
+  if (!has) return;
+  const t = getTemplate(homeTpl || myCard.template);
+  document.querySelectorAll('[data-htpl]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.htpl === t)));
+  $('btnHomeKeep').classList.toggle('hidden', t === getTemplate(myCard.template));
+  const probe = new File([new Blob(['x'], { type: 'image/png' })], imageName, { type: 'image/png' });
+  $('btnHomeShare').classList.toggle('hidden', !supportsImageShare(probe));
+}
+function saveFile(file) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url; a.download = file.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+async function cardFile(card, warnId, share) {
+  const w = $(warnId);
+  w.textContent = '이미지를 만드는 중이에요…';
+  try {
+    const file = await createCardImage(card);
+    const named = new File([file], '명함_' + (card.name || '내명함') + '_' + getTemplate(card.template) + '.png', { type: 'image/png' });
+    if (share && supportsImageShare(named)) {
+      try { await navigator.share({ files: [named] }); w.textContent = ''; }
+      catch (e) { w.textContent = e.name === 'AbortError' ? '' : '공유 메뉴를 열지 못했어요. 이미지 저장을 눌러 주세요.'; }
+      return;
+    }
+    saveFile(named);
+    w.textContent = '명함 이미지를 저장했어요. (휴대폰은 다운로드 폴더 또는 사진 앱)';
+  } catch (e) {
+    w.textContent = '이미지를 만들지 못했어요. 다시 눌러 주세요.';
+  }
+}
+document.querySelectorAll('[data-htpl]').forEach(b => {
+  b.onclick = () => { homeTpl = b.dataset.htpl; renderCardPreview($('myPreview'), homeCard()); renderHomeImg(); $('homeImgWarn').textContent = ''; };
+});
+$('btnHomeSave').onclick = () => cardFile(homeCard(), 'homeImgWarn', false);
+$('btnHomeShare').onclick = () => cardFile(homeCard(), 'homeImgWarn', true);
+$('btnHomeKeep').onclick = async () => {
+  const c = homeCard(); const btn = $('btnHomeKeep');
+  btn.disabled = true; $('homeImgWarn').textContent = '저장하는 중이에요…';
+  try { await saveCard(c); myCard = c; homeTpl = ''; renderMy(); $('homeImgWarn').textContent = '이 디자인을 내 명함으로 저장했어요.'; }
+  catch (e) { $('homeImgWarn').textContent = '저장하지 못했어요: ' + e.message; }
+  finally { btn.disabled = false; }
+};
+$('btnDraftImg').onclick = () => {
+  const d = readDraftCard(); const digits = normalizePhone(d.phone);
+  if (!d.name || !isValidPhone(digits)) { $('formWarn').textContent = '이름과 올바른 전화번호를 넣으면 이미지로 저장할 수 있어요.'; return; }
+  d.phone = formatPhone(digits);
+  cardFile(d, 'formWarn', false);
+};
+
 $('btnNewLink').onclick = newLink;
 $('btnStopAll').onclick = stopAll;
 

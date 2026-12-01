@@ -80,7 +80,7 @@ async function loginGoogle() {
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { hd: 'gwdeaf.or.kr', prompt: 'select_account' } } });
   if (error) alert(error.message);
 }
-async function logout() { await sb.auth.signOut(); location.href = location.origin + location.pathname; }
+async function logout() { await sb.auth.signOut({ scope: 'local' }); location.href = location.origin + location.pathname; }
 function needLogin() {
   $('topNav').style.display = 'none';
   $('view').innerHTML = '<div class="card" style="cursor:default"><h2>로그인</h2><p>업무용 구글 계정(@gwdeaf.or.kr)으로 로그인하세요.</p><button onclick="loginGoogle()">구글 계정으로 로그인</button></div>';
@@ -94,7 +94,10 @@ function setTab(id) { document.querySelectorAll('#topNav button[data-tab]').forE
 
 // ===== 회원관리 =====
 let ME = null, LIST = [];
-const STATUS = ['활동', '휴회', '탈퇴'];
+const STATUS = ['활동', '휴회', '탈퇴', '전출', '사망'];
+let MSORT = 'name';   // 명단 정렬: name(이름) / no(회원번호) / join(가입일)
+function noKey(v) { return String(v || '').replace(/\d+/g, d => d.padStart(10, '0')); }   // 회원번호 안의 숫자는 숫자 크기대로
+function sortMembers(l) { const c = (a, b) => a < b ? -1 : a > b ? 1 : 0; return l.slice().sort((a, b) => MSORT === 'no' ? (!a.member_no - !b.member_no) || c(noKey(a.member_no), noKey(b.member_no)) : MSORT === 'join' ? c(b.join_date || '', a.join_date || '') : c(a.name, b.name)); }
 const HEAD_MAP = { '회원번호': 'member_no', '번호': 'member_no', '이름': 'name', '성명': 'name', '생년월일': 'birth', '성별': 'gender', '연락처': 'phone', '전화': 'phone', '전화번호': 'phone', '휴대폰': 'phone',
   '주소': 'address', '구분': 'category', '회원구분': 'category', '가입일': 'join_date', '입회일': 'join_date', '상태': 'status', '비고': 'note' };
 
@@ -120,16 +123,17 @@ async function showList(q, st) { const VT = vtok();
   vw(VT).innerHTML = `<div class="tbar">
     <input id="mQ" placeholder="이름·연락처·회원번호" value="${esc(q || '')}" onkeydown="if(event.key==='Enter')showList(this.value,$('mSt').value)">
     <select id="mSt" onchange="showList($('mQ').value,this.value)"><option value="">전체 상태</option>${STATUS.map(s => `<option ${s === st ? 'selected' : ''}>${s}</option>`).join('')}</select>
+    <select id="mSort" title="정렬" onchange="MSORT=this.value;showList($('mQ').value,$('mSt').value)">${[['name', '이름순'], ['no', '회원번호순'], ['join', '가입일 최근순']].map(([v, t]) => `<option value="${v}" ${MSORT === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <button onclick="showList($('mQ').value,$('mSt').value)">검색</button>
     ${ME.can_write ? '<button onclick="editMember()">+ 회원 등록</button>' : ''}
     <button class="sub" onclick="downloadMembers()">엑셀(CSV) 받기</button></div><div id="mBody"><p>불러오는 중…</p></div>`;
   try {
-    LIST = await rpc('member_list', { p_q: q || null, p_status: st || null });
+    LIST = sortMembers(await rpc('member_list', { p_q: q || null, p_status: st || null }));
     const cnt = s => LIST.filter(m => m.status === s).length;
-    $('mBody').innerHTML = `<div class="hint" style="margin-bottom:6px">총 ${LIST.length}명 · 활동 ${cnt('활동')} · 휴회 ${cnt('휴회')} · 탈퇴 ${cnt('탈퇴')}</div>` + (!LIST.length ? '<p>회원이 없습니다.</p>' :
-      `<div style="overflow-x:auto"><table class="t"><thead><tr><th>회원번호</th><th>이름</th><th>생년월일</th><th>연락처</th><th>구분</th><th>가입일</th><th>상태</th><th>입회비</th><th>올해 납부</th></tr></thead><tbody>${
+    $('mBody').innerHTML = `<div class="hint" style="margin-bottom:6px">총 ${LIST.length}명 · ${STATUS.map(s => s + ' ' + cnt(s)).join(' · ')}</div>` + (!LIST.length ? '<p>회원이 없습니다.</p>' :
+      `<div style="overflow-x:auto"><table class="t"><thead><tr><th class="click" onclick="MSORT='no';showList($('mQ').value,$('mSt').value)" title="회원번호순으로 정렬">회원번호 ${MSORT === 'no' ? '▲' : ''}</th><th class="click" onclick="MSORT='name';showList($('mQ').value,$('mSt').value)" title="이름순으로 정렬">이름 ${MSORT === 'name' ? '▲' : ''}</th><th>생년월일</th><th>연락처</th><th>구분</th><th>가입일</th><th>상태</th><th>입회비</th><th>올해 납부</th></tr></thead><tbody>${
       LIST.map(m => `<tr class="click" onclick="showMember(${m.id})"><td>${esc(m.member_no)}</td><td><b>${esc(m.name)}</b></td><td>${esc(m.birth)}</td><td>${esc(m.phone)}</td><td>${esc(m.category)}</td><td>${esc(m.join_date || '')}</td>
-        <td><span class="badge ${m.status === '활동' ? 'ok' : (m.status === '탈퇴' ? 'cancel' : '')}">${esc(m.status)}</span></td><td>${m.joined_fee ? '✅' : '-'}</td><td>${m.paid_this_year ? won(m.paid_this_year) : '-'}</td></tr>`).join('')}</tbody></table></div>`);
+        <td><span class="badge ${m.status === '활동' ? 'ok' : (['탈퇴', '전출', '사망'].includes(m.status) ? 'cancel' : '')}">${esc(m.status)}</span></td><td>${m.joined_fee ? '✅' : '-'}</td><td>${m.paid_this_year ? won(m.paid_this_year) : '-'}</td></tr>`).join('')}</tbody></table></div>`);
   } catch (e) { $('mBody').innerHTML = `<p>${esc(e.message)}</p>`; }
 }
 function downloadMembers() {
@@ -216,7 +220,7 @@ function editMember(id) {
     <div><label>성별</label><select id="e_gender">${['', '남', '여'].map(v => `<option ${v === (m.gender || '') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     ${inp('phone', '연락처')}${inp('category', '구분', 'text', '정회원 / 준회원 / 후원회원')}${inp('join_date', '가입일', 'date')}
     <div><label>상태</label><select id="e_status">${STATUS.map(v => `<option ${v === m.status ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    ${inp('leave_date', '탈퇴일', 'date')}</div>
+    ${inp('leave_date', '탈퇴·전출·사망일', 'date')}</div>
     <label>주소</label><input id="e_address" value="${esc(m.address || '')}">
     <label>비고</label><textarea id="e_note" rows="2">${esc(m.note || '')}</textarea>
     <div class="hint">주민등록번호는 적지 마세요.</div>
@@ -391,7 +395,7 @@ async function impMembers(f) {
       if (Object.keys(o).some((k) => k.indexOf('주민') >= 0)) xlkBad(r, '주민등록번호 칸은 지우고 올려 주세요');
       if (!r.name) xlkBad(r, '이름이 없습니다');
       if (r.join_date === '!') { xlkBad(r, '가입일 형식 (예: 2019-03-02)'); }
-      if (r.status && STATUS.indexOf(r.status) < 0) xlkBad(r, '상태는 활동/휴회/탈퇴');
+      if (r.status && STATUS.indexOf(r.status) < 0) xlkBad(r, '상태는 활동/휴회/탈퇴/전출/사망');
       if (r.gender && ['남', '여'].indexOf(r.gender) < 0) xlkBad(r, '성별은 남/여');
       if (r._st === 'ok') { const k = nmKey(r.name) + '|' + r.phone; if (seen.has(k)) { r._st = 'skip'; r._why = '이미 등록된 회원 (이름+연락처 같음)'; } else seen.add(k); }
       return r;
@@ -482,11 +486,11 @@ async function showSummary() { const VT = vtok();
   setTab('sum'); msg('');
   try {
     const s = await rpc('member_province_summary');
-    const t = k => s.reduce((a, x) => a + Number(x[k]), 0);
+    const t = k => s.reduce((a, x) => a + (Number(x[k]) || 0), 0);
     vw(VT).innerHTML = `<div class="hint" style="margin-bottom:6px">지회별 인원 수와 올해 납부 합계만 보입니다. (명단·인적사항은 각 지회만 볼 수 있음)</div>
-      <table class="t"><thead><tr><th>지회</th><th>활동</th><th>휴회</th><th>탈퇴</th><th>올해 납부 합계</th></tr></thead><tbody>${
-      s.map(x => `<tr><td>${esc(x.chapter)}</td><td>${x.active}</td><td>${x.rest}</td><td>${x.left}</td><td style="text-align:right">${won(x.fee_year)}</td></tr>`).join('')}
-      <tr style="font-weight:bold"><td>합계</td><td>${t('active')}</td><td>${t('rest')}</td><td>${t('left')}</td><td style="text-align:right">${won(t('fee_year'))}</td></tr></tbody></table>`;
+      <table class="t"><thead><tr><th>지회</th><th>활동</th><th>휴회</th><th>탈퇴</th><th>전출</th><th>사망</th><th>올해 납부 합계</th></tr></thead><tbody>${
+      s.map(x => `<tr><td>${esc(x.chapter)}</td><td>${x.active}</td><td>${x.rest}</td><td>${x.left}</td><td>${x.moved || 0}</td><td>${x.dead || 0}</td><td style="text-align:right">${won(x.fee_year)}</td></tr>`).join('')}
+      <tr style="font-weight:bold"><td>합계</td><td>${t('active')}</td><td>${t('rest')}</td><td>${t('left')}</td><td>${t('moved')}</td><td>${t('dead')}</td><td style="text-align:right">${won(t('fee_year'))}</td></tr></tbody></table>`;
   } catch (e) { vw(VT).innerHTML = `<p>${esc(e.message)}</p>`; }
 }
 init();

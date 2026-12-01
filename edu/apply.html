@@ -86,6 +86,7 @@ function boot(c) {
   const fd = c.항목 || { 주소: true, 전달할말: true, 추가: [] }, memoLab = fd.전달할말라벨 || '전달할 말';
   const extraHtml = (fd.추가 || []).map(x => `<label class="f" for="${x.id}">${esc(x.라벨)}${x.필수 ? '' : ' (선택)'}</label>` + (x.유형 === '선택'
     ? `<select id="${x.id}" ${x.필수 ? 'required' : ''}><option value="">선택해 주세요</option>${x.선택지.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
+    : x.유형 === '날짜' ? `<input type="date" id="${x.id}" ${x.필수 ? 'required' : ''}>`
     : `<input type="text" id="${x.id}" maxlength="200" ${x.필수 ? 'required' : ''}>`)).join('');
   const items = ['이름', '연락처'].concat(fd.주소 ? ['주소(선택)'] : [], fd.전달할말 ? [memoLab + '(선택)'] : [], (fd.추가 || []).map(x => x.라벨));
   $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>${esc(c.강좌명)}</h1><p>${esc(fullOrg(c.지회명))} 수강 신청</p></div></header>

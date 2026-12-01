@@ -1421,6 +1421,10 @@
   <div class="card">
     <div class="card-title">🗓️ 휴가(시수) 신청</div>
     <div id="la-balance" style="background:#eaf6ef;color:#14532d;border-radius:8px;padding:0.8rem;margin-bottom:1rem;font-size:0.9rem;line-height:1.7;">남은 연차 불러오는 중...</div>
+    <div id="leave-line-box" style="display:none;margin-bottom:1rem;">
+      <label style="display:block;font-weight:600;margin-bottom:0.4rem;">결재라인 (부서) <span style="font-weight:400;color:#888;font-size:0.8rem">— 한 번 고르면 다음 신청부터 그대로 쓰입니다</span></label>
+      <select id="leave-line" onchange="leaveLineChanged()" style="width:100%"></select>
+    </div>
     <label style="display:block;font-weight:600;margin-bottom:0.4rem;">휴가 종류</label>
     <select id="lt-sel" onchange="ltSel(this)" style="display:none;width:100%;margin-bottom:1rem;">
       <option value="연차휴가">연차</option><option value="병가">병가</option><option value="특별휴가">특별휴가</option>
@@ -1451,6 +1455,7 @@
       <div class="form-group">
         <label>신청 일수 <span style="font-weight:400;color:#888;font-size:0.75rem">(자동계산)</span></label>
         <input type="text" id="leave-days" readonly style="background:#f5f3ee;color:var(--text-muted);" placeholder="날짜 선택 후 자동계산">
+        <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.82rem;font-weight:400;cursor:pointer"><input type="checkbox" id="leave-incl-off" onchange="calcLeaveDaysLeave()" style="width:auto"> 주말·공휴일도 근무일이라 일수에 넣기 (교대·주말 근무 등)</label>
       </div>
       <div class="form-group">
         <label>잔여일수 <span style="font-weight:400;color:#888;font-size:0.75rem">(이번 휴가 뒤 남는 연차 · 신청서에 인쇄)</span></label>
@@ -2090,6 +2095,17 @@
       <div id="cfg-att-msg" style="font-size:0.82rem;min-height:1.2em;margin-top:0.4rem;"></div>
     </div>
 
+    <div class="card" style="grid-column:1/-1;">
+      <div class="card-title">🕘 유연근무 (기간·요일별 근무시간)</div>
+      <div class="hint" style="margin-bottom:0.6rem;">예) 11월 25일 ~ 12월 23일, 월·수만 10:00 ~ 19:00. 정한 날에는 그 시간으로 지각·조퇴를 판단하고, 출퇴근 화면에도 "오늘은 유연근무"로 보입니다. 그 밖의 날은 원래 기준 시각 그대로입니다.</div>
+      <div id="flex-list" class="hint">불러오는 중...</div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem;">
+        <button class="btn btn-outline" onclick="flexAdd()">＋ 유연근무 추가</button>
+        <button class="btn btn-primary" onclick="flexSave()">💾 유연근무 저장</button>
+      </div>
+      <div id="flex-msg" style="font-size:0.82rem;min-height:1.2em;margin-top:0.4rem;"></div>
+    </div>
+
     <div class="card set-noti" style="grid-column:1/-1;">
       <div class="card-title">🔔 슬랙 알림 (후임이 신청하면 선임에게 DM)</div>
       <div class="hint" id="cfg-slack-hq" style="margin-bottom:0.6rem;padding:8px 10px;background:#eef6ff;border-radius:8px;">🏛 <b>도협회에서 봇 토큰을 한 번 저장하면 모든 지회에 같이 적용됩니다.</b> 지회는 따로 넣지 않아도 됩니다. (지회가 직접 넣으면 그 지회 토큰을 씁니다)</div>
@@ -2198,6 +2214,40 @@
 <div id="print-view"><div class="print-doc" id="print-doc"></div></div>
 
 <script>
+/* 인쇄 창(휴가·출장·시간외 신청서 등) 위에 [인쇄] [돌아가기] 단추를 붙임 — 휴대폰에서 인쇄 후 시스템으로 못 돌아오던 문제
+   단추는 종이에는 찍히지 않음. 돌아가기: 창 닫기 → 안 닫히면(일부 휴대폰) 시스템 주소로 이동 */
+(function () {
+  var _open = window.open;
+  window.open = function (u) {
+    var w = _open.apply(window, arguments);
+    if (!w || (u && u !== 'about:blank')) return w;
+    var home = location.origin + '/#att', tries = 0;
+    (function add() {
+      var d; try { d = w.document; } catch (e) { return; }
+      if (d && d.body && d.body.childNodes.length) {
+        if (d.getElementById('pbar')) return;
+        var st = d.createElement('style');
+        st.textContent = '#pbar{position:fixed;top:8px;right:8px;z-index:99999;display:flex;gap:6px;font-family:"Malgun Gothic",sans-serif}'
+          + '#pbar button{font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}'
+          + '#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media print{#pbar{display:none!important}}';
+        (d.head || d.body).appendChild(st);
+        var bar = d.createElement('div'); bar.id = 'pbar';
+        bar.innerHTML = '<button type="button" class="b" id="pbar-back">← 돌아가기</button><button type="button" id="pbar-print">🖨️ 인쇄</button>';
+        d.body.appendChild(bar);
+        d.getElementById('pbar-print').onclick = function () { w.focus(); w.print(); };
+        d.getElementById('pbar-back').onclick = function () {
+          try { w.close(); } catch (e) {}
+          setTimeout(function () { try { if (!w.closed) w.location.href = home; } catch (e) {} }, 300);
+        };
+        return;
+      }
+      if (++tries < 60) setTimeout(add, 100);
+    })();
+    return w;
+  };
+})();
+</script>
+<script>
 // ★★ 설치할 때 아래 두 줄만 채웁니다 (Supabase → Project Settings → API) ★★
 var SB_URL  = 'https://uamlualqqcqmpdkprjfs.supabase.co';   // 예) https://abcdefgh.supabase.co
 var SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhbWx1YWxxcWNxbXBka3ByamZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNjE0OTMsImV4cCI6MjExMDYzNzQ5M30._f4p4pfcKaYbmjKRXOPpkMo7Ydcc26oVVI6lRFYsLkY';   // anon(public) 키 — 화면에 들어가도 되는 키입니다. (service_role 키는 절대 넣지 마세요!)
@@ -2211,11 +2261,13 @@ function getSeniorOf(name) {
   return s ? (s.senior || '') : '';
 }
 
+// 신청서(휴가·출장·시간외 등) 수신처 끝에 '귀하'를 자동으로 붙임 — 이미 '귀하'로 끝나면 그대로 (공문에는 쓰지 않음)
+function withGwiha(s) { s = String(s || '').trim(); return !s || /귀하$/.test(s) ? s : s + ' 귀하'; }
 function getDeptConfig(dept) {
   if (APPROVAL_CONFIG && APPROVAL_CONFIG.length > 0) {
     var matched = APPROVAL_CONFIG.find(function(c) { return c.dept === dept; });
     var cfg = matched || APPROVAL_CONFIG[0];
-    if (cfg) return { approvers: cfg.approvers || ['담당','팀장','부서장'], addressee: cfg.addressee || '기관장 귀하' };
+    if (cfg) return { approvers: cfg.approvers || ['담당','팀장','부서장'], addressee: withGwiha(cfg.addressee) || '기관장 귀하' };
   }
   return { approvers: ['담당', '팀장', '센터장'], addressee: '○○기관장 귀하' };
 }
@@ -4262,7 +4314,7 @@ function printHistItem(type, row) {
   var u = leaveUser, p = h.pd;
   var base = { name:u.name, position:u.position||'', dept:u.dept||'', contact:u.contact||'' };
   if (type==='휴가') {
-    printLeaveReq(Object.assign(base, { type:p.leaveType, start:p.start, end:p.end, days:p.days, reason:p.reason||'', delegate:p.delegate||'', remain:(p.remain === 0 || (p.remain !== '' && p.remain != null)) ? Number(p.remain) : '', date:h.date }));
+    printLeaveReq(Object.assign(base, { type:p.leaveType, start:p.start, end:p.end, days:p.days, reason:p.reason||'', delegate:p.delegate||'', remain:(p.remain === 0 || (p.remain !== '' && p.remain != null)) ? Number(p.remain) : '', date:h.date }, p.dept ? { dept:p.dept } : {}));
   } else if (type==='시간외') {
     printOvertimeReq(Object.assign(base, { workDate:p.workDate, startT:p.startT, endT:p.endT, paidH:p.paidH, pay:Number(p.pay||0).toLocaleString(),
       content:p.content||'', date:h.date, photoUrl:p.photoUrl||'', gpsStart:p.gpsStart||'', gpsEnd:p.gpsEnd||'', gpsStartMap:p.gpsStartMap||'', gpsEndMap:p.gpsEndMap||'' }));
@@ -4617,9 +4669,22 @@ function loadLeaveApplyInfo() {
   loadDelegates();
   var y = new Date().getFullYear();
   gasRunLeave('getMyLeaveBalance', JSON.stringify({name: leaveUser.name, year: y}), function(bal) {
-    laBal = bal && bal.ok ? bal : null; renderLeaveApplyBalance();
-  }, function(){ laBal = null; renderLeaveApplyBalance(); });
+    laBal = bal && bal.ok ? bal : null; renderLeaveApplyBalance(); fillLeaveLine();
+  }, function(){ laBal = null; renderLeaveApplyBalance(); fillLeaveLine(); });
 }
+/* 휴가 결재라인(부서) 고르기: 기관 설정의 부서별 결재라인 중 하나. 고른 것은 기억해서 다음에도 그대로 */
+function leaveLineKey() { return 'leaveLine:' + (leaveUser && leaveUser.name || ''); }
+function fillLeaveLine() {
+  var box = document.getElementById('leave-line-box'), sel = document.getElementById('leave-line'); if (!box || !sel || !leaveUser) return;
+  var depts = []; (APPROVAL_CONFIG || []).forEach(function(c) { if (c.dept && depts.indexOf(c.dept) < 0) depts.push(c.dept); });
+  if (depts.length < 2) { box.style.display = 'none'; return; }
+  var saved = ''; try { saved = localStorage.getItem(leaveLineKey()) || ''; } catch (e) {}
+  var cur = [saved, laBal && laBal.lastDept, leaveUser.dept].filter(function(x) { return x && depts.indexOf(x) >= 0; })[0] || depts[0];
+  sel.innerHTML = depts.map(function(d) { var c = getDeptConfig(d); return '<option value="' + esc(d) + '"' + (d === cur ? ' selected' : '') + '>' + esc(d) + ' — ' + esc((c.approvers || []).join(' → ')) + '</option>'; }).join('');
+  box.style.display = '';
+}
+function leaveLineChanged() { try { localStorage.setItem(leaveLineKey(), document.getElementById('leave-line').value); } catch (e) {} }
+function leaveLineDept() { var b = document.getElementById('leave-line-box'), s = document.getElementById('leave-line'); return b && b.style.display !== 'none' && s && s.value ? s.value : (leaveUser && leaveUser.dept || ''); }
 function renderLeaveApplyBalance() {
   var box = document.getElementById('la-balance'); if (!box) return;
   if (!laBal) { box.textContent = '남은 연차를 불러오지 못했습니다.'; return; }
@@ -4649,9 +4714,11 @@ function calcLeaveDaysLeave() {
   if (ed < sd) { el.value = '종료일 오류'; return; }
   var days = 0, cal = 0, cur = new Date(sd);
   while (cur <= ed) { cal++; if (!isOffDay(cur)) days++; cur.setDate(cur.getDate() + 1); }
+  var inclOff = document.getElementById('leave-incl-off') && document.getElementById('leave-incl-off').checked;
+  if (inclOff) days = cal;   // 주말·공휴일에도 근무하는 사람: 달력 날짜 그대로
   if (laRule && laRule.b === 'p') el.value = '0일 (' + cal + '일간 근로시간 단축)';
   else if (laRule && laRule.b === 'c') el.value = cal + '일 (달력 기준)';
-  else el.value = days + '일 (주말·공휴일 제외)';
+  else el.value = days + (inclOff ? '일 (주말·공휴일 포함)' : '일 (주말·공휴일 제외)');
   var rb = document.getElementById('la-rule');
   if (laRule && laRule.n && rb) {
     var used = laRule.b === 'c' ? cal : days, over = used > laRule.n;
@@ -4675,13 +4742,13 @@ function submitLeaveReq() {
   if (parseFloat(days) === 0 && !(laRule && laRule.b === 'p')) { showLeaveAlert('선택한 기간이 토·일요일뿐이라 신청일수가 0일입니다. 평일을 선택해 주세요.','warn','alert-area-leave-apply'); return; }
   showLeaveAlert('신청 중...','info','alert-area-leave-apply');
   lastLeaveReqData = {
-    name: leaveUser.name, position: leaveUser.position||'', dept: leaveUser.dept||'',
+    name: leaveUser.name, position: leaveUser.position||'', dept: leaveLineDept(),
     contact: leaveUser.contact||'', type, start, end, days, reason, delegate,
     date: new Date().toISOString().split('T')[0], status:'확정',
     remain: laBal ? Math.round(((laBal.remaining || 0) - (type.indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : ''
   };
   gasRunLeave('submitLeave', JSON.stringify({
-    name: leaveUser.name, leaveType: type, startDate: start, endDate: end, days, reason, delegate: delegate, remain: lastLeaveReqData.remain
+    name: leaveUser.name, leaveType: type, startDate: start, endDate: end, days, reason, delegate: delegate, remain: lastLeaveReqData.remain, dept: lastLeaveReqData.dept
   }), function(res) {
     if (res.ok) {
       showLeaveAlert('✅ 휴가가 확정되었습니다. 신청서를 출력해 주세요. (출력 창이 안 열리면 [🖨️ 출력]을 누르세요) — 낸 신청은 위쪽 <a href="#" onclick="goMyHist();return false">📋 내 신청 내역</a>에서 다시 보고 출력할 수 있습니다.', 'success', 'alert-area-leave-apply');
@@ -6312,7 +6379,7 @@ function printTripFrom(arr, row) { var it = arr.filter(function(x) { return x.ro
 function tripKDate(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Number(m[2]) + '월 ' + Number(m[3]) + '일' : ''; }
 function printTripReq(it) {
   var dm = (APPROVAL_CONFIG || []).filter(function(c) { return c.dept === it.dept && c.addressee; })[0];
-  var org = window._orgName || (dm ? dm.addressee : '');   // 양식: 아래에 기관 이름   // 부서 결재라인에 받는 사람(예: ○○센터장 귀하)이 있으면 그 부서 이름으로
+  var org = (dm ? withGwiha(dm.addressee) : '') || window._orgName || '';   // 결재라인 '수신처'(예: ○○협회장)를 먼저, 없으면 기관 이름
   var period = it.start === it.end ? tripKDate(it.start) + ' ( 1 일 )' : tripKDate(it.start) + ' ~ ' + tripKDate(it.end) + ' ( ' + it.days + ' 일 )';
   var ap = '';
   var applyD = it.date ? it.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, function(a, y, m, d) { return y + '년 ' + Number(m) + '월 ' + Number(d) + '일'; }) : '';
@@ -6504,7 +6571,8 @@ function saveTripReportForm() {
 function printTripReportFrom(arr, row) { var it = arr.filter(function(x) { return x.row === row; })[0]; if (it) printTripReport(it); }
 function printTripReport(it) {
   var rep = it.rep; if (!rep) { alert('아직 복명서가 없습니다.'); return; }
-  var org = window._orgName || '';
+  var dmR = (APPROVAL_CONFIG || []).filter(function(c) { return c.dept === it.dept && c.addressee; })[0];
+  var org = (dmR ? withGwiha(dmR.addressee) : '') || window._orgName || '';   // 결과보고서도 수신처 먼저
   var period = it.start === it.end ? tripKDate(it.start) + ' ( 1 일 )' : tripKDate(it.start) + ' ~ ' + tripKDate(it.end) + ' ( ' + it.days + ' 일 )';
   var subD = rep.submitDate ? rep.submitDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, function(a, y, m, d) { return y + '년 ' + Number(m) + '월 ' + Number(d) + '일'; }) : '';
   var rows = rep.rows.slice(); var minRows = Math.max(rows.length, 8);
@@ -7370,7 +7438,7 @@ function renderPunchStatus(t) {
   if (hp && r.grace) hp.innerHTML = '· 누르면 <b>현재 시각(서버 기준)</b>과 <b>현재 위치의 주소</b>가 기록됩니다. 위치 권한을 허용해 주세요.<br>'
     + '· 근무지 밖이거나, 내 기준 시각에 맞지 않으면(출근 ' + (r.grace.late > 0 ? r.grace.late + '분 이상 늦음' : '1분이라도 늦음') + ' · 퇴근 ' + (r.grace.early > 0 ? r.grace.early + '분 넘게 빠름' : '1분이라도 빠름') + ') <b>사유</b>를 적어야 합니다.<br>'
     + '· 출장은 <b>한 번만</b> 누르면 출장지 주소와 사유가 기록됩니다. 잘못 찍었거나 빠뜨렸다면 관리자에게 요청하세요.';
-  var std = document.getElementById('pc-std'); if (std && r.std) std.textContent = '내 기준 시각 — 출근 ' + r.std.in + ' · 퇴근 ' + r.std.out;
+  var std = document.getElementById('pc-std'); if (std && r.std) std.textContent = (r.std.flex ? '🕘 오늘은 유연근무' + (r.std.memo ? '(' + r.std.memo + ')' : '') + ' — ' : '내 기준 시각 — ') + '출근 ' + r.std.in + ' · 퇴근 ' + r.std.out;
   var pl = document.getElementById('pc-place');
   if (pl && r.place) pl.innerHTML = r.place.set
     ? '근무지: <b>' + esc(r.place.name || r.place.address || '') + '</b> (반경 ' + r.place.radius + 'm 이내면 사유 없이 기록)'
@@ -7843,7 +7911,40 @@ function attMsg(t, kind) {
   var el = document.getElementById('cfg-att-msg'); if (!el) return;
   el.style.color = kind === 'ok' ? 'var(--success)' : kind === 'warn' ? 'var(--danger)' : 'var(--text-muted)'; el.textContent = t;
 }
+/* ----- 관리자: 유연근무 (직원·기간·요일·출퇴근 시각) ----- */
+var FLEX = { rules: [], staff: [] }, FLEX_WD = ['일', '월', '화', '수', '목', '금', '토'];
+function flexMsg(t, ok) { var el = document.getElementById('flex-msg'); if (el) { el.textContent = t; el.style.color = ok ? 'var(--success)' : 'var(--danger)'; } }
+function loadFlex() { gasRun('getFlexRules', null, function(r) { if (r && r.ok) { FLEX = { rules: r.rules || [], staff: r.staff || [] }; flexDraw(); } }, function() {}); }
+function flexSync() {
+  document.querySelectorAll('#flex-list [data-fi]').forEach(function(row) {
+    var x = FLEX.rules[Number(row.dataset.fi)]; if (!x) return;
+    row.querySelectorAll('[data-k]').forEach(function(el) { x[el.dataset.k] = el.value; });
+    x.days = [].slice.call(row.querySelectorAll('[data-wd]:checked')).map(function(c) { return Number(c.dataset.wd); });
+  });
+}
+function flexDraw() {
+  var box = document.getElementById('flex-list'); if (!box) return;
+  if (!FLEX.rules.length) { box.innerHTML = '등록된 유연근무가 없습니다. [＋ 유연근무 추가]를 누르세요.'; return; }
+  box.innerHTML = FLEX.rules.map(function(x, i) {
+    return '<div data-fi="' + i + '" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border,#eee);color:var(--text)">'
+      + '<select data-k="name" style="width:auto;min-width:100px"><option value="">직원</option>' + FLEX.staff.map(function(n) { return '<option' + (n === x.name ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>'
+      + '<input type="date" data-k="from" value="' + esc(x.from || '') + '" style="width:auto"> ~ <input type="date" data-k="to" value="' + esc(x.to || '') + '" style="width:auto">'
+      + '<span style="display:inline-flex;gap:2px">' + FLEX_WD.map(function(w, d) { return '<label style="display:inline-flex;align-items:center;gap:1px;font-size:0.85rem;cursor:pointer"><input type="checkbox" data-wd="' + d + '"' + ((x.days || []).indexOf(d) >= 0 ? ' checked' : '') + ' style="width:auto">' + w + '</label>'; }).join('') + '</span>'
+      + '<input type="time" data-k="in" value="' + esc(x.in || '') + '" style="width:auto"> ~ <input type="time" data-k="out" value="' + esc(x.out || '') + '" style="width:auto">'
+      + '<input data-k="memo" value="' + esc(x.memo || '') + '" placeholder="메모 (예: 유연근무)" maxlength="50" style="width:140px">'
+      + '<button class="btn btn-outline btn-sm" onclick="flexDel(' + i + ')">삭제</button></div>';
+  }).join('');
+}
+function flexAdd() { flexSync(); FLEX.rules.push({ name: '', from: '', to: '', days: [], in: '', out: '', memo: '유연근무' }); flexDraw(); }
+function flexDel(i) { flexSync(); FLEX.rules.splice(i, 1); flexDraw(); flexMsg('삭제하려면 [유연근무 저장]을 눌러 주세요.', true); }
+function flexSave() {
+  flexSync();
+  gasRun('saveFlexRules', JSON.stringify({ rules: FLEX.rules.filter(function(x) { return x.name; }) }), function(r) {
+    if (r && r.ok) { FLEX.rules = r.rules; flexDraw(); flexMsg('✅ 유연근무를 저장했습니다.', true); } else flexMsg((r && r.msg) || '저장하지 못했습니다.', false);
+  }, function(m) { flexMsg('오류: ' + m, false); });
+}
 function loadAttendSettings() {
+  loadFlex();
   gasRun('getAttendAdminConfig', null, function(c) {
     if (!c || !c.ok) return;
     var set = function(id, v) { var el = document.getElementById(id); if (el) el.value = v == null ? '' : v; };

@@ -68,8 +68,9 @@ const CHAPTERS = [
 const SHEETS = {
   MEMBERS: { name: '회원정보', headers: ['아이디', '비밀번호', '지회명', '담당자', '권한', '사용여부', '최근접속', '인쇄설정', '연락처', '센터연락처', '직통번호'] },
   COURSES: { name: '강좌정보', headers: ['강좌ID', '지회명', '연도', '반기', '강좌명', '주관', '교육구분', '수준', '기관명', '시작일', '종료일', '총회차', '회당시간', '강사', '교재', '수료기준', '수료집계', '인원만입력', '상태', '등록일시', '수정일시', '확인서필요', '확인서수령', '확인서수령일', '링크만료일', '보조강사', '강사비기준', '강사비단가', '보조강사비단가', '강사세율', '보조세율', '수료배점', '기타항목명', '종료처리일', '파견ID', '강사비집행', '예정일', '파견비고', '파견장소', '수강료', '요일시간', '장소', '모집인원', '접수시작', '접수마감'] },
-  PARTICIPANTS: { name: '참여자명단', headers: ['참여자ID', '강좌ID', '지회명', '이름', '연락처', '비고', '삭제', '등록일시', '수료확정', '성별', '점수'] },
-  SESSIONPLAN: { name: '회차강사', headers: ['강좌ID', '회차', '강사', '시작시간', '종료시간'] },
+  PARTICIPANTS: { name: '참여자명단', headers: ['참여자ID', '강좌ID', '지회명', '이름', '연락처', '비고', '삭제', '등록일시', '수료확정', '성별', '점수', '추가정보'] },
+  SESSIONPLAN: { name: '회차강사', headers: ['강좌ID', '회차', '강사', '시작시간', '종료시간', '날짜'] },
+  STUFIELDS: { name: '수강생항목', headers: ['지회명', '항목', '수정일시'] },
   ATTENDANCE: { name: '출석기록', headers: ['강좌ID', '참여자ID', '회차', '출석', '기록일시', '기록자', '수업일'] },
   RESULTS: { name: '최종실적', headers: ['강좌ID', '지회명', '연도', '반기', '강좌명', '주관', '교육구분', '수준', '기관명', '기간', '강사', '교재', '총회차', '진행회차', '회당시간', '총강의시간', '등록인원', '실인원', '연인원', '수료인원', '수료율', '수료집계', '계산일시'] },
   REPORTS: { name: '보고현황', headers: ['지회명', '연도', '반기', '상태', '강좌수', '실인원', '연인원', '수료인원', '총강의시간', '제출일시', '제출자', '처리일시', '처리자', '반려사유'] },
@@ -198,6 +199,9 @@ function saveCourse(token, data) { return api_(token, user => saveCourse_(user, 
 function deleteCourse(token, courseId) { return api_(token, user => deleteCourse_(user, courseId), true); }
 function addParticipants(token, courseId, list) { return api_(token, user => addParticipants_(user, courseId, list), true); }
 function updateParticipant(token, pid, data) { return api_(token, user => updateParticipant_(user, pid, data), true); }
+function getStudents(token) { return api_(token, user => getStudents_(user)); }
+function getStuFields(token) { return api_(token, user => ({ 항목: stuFields_(user.chapter) })); }
+function saveStuFields(token, list) { return api_(token, user => saveStuFields_(user, list), true); }
 function deleteParticipant(token, pid) { return api_(token, user => deleteParticipant_(user, pid), true); }
 function saveAttendance(token, courseId, session, presentIds, date) {
   return api_(token, user => saveAttendance_(user, courseId, session, presentIds, date), true);
@@ -770,7 +774,7 @@ function getCourseDetail_(user, courseId) {
       }
       if (done) sessions.push({ 회차: sn, 수업일: dates[sn] || '', 출석: cnt });
     }
-    return { course: c, 명단숨김: true, 참여자수: parts.length, sessions: sessions, participants: [], attendance: {}, headcounts: {}, dates: dates,
+    return { course: c, 명단숨김: true, 참여자수: parts.length, sessions: sessions, participants: [], attendance: {}, headcounts: {}, dates: dates, planDates: planDates_(String(c.강좌ID)),
       result: result, locked: isLocked_(c.지회명, Number(c.연도), c.시작일), lockedBy: (lockInfo_(c.지회명, Number(c.연도), c.시작일) || {}).name || '' };
   }
   return {
@@ -778,13 +782,15 @@ function getCourseDetail_(user, courseId) {
     participants: parts.map(p => {
       const att = map[String(p.참여자ID)] || {};
       const cnt = Object.keys(att).filter(s => att[s] === 'O' && Number(s) <= total).length;
-      return { 참여자ID: String(p.참여자ID), 이름: p.이름, 연락처: String(p.연락처 || ''), 비고: p.비고, 성별: String(p.성별 || ''), 출석횟수: cnt,
+      return { 참여자ID: String(p.참여자ID), 이름: p.이름, 연락처: String(p.연락처 || ''), 비고: p.비고, 성별: String(p.성별 || ''), 출석횟수: cnt, 추가정보: extraObj_(p.추가정보),
         점수: parsePairs_(p.점수), 총점: parseWeights_(c) ? totalScore_(c, p, cnt) : null,
         수료확정: completionOverride_(p), 수료: countsCompletion_(c) && !isHeadcount_(c) && isDone_(c, p, cnt) };
     }),
     attendance: map,
     headcounts: headcounts,
     dates: dates,
+    planDates: planDates_(String(c.강좌ID)),
+    항목: stuFields_(c.지회명),
     result: result,
     locked: isLocked_(c.지회명, Number(c.연도), c.시작일),
     lockedBy: (lockInfo_(c.지회명, Number(c.연도), c.시작일) || {}).name || ''
@@ -941,7 +947,82 @@ function validateParticipant_(item) {
   item = item || {};
   const name = clean_(item.이름, 30, '이름');
   if (!name) fail_('이름을 입력해 주세요.');
-  return { 이름: name, 연락처: normPhone_(item.연락처), 비고: clean_(item.비고, 100, '비고'), 성별: clean_(item.성별, 10, '성별') };
+  const v = { 이름: name, 연락처: normPhone_(item.연락처), 비고: clean_(item.비고, 100, '비고'), 성별: clean_(item.성별, 10, '성별') };
+  if (item.추가정보 !== undefined) v.추가정보 = extraText_(item.추가정보);   // 보낸 경우에만 바꿈 (안 보내면 그대로)
+  return v;
+}
+
+// ===================== 수강생 관리: 기관별 추가 항목 · 수강생 명단 =====================
+const STU_FIELD_MAX = 15, STU_RESERVED = ['이름', '연락처', '성별', '비고', '주소'];
+function stuFields_(chapter) {   // 그 지회(기관)가 정한 수강생 추가 항목 [{라벨, 유형(글/선택/날짜), 필수, 선택지}]
+  const r = readTable_(SHEETS.STUFIELDS).rows.find(x => String(x.지회명) === String(chapter));
+  let a = []; try { a = JSON.parse(String(r && r.항목 || '')) || []; } catch (e) { a = []; }
+  return (Array.isArray(a) ? a : []).slice(0, STU_FIELD_MAX).map(x => ({
+    라벨: String(x && x.라벨 || '').trim().slice(0, 30), 유형: ['선택', '날짜'].indexOf(x && x.유형) !== -1 ? x.유형 : '글', 필수: !!(x && x.필수 === true),
+    선택지: x && x.유형 === '선택' ? (Array.isArray(x.선택지) ? x.선택지 : []).map(v => String(v).trim().slice(0, 30)).filter(v => v).slice(0, 8) : [] })).filter(x => x.라벨);
+}
+function saveStuFields_(user, list) {
+  const ch = user.chapter;
+  const arr = (Array.isArray(list) ? list : []).filter(x => x && String(x.라벨 || '').trim());
+  if (arr.length > STU_FIELD_MAX) fail_(`추가 항목은 ${STU_FIELD_MAX}개까지 만들 수 있습니다.`);
+  const seen = {};
+  const out = arr.map(x => {
+    const lab = String(x.라벨).trim();
+    if (lab.length > 30) fail_('항목 이름은 30자까지 쓸 수 있습니다.');
+    if (STU_RESERVED.indexOf(lab) !== -1) fail_(`'${lab}'은(는) 기본 항목이라 추가할 필요가 없습니다.`);
+    if (seen[lab]) fail_(`'${lab}' 항목이 두 번 있습니다.`); seen[lab] = true;
+    const type = ['선택', '날짜'].indexOf(x.유형) !== -1 ? x.유형 : '글';
+    const opts = type === '선택' ? (Array.isArray(x.선택지) ? x.선택지 : String(x.선택지 || '').split(',')).map(o => String(o).trim()).filter(o => o) : [];
+    if (type === '선택' && opts.length < 2) fail_(`'${lab}' 항목은 선택지를 2개 이상 적어 주세요. (쉼표로 구분)`);
+    if (opts.some(o => o.length > 30) || opts.length > 8) fail_(`'${lab}' 항목의 선택지는 8개 이내, 각 30자 이내로 적어 주세요.`);
+    return { 라벨: lab, 유형: type, 필수: x.필수 === true, 선택지: opts };
+  });
+  const t = readTable_(SHEETS.STUFIELDS), row = t.rows.find(x => String(x.지회명) === String(ch)), ts = now_();
+  if (row) { row.항목 = JSON.stringify(out); row.수정일시 = ts; updateRow_(t, row); }
+  else appendRows_(t, [{ 지회명: ch, 항목: JSON.stringify(out), 수정일시: ts }]);
+  log_(user, '수강생항목저장', `${ch} ${out.length}개`);
+  return { 항목: stuFields_(ch) };
+}
+function extraObj_(v) {   // 저장된 추가정보(JSON 글자) → {라벨: 값}
+  if (v && typeof v === 'object') return v;
+  try { const o = JSON.parse(String(v || '')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; }
+}
+function extraText_(v) {   // 화면에서 받은 추가정보 → 저장할 JSON 글자 (항목당 200자, 모두 30개까지)
+  const o = extraObj_(v), out = {};
+  Object.keys(o).slice(0, 30).forEach(k => {
+    const key = String(k).trim().slice(0, 30), val = clean_(o[k], 200, key);
+    if (key && val) out[key] = val;
+  });
+  return Object.keys(out).length ? JSON.stringify(out) : '';
+}
+function checkExtra_(fields, extra) {   // 필수 항목이 비었는지 (수강생이 직접 낼 때·담당자가 한 명씩 고칠 때)
+  const o = extraObj_(extra);
+  fields.forEach(f => {
+    const val = String(o[f.라벨] == null ? '' : o[f.라벨]).trim();
+    if (!val) { if (f.필수) fail_(`'${f.라벨}' 항목을 입력해 주세요.`); return; }
+    if (f.유형 === '선택' && f.선택지.indexOf(val) === -1) fail_(`'${f.라벨}' 항목은 목록에서 골라 주세요.`);
+    if (f.유형 === '날짜' && !/^\d{4}-\d{2}-\d{2}$/.test(val)) fail_(`'${f.라벨}' 항목은 날짜(예: 2026-01-31)로 입력해 주세요.`);
+  });
+}
+// 수강생 명단: 우리 지회 모든 강좌의 참여자를 '이름+연락처'로 묶음 (연락처가 없으면 '이름'만으로 묶고 표시)
+function getStudents_(user) {
+  const ch = user.chapter, cs = {};
+  readTable_(SHEETS.COURSES).rows.forEach(c => { if (String(c.지회명) === String(ch) && c.상태 !== '삭제') cs[String(c.강좌ID)] = c; });
+  const by = {};
+  readTable_(SHEETS.PARTICIPANTS).rows.forEach(p => {
+    const c = cs[String(p.강좌ID)]; if (!c || isDeleted_(p)) return;
+    const ph = String(p.연락처 || ''), key = String(p.이름 || '') + '|' + ph;
+    const s = by[key] = by[key] || { key: key, 이름: String(p.이름 || ''), 연락처: ph, 성별: '', 비고: '', 추가정보: {}, 최근: '', courses: [] };
+    const when = String(p.등록일시 || '');
+    if (when >= s.최근) { s.최근 = when; s.성별 = String(p.성별 || '') || s.성별; s.비고 = String(p.비고 || '') || s.비고; s.추가정보 = Object.assign({}, s.추가정보, extraObj_(p.추가정보)); }
+    else { s.성별 = s.성별 || String(p.성별 || ''); s.추가정보 = Object.assign({}, extraObj_(p.추가정보), s.추가정보); }
+    s.courses.push({ 강좌ID: String(c.강좌ID), 강좌명: String(c.강좌명 || ''), 연도: Number(c.연도) || 0, 반기: String(c.반기 || ''), 시작일: dateText_(c.시작일), 수준: String(c.수준 || ''), 참여자ID: String(p.참여자ID) });
+  });
+  const list = Object.keys(by).map(k => { const s = by[k]; s.courses.sort((a, b) => a.시작일 < b.시작일 ? 1 : -1); delete s.최근; return s; })
+    .sort((a, b) => a.이름 < b.이름 ? -1 : a.이름 > b.이름 ? 1 : 0);
+  const courses = Object.keys(cs).map(id => ({ 강좌ID: id, 강좌명: String(cs[id].강좌명 || ''), 연도: Number(cs[id].연도) || 0, 시작일: dateText_(cs[id].시작일) }))
+    .sort((a, b) => a.시작일 < b.시작일 ? 1 : -1);
+  return { students: list, courses: courses, 항목: stuFields_(ch) };
 }
 
 function addParticipants_(user, courseId, list) {
@@ -966,7 +1047,7 @@ function addParticipants_(user, courseId, list) {
       }
       if (all.some(p => p.이름 === v.이름)) warnings.push(`${v.이름}: 같은 이름이 이미 있습니다. 동명이인인지 확인하세요.`);
       toAdd.push({ 참여자ID: newPid_(), 강좌ID: cid, 지회명: c.지회명, 이름: v.이름, 연락처: v.연락처,
-        비고: v.비고, 성별: v.성별, 삭제: '', 등록일시: ts });
+        비고: v.비고, 성별: v.성별, 삭제: '', 등록일시: ts, 추가정보: v.추가정보 || '' });
     } catch (e) {
       if (!e.userError) throw e;
       errors.push(`${i + 1}번째: ${e.message}`);
@@ -993,6 +1074,7 @@ function updateParticipant_(user, pid, data) {
   assertAccess_(user, c.지회명);
   assertEditable_(c.지회명, Number(c.연도), c.시작일);
   const v = validateParticipant_(data);
+  if (v.추가정보 !== undefined) checkExtra_(stuFields_(c.지회명), v.추가정보);
   const dup = t.rows.find(r => String(r.강좌ID) === String(p.강좌ID) && !isDeleted_(r) &&
     String(r.참여자ID) !== String(p.참여자ID) && r.이름 === v.이름 && String(r.연락처 || '') === v.연락처);
   if (dup) fail_('같은 이름·연락처의 참여자가 이미 있습니다.');
@@ -1793,6 +1875,7 @@ function timeText_(v) {
 }
 function timeMin_(t) { const m = /^(\d{2}):(\d{2})$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
 function planRows_(id) { return readTable_(SHEETS.SESSIONPLAN).rows.filter(r => String(r.강좌ID) === String(id)); }
+function planDates_(id) { const o = {}; planRows_(id).forEach(r => { const d = dateText_(r.날짜); if (d) o[Number(r.회차)] = d; }); return o; }   // 미리 정한 회차별 날짜
 function planHours_(r, dflt) { const a = timeMin_(r && r.시작시간), b = timeMin_(r && r.종료시간); return a !== null && b !== null && b > a ? Math.round((b - a) / 6) / 10 : dflt; }
 function getPlan(token, courseId) { return api_(token, user => getPlan_(user, courseId)); }
 function savePlan(token, courseId, rows) { return api_(token, user => savePlan_(user, courseId, rows), true); }
@@ -1801,7 +1884,7 @@ function getPlan_(user, courseId) {
   assertAccess_(user, c.지회명);
   const id = String(c.강좌ID), by = {}, total = Number(c.총회차) || 0, rows = [];
   planRows_(id).forEach(r => { by[Number(r.회차)] = r; });
-  for (let sn = 1; sn <= total; sn++) { const x = by[sn] || {}; rows.push({ 회차: sn, 강사: String(x.강사 || ''), 시작시간: String(x.시작시간 || ''), 종료시간: String(x.종료시간 || '') }); }
+  for (let sn = 1; sn <= total; sn++) { const x = by[sn] || {}; rows.push({ 회차: sn, 강사: String(x.강사 || ''), 시작시간: String(x.시작시간 || ''), 종료시간: String(x.종료시간 || ''), 날짜: dateText_(x.날짜) }); }
   return { 메인강사: mainTeacher_(c), 강사목록: splitNames_(c.강사).concat(splitNames_(c.보조강사).filter(x => splitNames_(c.강사).indexOf(x) === -1)), 총회차: total, 회당시간: Number(c.회당시간) || 0, 요일시간: String(c.요일시간 || ''), rows: rows };
 }
 function savePlan_(user, courseId, rows) {
@@ -1817,7 +1900,9 @@ function savePlan_(user, courseId, rows) {
     const who = limitText_(x.강사, 30, '강사'), s = timeText_(x.시작시간), e = timeText_(x.종료시간);
     if ((s && !e) || (!s && e)) fail_(`${sn}회차: 시작 시간과 끝나는 시간을 모두 입력해 주세요.`);
     if (s && timeMin_(e) <= timeMin_(s)) fail_(`${sn}회차: 끝나는 시간이 시작 시간보다 늦어야 합니다.`);
-    if (who || s) out.push({ 강좌ID: id, 회차: sn, 강사: who, 시작시간: s, 종료시간: e });
+    const dt = String(x.날짜 == null ? '' : x.날짜).trim();
+    if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) fail_(`${sn}회차: 날짜를 확인해 주세요.`);
+    if (who || s || dt) out.push({ 강좌ID: id, 회차: sn, 강사: who, 시작시간: s, 종료시간: e, 날짜: dt });
   });
   const pt = readTable_(SHEETS.SESSIONPLAN), old = pt.rows.filter(x => String(x.강좌ID) === id);
   if (old.length) deleteRows_(pt, old.map(x => x._row));
@@ -3262,12 +3347,18 @@ function cleanApplyFields_(v) {
   });
   return JSON.stringify({ 주소: v.주소 !== false, 전달할말: v.전달할말 !== false, 전달할말라벨: String(v.전달할말라벨 || '').trim().slice(0, 30), 추가: out });
 }
+function withOrgFields_(fields, chapter) {   // 접수 신청서 = 기관 공통 수강생 항목 + 이 강좌 접수 항목
+  const org = stuFields_(chapter).map((x, i) => ({ id: 'o' + (i + 1), 라벨: x.라벨, 유형: x.유형, 필수: x.필수, 선택지: x.선택지, 기관: true }));
+  const labs = org.map(x => x.라벨);
+  return Object.assign({}, fields, { 추가: org.concat((fields.추가 || []).filter(x => labs.indexOf(x.라벨) === -1)) });
+}
 function applyAnswers_(fields, form) {   // 추가 항목 답변 → [{라벨, 값}] (빈 필수 항목이면 오류)
   const src = form && typeof form.답변 === 'object' && form.답변 ? form.답변 : {}, out = [];
   fields.추가.forEach(x => {
     const val = String(src[x.id] == null ? '' : src[x.id]).trim().slice(0, 200);
     if (!val) { if (x.필수) fail_(`'${x.라벨}' 항목을 입력해 주세요.`); return; }
     if (x.유형 === '선택' && x.선택지.indexOf(val) === -1) fail_(`'${x.라벨}' 항목은 목록에서 골라 주세요.`);
+    if (x.유형 === '날짜' && !/^\d{4}-\d{2}-\d{2}$/.test(val)) fail_(`'${x.라벨}' 항목은 날짜로 입력해 주세요.`);
     out.push({ 라벨: x.라벨, 값: val });
   });
   return out;
@@ -3275,7 +3366,7 @@ function applyAnswers_(fields, form) {   // 추가 항목 답변 → [{라벨, �
 function posterOf_(id) { const r = readTable_(SHEETS.POSTERS).rows.find(x => String(x.강좌ID) === String(id)); return r ? String(r.이미지 || '') : ''; }
 function applyInfo_(c, row) {
   return { 강좌명: c.강좌명, 지회명: c.지회명, 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: Number(c.총회차) || 0,
-    회당시간: Number(c.회당시간) || 0, 기관명: c.기관명 || '', 강사: c.강사 || '', 수준: c.수준 || '', 요일시간: String(c.요일시간 || ''), 장소: String(c.장소 || ''), 모집인원: String(c.모집인원 || ''), 마감일: applyDeadline_(c, row), 안내: String(row.안내 || ''), 항목: applyFields_(row), 포스터: posterOf_(c.강좌ID) };
+    회당시간: Number(c.회당시간) || 0, 기관명: c.기관명 || '', 강사: c.강사 || '', 수준: c.수준 || '', 요일시간: String(c.요일시간 || ''), 장소: String(c.장소 || ''), 모집인원: String(c.모집인원 || ''), 마감일: applyDeadline_(c, row), 안내: String(row.안내 || ''), 항목: withOrgFields_(applyFields_(row), c.지회명), 포스터: posterOf_(c.강좌ID) };
 }
 // ---- 접수 결과(상태) 조회: 접수 링크의 글자 + 이름 + 연락처가 모두 맞아야 본인 것만 보임 ----
 function statusApi_(linkToken, fn) {
@@ -3406,7 +3497,7 @@ function applySubmit_(user, c, form, row) {
   if (String(form.website || '').trim() !== '') return { done: true };   // 자동 입력 프로그램(스팸)은 조용히 무시
   if (form.동의 !== true) fail_('개인정보 수집·이용에 동의해 주세요.');
   if (!normPhone_(form.연락처)) fail_('연락처를 입력해 주세요.');
-  const added = applyEntry_(String(c.강좌ID), form, '링크', applyFields_(row));
+  const added = applyEntry_(String(c.강좌ID), form, '링크', withOrgFields_(applyFields_(row), c.지회명));
   return { done: true, 이미접수: !added };
 }
 function addApply_(user, courseId, form) {
@@ -3426,7 +3517,11 @@ function decideApply_(user, courseId, ids, decision) {
   if (decision === '승인') {
     const todo = rows.filter(r => r.상태 !== '승인');
     if (todo.length) {
-      const res = addParticipants_(user, id, todo.map(r => ({ 이름: r.이름, 연락처: r.연락처, 비고: r.비고 })));
+      const labs = stuFields_(c.지회명).map(f => f.라벨);   // 접수 답변 중 기관 수강생 항목은 명단의 추가정보로
+      const res = addParticipants_(user, id, todo.map(r => {
+        const ex = {}; (function () { try { return JSON.parse(String(r.답변 || '')) || []; } catch (e) { return []; } })().forEach(a => { if (a && labs.indexOf(a.라벨) !== -1 && a.값) ex[a.라벨] = a.값; });
+        return { 이름: r.이름, 연락처: r.연락처, 비고: r.비고, 추가정보: ex };
+      }));
       note = res.skipped.concat(res.warnings);
     }
   }
@@ -3934,7 +4029,8 @@ function groupContext_(linkToken) {
 function groupInfo_(row, courses) {
   return { 제목: String(row.제목 || ''), 지회명: String(row.지회명 || ''), 안내: String(row.안내 || ''), 포스터: posterOf_(row.묶음ID),
     강좌: courses.map(c => ({ 강좌ID: String(c.강좌ID), 강좌명: c.강좌명, 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: Number(c.총회차) || 0, 회당시간: Number(c.회당시간) || 0,
-      기관명: c.기관명 || '', 강사: c.강사 || '', 수준: c.수준 || '', 마감일: groupDeadline_(c, row) })) };
+      기관명: c.기관명 || '', 강사: c.강사 || '', 수준: c.수준 || '', 마감일: groupDeadline_(c, row) })),
+    항목: withOrgFields_({ 주소: true, 전달할말: true, 추가: [] }, row.지회명).추가 };
 }
 function groupSubmit_(row, courses, form) {
   form = form || {};
@@ -3944,7 +4040,7 @@ function groupSubmit_(row, courses, form) {
   const want = {}; (Array.isArray(form.강좌IDs) ? form.강좌IDs : []).forEach(x => { want[String(x)] = true; });
   const picked = courses.filter(c => want[String(c.강좌ID)]);
   if (!picked.length) fail_('신청할 강좌를 하나 이상 선택해 주세요.');
-  const res = picked.map(c => ({ 강좌ID: String(c.강좌ID), 강좌명: c.강좌명, 이미접수: !applyEntry_(String(c.강좌ID), form, '묶음링크') }));
+  const res = picked.map(c => ({ 강좌ID: String(c.강좌ID), 강좌명: c.강좌명, 이미접수: !applyEntry_(String(c.강좌ID), form, '묶음링크', withOrgFields_({ 주소: true, 전달할말: true, 추가: [] }, row.지회명)) }));
   return { done: true, 결과: res };
 }
 function applyCourseRows_(user) {

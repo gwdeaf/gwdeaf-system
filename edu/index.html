@@ -453,6 +453,7 @@ dialog .d-foot { padding: 12px 20px 20px; display: flex; gap: 8px; justify-conte
 <nav class="tabs hidden" id="tabs" aria-label="메뉴">
   <button type="button" data-tab="dash"><b>대시보드</b><small>올해 교육 현황</small></button>
   <button type="button" data-tab="courses"><b>강좌</b><small>강좌 만들기·출석·수료</small></button>
+  <button type="button" data-tab="students" id="stuTab"><b>수강생 관리</b><small>수강생 명단·추가 항목</small></button>
   <button type="button" data-tab="apply" id="applyTab"><b>접수·강사비</b><small>접수 링크·수강료·강사비</small></button>
   <button type="button" data-tab="report"><b>보고·통계</b><small>실적 보고·통계</small></button>
   <button type="button" data-tab="files" id="filesTab"><b>자료요청</b><small>자료 요청·회신</small></button>
@@ -738,6 +739,7 @@ async function go(tab, keepInq) {
   else if (tab === 'inquiry') renderInquiry(keepInq);
   else if (tab === 'apply') renderApplyHub();
   else if (tab === 'fee') renderFee();
+  else if (tab === 'students') renderStudents();
   else renderMe();
 }
 
@@ -1463,6 +1465,22 @@ async function loadList() {
 /* =========================================================
    강좌 등록·수정 화면
    ========================================================= */
+/* 참여자 한 줄 읽기: 쉼표·탭·띄어쓰기 어느 것으로 나눠도 되고, 순서가 달라도 됨
+   전화번호 모양 → 연락처, 남/여/남성/여성/남자/여자 → 성별, 첫 번째 남은 말 → 이름, 나머지 → 비고 */
+function parseStudentLine(l) {
+  let parts = l.split(/\t|,/).map(x => x.trim()).filter(Boolean);
+  if (parts.length === 1) parts = parts[0].split(/\s+/).filter(Boolean);
+  let phone = '', sx = ''; const rest = [];
+  parts.forEach(t => {
+    t = t.replace(/[\u2010-\u2015\u2212\uFF0D]/g, '-');   // 여러 모양의 줄표(–, －)를 - 로
+    const digits = t.replace(/[^0-9]/g, '');
+    if (!phone && /^[0-9\-\s.()+]+$/.test(t) && digits.length >= 7) phone = t;
+    else if (!sx && /^(남|여)(성|자)?$/.test(t)) sx = t.charAt(0);
+    else if (!sx && t === '기타') sx = '기타';
+    else rest.push(t);
+  });
+  return { 이름: rest.shift() || '', 연락처: phone, 성별: sx, 비고: rest.join(', ') };
+}
 function weightsOf(c) { const o = {}; String(c && c.수료배점 || '').split(',').forEach(x => { const m = /^(.+?):(\d+(?:\.\d+)?)$/.exec(x.trim()); if (m) o[m[1]] = Number(m[2]); }); return o; }
 function renderCourseForm(c, copyFrom) {
   if (copyFrom) c = Object.assign({}, copyFrom, { 강좌ID: '', 시작일: '', 종료일: '', 상태: '진행중', 확인서수령: '', 확인서수령일: '' });
@@ -1784,14 +1802,18 @@ async function renderPlan() {
   const locked = S.detail.locked, tl = d.강사목록;
   const hrs = (a, b) => { const m = t => { const x = /^(\d{2}):(\d{2})$/.exec(t || ''); return x ? Number(x[1]) * 60 + Number(x[2]) : null; }; return m(a) !== null && m(b) !== null && m(b) > m(a) ? Math.round((m(b) - m(a)) / 6) / 10 : d.회당시간; };
   const dis = locked ? 'disabled' : '';
-  box.innerHTML = `<div class="panel"><h3 style="margin-top:0">회차별 강사·시간</h3>
+  box.innerHTML = `<div class="panel"><h3 style="margin-top:0">회차별 날짜·강사·시간</h3>
+    <p class="hint" style="margin-top:0">📅 <b>날짜(선택)</b>를 미리 넣어 두면 출석 체크에서 그 회차를 누를 때 수업일이 자동으로 들어갑니다.</p>
     <p class="hint" style="margin-top:0">회차마다 <b>맡은 강사와 수업 시간</b>을 따로 정할 수 있습니다. <b>강사 칸을 비워 둔 회차는 메인 강사${d.메인강사 ? '(<b>' + esc(d.메인강사) + '</b>)' : ''}가 진행</b>하는 것으로 계산되고, 시간을 비워 두면 회당 ${n(d.회당시간)}시간으로 계산됩니다. 메인 강사는 <b>강좌 정보</b>의 강사 칸 첫 번째 이름입니다.<br>여기서 정한 강사·시간은 <b>강사비 확인증</b>과 <b>실적(총 강의시간)·통계</b>에 자동으로 반영됩니다.</p>
     <datalist id="plT">${tl.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     ${locked ? '<div class="notice warn">보고가 제출되어 수정할 수 없습니다.</div>' : `<div class="row no-print" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><span class="hint" style="margin:0">한꺼번에:</span>
       <input id="plAllW" list="plT" placeholder="강사" maxlength="30" style="width:120px" aria-label="모든 회차 강사"><input type="time" id="plAllS" aria-label="모든 회차 시작 시간"><span>~</span><input type="time" id="plAllE" aria-label="모든 회차 끝나는 시간">
-      <button type="button" class="btn small" id="plAll">모든 회차에 넣기</button></div>`}
-    <div style="overflow-x:auto"><table class="tbl" id="plTbl"><thead><tr><th>회차</th><th>강사</th><th>시작</th><th>끝</th><th>시간</th></tr></thead><tbody>
-    ${d.rows.map(x => `<tr data-sn="${x.회차}"><td>${x.회차}회</td><td><input list="plT" data-f="강사" value="${esc(x.강사)}" maxlength="30" ${dis} style="min-width:110px" placeholder="${esc(d.메인강사 ? d.메인강사 + ' (메인)' : '')}" aria-label="${x.회차}회차 강사"></td>
+      <button type="button" class="btn small" id="plAll">모든 회차에 넣기</button></div>
+      <div class="row no-print" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><span class="hint" style="margin:0">날짜 자동 채우기:</span>
+      <input type="date" id="plD1" aria-label="1회차 날짜" value="${esc(c.시작일 || '')}"><select id="plDGap" style="width:auto" aria-label="간격"><option value="7">매주 같은 요일</option><option value="1">매일</option><option value="14">2주마다</option></select>
+      <button type="button" class="btn small" id="plDates">빈 회차 날짜 채우기</button></div>`}
+    <div style="overflow-x:auto"><table class="tbl" id="plTbl"><thead><tr><th>회차</th><th>날짜 (선택)</th><th>강사</th><th>시작</th><th>끝</th><th>시간</th></tr></thead><tbody>
+    ${d.rows.map(x => `<tr data-sn="${x.회차}"><td>${x.회차}회</td><td><input type="date" data-f="날짜" value="${esc(x.날짜 || '')}" ${dis} aria-label="${x.회차}회차 날짜"></td><td><input list="plT" data-f="강사" value="${esc(x.강사)}" maxlength="30" ${dis} style="min-width:110px" placeholder="${esc(d.메인강사 ? d.메인강사 + ' (메인)' : '')}" aria-label="${x.회차}회차 강사"></td>
       <td><input type="time" data-f="시작시간" value="${esc(x.시작시간)}" ${dis} aria-label="${x.회차}회차 시작"></td><td><input type="time" data-f="종료시간" value="${esc(x.종료시간)}" ${dis} aria-label="${x.회차}회차 끝"></td>
       <td class="num" data-h>${n(hrs(x.시작시간, x.종료시간))}h</td></tr>`).join('')}</tbody></table></div>
     ${locked ? '' : '<div class="row no-print" style="margin-top:12px"><button type="button" class="btn primary" id="plSave">저장</button></div>'}</div>`;
@@ -1804,10 +1826,20 @@ async function renderPlan() {
     if ($('#plAllE').value) tr.querySelector('[data-f="종료시간"]').value = $('#plAllE').value;
     recalc(tr);
   });
+  $('#plDates').onclick = () => {   // 1회차 날짜부터 정한 간격으로, 비어 있는 회차만 채움
+    const d1 = $('#plD1').value, gap = Number($('#plDGap').value) || 7;
+    if (!d1) { toast('1회차 날짜를 고르세요.', true); return; }
+    box.querySelectorAll('#plTbl tbody tr').forEach((tr, i) => {
+      const inp = tr.querySelector('[data-f="날짜"]'); if (inp.value) return;
+      const t = new Date(d1 + 'T00:00:00'); t.setDate(t.getDate() + i * gap);
+      inp.value = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    });
+  };
   $('#plSave').onclick = () => act($('#plSave'), async () => {
-    const rows = [...box.querySelectorAll('#plTbl tbody tr')].map(tr => ({ 회차: Number(tr.dataset.sn), 강사: tr.querySelector('[data-f="강사"]').value.trim(), 시작시간: tr.querySelector('[data-f="시작시간"]').value, 종료시간: tr.querySelector('[data-f="종료시간"]').value }));
+    const rows = [...box.querySelectorAll('#plTbl tbody tr')].map(tr => ({ 회차: Number(tr.dataset.sn), 강사: tr.querySelector('[data-f="강사"]').value.trim(), 시작시간: tr.querySelector('[data-f="시작시간"]').value, 종료시간: tr.querySelector('[data-f="종료시간"]').value, 날짜: tr.querySelector('[data-f="날짜"]').value }));
     await call('savePlan', c.강좌ID, rows);
-    toast('회차별 강사·시간을 저장했습니다. 강사비 확인증과 실적에 반영됩니다.');
+    try { S.detail = await call('getCourseDetail', c.강좌ID); } catch (e) {}   // 출석 체크에 바로 쓰이도록
+    toast('회차별 날짜·강사·시간을 저장했습니다. 강사비 확인증과 실적에 반영됩니다.');
     renderPlan();
   });
 }
@@ -2879,7 +2911,7 @@ function firstOpenSession(d) {
 
 /* ---------- 출석 체크 ---------- */
 function todayStr() { const t = new Date(), p = x => String(x).padStart(2, '0'); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`; }
-function curDate(d) { if (!S.sdate) S.sdate = (d.dates || {})[S.session] || todayStr(); return S.sdate; }
+function curDate(d) { if (!S.sdate) S.sdate = (d.dates || {})[S.session] || (d.planDates || {})[S.session] || todayStr(); return S.sdate; }   // 기록된 날 → 미리 정한 날 → 오늘
 function dateRow(d) {
   return `<div class="row" style="margin:0 0 12px"><label class="f" for="sDate" style="margin:0">수업일</label>
     <input type="date" id="sDate" style="width:auto" value="${esc(curDate(d))}" ${d.locked ? 'disabled' : ''}>
@@ -3253,6 +3285,128 @@ function renderAttendance() {
   });
 }
 
+/* ---------- 기관 추가 항목: 표시·입력 ---------- */
+function exSummary(fields, ex) {
+  const parts = (fields || []).map(f => (ex || {})[f.라벨] ? `${esc(f.라벨)} ${esc(ex[f.라벨])}` : '').filter(Boolean);
+  return parts.length ? `<div class="hint hide-m" style="margin:2px 0 0;font-weight:400">${parts.join(' · ')}</div>` : '';
+}
+function exInput(f, val) {
+  const v = val == null ? '' : String(val), lab = `<label class="f" style="margin:0">${esc(f.라벨)}${f.필수 ? ' *' : ''}</label>`;
+  if (f.유형 === '선택') return `<div>${lab}<select data-x="${esc(f.라벨)}"><option value="">선택</option>${f.선택지.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+  return `<div>${lab}<input type="${f.유형 === '날짜' ? 'date' : 'text'}" data-x="${esc(f.라벨)}" value="${esc(v)}" maxlength="200"></div>`;
+}
+
+/* ---------- 수강생 관리: 우리 지회 모든 강좌 참여자를 한 명단으로 (이름+연락처로 묶음) ---------- */
+S.stu = { q: '', 연도: '', 강좌: '', 성별: '', 연락처: '', 항목: '', 값: '' };
+async function loadStudents() { S.stuData = await call('getStudents'); return S.stuData; }
+function stuFilter(list) {
+  const f = S.stu, q = f.q.trim().toLowerCase().replace(/-/g, '');
+  return list.filter(s => (!q || (s.이름 + ' ' + s.연락처 + ' ' + Object.values(s.추가정보 || {}).join(' ')).toLowerCase().replace(/-/g, '').includes(q))
+    && (!f.연도 || s.courses.some(c => String(c.연도) === f.연도))
+    && (!f.강좌 || s.courses.some(c => c.강좌ID === f.강좌))
+    && (!f.성별 || (f.성별 === '미입력' ? !s.성별 : s.성별 === f.성별))
+    && (!f.연락처 || (f.연락처 === '있음' ? !!s.연락처 : !s.연락처))
+    && (!f.항목 || !f.값 || String((s.추가정보 || {})[f.항목] || '') === f.값));
+}
+async function renderStudents() {
+  view().innerHTML = `<h2>수강생 관리</h2><p class="sub">우리 지회 모든 강좌의 참여자를 <b>이름+연락처</b>로 묶어 보여 줍니다. 강좌 참여자 추가 화면에서 <b>📇 수강생 명단에서 불러오기</b>로 다시 등록할 수 있습니다.</p><div id="stuBox"><p class="sub">불러오는 중…</p></div>`;
+  try { await loadStudents(); } catch (e) { if (e.code !== 'AUTH') $('#stuBox').innerHTML = `<div class="notice warn">${esc(e.message)}</div>`; return; }
+  if (S.tab !== 'students') return;
+  drawStudents();
+}
+function drawStudents() {
+  const d = S.stuData, f = S.stu, fl = d.항목 || [], years = [...new Set(d.courses.map(c => c.연도).filter(Boolean))].sort((a, b) => b - a);
+  const list = stuFilter(d.students), selF = fl.filter(x => x.유형 === '선택');
+  const pick = (id, cur, opts) => `<select id="${id}" style="width:auto">${opts.map(([v, t]) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  $('#stuBox').innerHTML = `
+    <div class="row no-print" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <input type="search" id="stQ" placeholder="이름·연락처·추가 정보 검색" value="${esc(f.q)}" maxlength="50" style="flex:1;min-width:180px">
+      ${pick('stY', f.연도, [['', '모든 연도']].concat(years.map(y => [y, y + '년'])))}
+      ${pick('stC', f.강좌, [['', '모든 강좌']].concat(d.courses.filter(c => !f.연도 || String(c.연도) === f.연도).map(c => [c.강좌ID, c.강좌명 + (c.시작일 ? ' (' + c.시작일.slice(0, 7) + ')' : '')])))}
+      ${pick('stG', f.성별, [['', '성별 전체'], ['남', '남'], ['여', '여'], ['미입력', '성별 미입력']])}
+      ${pick('stP', f.연락처, [['', '연락처 전체'], ['있음', '연락처 있음'], ['없음', '연락처 없음']])}
+      ${selF.length ? pick('stF', f.항목, [['', '추가 항목으로 거르기']].concat(selF.map(x => [x.라벨, x.라벨]))) + (f.항목 ? pick('stV', f.값, [['', '값 선택']].concat((selF.find(x => x.라벨 === f.항목) || { 선택지: [] }).선택지.map(o => [o, o]))) : '') : ''}
+    </div>
+    <div class="row no-print" style="margin-bottom:10px"><span class="hint" style="margin:0">${list.length}명 / 전체 ${d.students.length}명 · 연락처 없는 사람은 같은 이름끼리 한 명으로 묶이니 동명이인에 주의하세요.</span><span class="spacer"></span>
+      <button class="btn small" id="stFields">⚙️ 추가 항목 설정${fl.length ? ' (' + fl.length + ')' : ''}</button><button class="btn small" id="stXls">⬇ 엑셀</button></div>
+    <div id="stFieldBox"></div>
+    ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>이름</th><th>연락처</th><th class="hide-m">성별</th>${fl.map(x => `<th class="hide-m">${esc(x.라벨)}</th>`).join('')}<th>수강한 강좌</th></tr></thead><tbody>
+      ${list.map(s => `<tr><td><b>${esc(s.이름)}</b></td><td class="num">${s.연락처 ? esc(s.연락처) : '<span class="badge">없음</span>'}</td><td class="hide-m">${esc(s.성별)}</td>
+        ${fl.map(x => `<td class="hide-m">${esc((s.추가정보 || {})[x.라벨] || '')}</td>`).join('')}
+        <td>${s.courses.map(c => `<a href="#" class="badge" data-open="${esc(c.강좌ID)}" title="${esc(c.시작일)}" style="margin:1px 2px;display:inline-block">${esc(c.연도 ? c.연도 + ' ' : '')}${esc(c.강좌명)}</a>`).join('')}</td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="panel empty"><p>조건에 맞는 수강생이 없습니다.</p></div>'}`;
+  const set = (k, v) => { S.stu[k] = v; if (k === '연도') S.stu.강좌 = ''; if (k === '항목') S.stu.값 = ''; drawStudents(); };
+  $('#stQ').oninput = () => { S.stu.q = $('#stQ').value; clearTimeout(S.stuT); S.stuT = setTimeout(() => { const pos = $('#stQ').selectionStart; drawStudents(); const q = $('#stQ'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) {} }, 250); };
+  [['stY', '연도'], ['stC', '강좌'], ['stG', '성별'], ['stP', '연락처'], ['stF', '항목'], ['stV', '값']].forEach(([id, k]) => { if ($('#' + id)) $('#' + id).onchange = () => set(k, $('#' + id).value); });
+  view().querySelectorAll('[data-open]').forEach(a => a.onclick = async ev => { ev.preventDefault(); await go('courses'); openCourse(a.dataset.open); });
+  $('#stXls').onclick = () => downloadXlsx('수강생 명단.xlsx', [{ name: '수강생', freeze: 1, rows: [['이름', '연락처', '성별', ...fl.map(x => x.라벨), '수강 강좌 수', '수강한 강좌'],
+    ...list.map(s => [s.이름, s.연락처, s.성별, ...fl.map(x => (s.추가정보 || {})[x.라벨] || ''), s.courses.length, s.courses.map(c => (c.연도 ? c.연도 + ' ' : '') + c.강좌명).join(', ')])] }]);
+  $('#stFields').onclick = () => drawStuFields();
+}
+function drawStuFields() {   // 기관(지회)마다 수강생 추가 항목 정하기 — 담당자 입력 화면과 수강생 신청서(접수 링크)에 함께 나옴
+  const box = $('#stFieldBox'); if (box.innerHTML) { box.innerHTML = ''; return; }
+  const list = (S.stuData.항목 || []).map(x => Object.assign({}, x, { 선택지: (x.선택지 || []).join(', ') }));
+  const draw = () => {
+    box.innerHTML = `<div class="panel"><h3 style="margin-top:0">수강생 추가 항목</h3>
+      <p class="hint" style="margin-top:0">이름·연락처·성별·비고 말고 더 받을 항목을 정합니다. <b>담당자의 참여자 수정 화면</b>과 <b>수강생이 직접 내는 신청서(접수 링크)</b>에 함께 나옵니다. (최대 15개)</p>
+      <div id="sfRows">${list.map((x, i) => `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px" data-i="${i}">
+        <input data-k="라벨" value="${esc(x.라벨)}" placeholder="항목 이름 (예: 생년월일)" maxlength="30" style="width:180px">
+        <select data-k="유형" style="width:auto">${['글', '날짜', '선택'].map(t => `<option ${x.유형 === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <input data-k="선택지" value="${esc(x.선택지)}" placeholder="선택지 (쉼표로 구분)" style="width:200px;${x.유형 === '선택' ? '' : 'display:none'}">
+        <label style="display:flex;align-items:center;gap:4px;font-size:.9em"><input type="checkbox" data-k="필수" ${x.필수 ? 'checked' : ''}> 필수</label>
+        <button class="btn small danger" data-rm type="button">삭제</button></div>`).join('') || '<p class="hint">아직 추가 항목이 없습니다.</p>'}</div>
+      <div class="row" style="margin-top:8px"><button class="btn small" id="sfAdd" type="button">＋ 항목 추가</button><span class="spacer"></span><button class="btn small" id="sfCancel" type="button">닫기</button><button class="btn primary small" id="sfSave" type="button">저장</button></div></div>`;
+    const sync = () => box.querySelectorAll('[data-i]').forEach(r => { const x = list[Number(r.dataset.i)]; r.querySelectorAll('[data-k]').forEach(el => { x[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; }); });
+    box.querySelectorAll('[data-k="유형"]').forEach(el => el.onchange = () => { sync(); draw(); });
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { sync(); list.splice(Number(b.closest('[data-i]').dataset.i), 1); draw(); });
+    $('#sfAdd').onclick = () => { sync(); list.push({ 라벨: '', 유형: '글', 필수: false, 선택지: '' }); draw(); };
+    $('#sfCancel').onclick = () => { box.innerHTML = ''; };
+    $('#sfSave').onclick = () => act($('#sfSave'), async () => {
+      sync();
+      const r = await call('saveStuFields', list.filter(x => String(x.라벨 || '').trim()));
+      S.stuData.항목 = r.항목; toast('추가 항목을 저장했습니다.'); box.innerHTML = ''; drawStudents();
+    });
+  };
+  draw();
+}
+/* 강좌 참여자 추가: 수강생 명단에서 골라 한 번에 등록 */
+async function pickStudents(d) {
+  let data; try { data = await loadStudents(); } catch (e) { if (e.code !== 'AUTH') toast(e.message, true); return; }
+  const have = new Set(d.participants.map(p => p.이름 + '|' + String(p.연락처 || '').replace(/-/g, '')));
+  const all = data.students.filter(s => !have.has(s.이름 + '|' + String(s.연락처 || '').replace(/-/g, '')));
+  const dlg = document.createElement('dialog'); dlg.style.cssText = 'max-width:640px;width:94vw;padding:16px;border-radius:12px;border:1px solid var(--line)';
+  const years = [...new Set(data.courses.map(c => c.연도).filter(Boolean))].sort((a, b) => b - a);
+  dlg.innerHTML = `<h3 style="margin-top:0">📇 수강생 명단에서 불러오기</h3>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><input type="search" id="pkQ" placeholder="이름·연락처 검색" style="flex:1;min-width:150px">
+      <select id="pkC" style="width:auto"><option value="">모든 강좌</option>${data.courses.filter(c => c.강좌ID !== d.course.강좌ID).map(c => `<option value="${esc(c.강좌ID)}">${esc((c.연도 ? c.연도 + ' ' : '') + c.강좌명)}</option>`).join('')}</select>
+      <select id="pkY" style="width:auto"><option value="">모든 연도</option>${years.map(y => `<option>${y}</option>`).join('')}</select></div>
+    <div id="pkList" style="max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
+    <div class="row" style="margin-top:10px"><label style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="pkAll"> 보이는 사람 모두</label><span class="spacer"></span><button class="btn" id="pkX" type="button">닫기</button><button class="btn primary" id="pkGo" type="button">선택한 사람 추가</button></div>`;
+  document.body.appendChild(dlg);
+  const chosen = new Set();
+  const draw = () => {
+    const q = $('#pkQ').value.trim().replace(/-/g, ''), c = $('#pkC').value, y = $('#pkY').value;
+    const rows = all.filter(s => (!q || (s.이름 + s.연락처).replace(/-/g, '').includes(q)) && (!c || s.courses.some(x => x.강좌ID === c)) && (!y || s.courses.some(x => String(x.연도) === y)));
+    $('#pkList').innerHTML = rows.length ? rows.map(s => `<label style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer"><input type="checkbox" data-k="${esc(s.key)}" ${chosen.has(s.key) ? 'checked' : ''}>
+      <span><b>${esc(s.이름)}</b> <span class="num">${s.연락처 ? esc(s.연락처) : '(연락처 없음)'}</span> ${esc(s.성별)}<br><span class="hint" style="margin:0">${esc(s.courses.map(x => (x.연도 ? x.연도 + ' ' : '') + x.강좌명).join(', '))}</span></span></label>`).join('')
+      : '<p class="sub" style="padding:12px">불러올 수강생이 없습니다. (이미 이 강좌에 있는 사람은 빠집니다)</p>';
+    $('#pkList').querySelectorAll('[data-k]').forEach(b => b.onchange = () => { b.checked ? chosen.add(b.dataset.k) : chosen.delete(b.dataset.k); });
+    $('#pkAll').checked = false;
+    $('#pkAll').onchange = () => { rows.forEach(s => $('#pkAll').checked ? chosen.add(s.key) : chosen.delete(s.key)); draw(); };
+  };
+  ['pkQ', 'pkC', 'pkY'].forEach(id => $('#' + id).oninput = $('#' + id).onchange = draw);
+  $('#pkX').onclick = () => { dlg.close(); dlg.remove(); };
+  $('#pkGo').onclick = () => act($('#pkGo'), async () => {
+    const list = all.filter(s => chosen.has(s.key)).map(s => ({ 이름: s.이름, 연락처: s.연락처, 성별: s.성별, 비고: s.비고, 추가정보: s.추가정보 || {} }));
+    if (!list.length) { toast('추가할 사람을 고르세요.', true); return; }
+    const r = await call('addParticipants', d.course.강좌ID, list);
+    dlg.close(); dlg.remove();
+    S.detail = r.detail; showDetail(r.detail);
+    toast([`${r.added}명을 추가했습니다.`].concat(r.skipped, r.warnings).join('\n'));
+  });
+  draw(); dlg.showModal();
+}
+
 /* ---------- 참여자 명단 ---------- */
 function renderPeople() {
   const d = S.detail, locked = d.locked;
@@ -3260,17 +3414,17 @@ function renderPeople() {
   body.innerHTML = `
     ${locked ? '' : `<div class="panel">
       <h3>참여자 추가</h3>
-      <label class="f" for="bulk">한 줄에 한 명씩 입력하세요: 이름, 연락처, 성별, 비고 (연락처·성별·비고는 생략 가능)</label>
+      <label class="f" for="bulk">한 줄에 한 명씩 입력하세요: 이름 연락처 성별 비고 (쉼표·띄어쓰기 모두 가능, 순서 상관없음 · 연락처·성별·비고는 생략 가능)</label>
       <textarea id="bulk" placeholder="홍길동, 010-1234-5678&#10;성춘향&#10;이순신, 01098765432, 농인"></textarea>
       <p class="hint">엑셀에서 이름·연락처 칸을 그대로 복사해 붙여 넣어도 됩니다.</p>
-      <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn primary" id="addBtn">명단에 추가</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="pickStu" type="button">📇 수강생 명단에서 불러오기</button><span class="spacer"></span><button class="btn primary" id="addBtn">명단에 추가</button></div>
     </div>`}
     ${d.participants.length ? `
     <div class="tbl-wrap"><table class="tbl">
       <thead><tr><th>이름</th><th>연락처</th><th class="hide-m">성별</th><th class="hide-m">비고</th><th class="r">출석</th>${locked ? '' : '<th></th>'}</tr></thead>
       <tbody>${d.participants.map(p => `
         <tr data-pid="${esc(p.참여자ID)}">
-          <td><b>${esc(p.이름)}</b></td>
+          <td><b>${esc(p.이름)}</b>${exSummary(d.항목, p.추가정보)}</td>
           <td class="num">${esc(p.연락처)}</td>
           <td class="hide-m">${esc(p.성별)}</td>
           <td class="hide-m">${esc(p.비고)}</td>
@@ -3285,11 +3439,7 @@ function renderPeople() {
   if (locked) return;
 
   $('#addBtn').onclick = () => act($('#addBtn'), async () => {
-    const list = $('#bulk').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
-      const parts = l.split(/\t|,/).map(x => x.trim());
-      const rest = parts.slice(2), sx = rest.length && /^(남|여|남자|여자|기타)$/.test(rest[0]) ? rest.shift().replace(/자$/, '') : '';
-      return { 이름: parts[0] || '', 연락처: parts[1] || '', 성별: sx, 비고: rest.join(', ') };
-    });
+    const list = $('#bulk').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(parseStudentLine);
     if (!list.length) { toast('추가할 이름을 입력하세요.', true); return; }
     const r = await call('addParticipants', d.course.강좌ID, list);
     S.detail = r.detail;
@@ -3297,6 +3447,7 @@ function renderPeople() {
     const msg = [`${r.added}명을 추가했습니다.`].concat(r.skipped, r.warnings).join('\n');
     toast(msg, false);
   });
+  $('#pickStu').onclick = () => pickStudents(d);
   body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => act(b, async () => {
     const tr = b.closest('tr'), p = d.participants.find(x => x.참여자ID === tr.dataset.pid);
     const ok = await ask(`${p.이름} 님을 명단에서 삭제할까요?\n잘못 등록한 경우에만 삭제하세요. 중도 포기자를 삭제하면 그동안의 출석(${p.출석횟수}회)이 실적에서 빠집니다.`, { ok: '삭제', danger: true });
@@ -3314,10 +3465,13 @@ function renderPeople() {
       <td></td>
       <td class="r" style="white-space:nowrap"><button class="btn small" data-cancel>취소</button>
         <button class="btn small primary" data-save>저장</button></td>`;
+    const fl = d.항목 || [];   // 기관이 정한 추가 항목은 아래 줄에
+    if (fl.length) tr.insertAdjacentHTML('afterend', `<tr class="xrow"><td colspan="6"><div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 12px">${fl.map(f => exInput(f, (p.추가정보 || {})[f.라벨])).join('')}</div></td></tr>`);
     tr.querySelector('[data-cancel]').onclick = () => renderPeople();
     tr.querySelector('[data-save]').onclick = e => act(e.currentTarget, async () => {
       const data = {};
       tr.querySelectorAll('[data-k]').forEach(i => data[i.dataset.k] = i.value);
+      if (fl.length) { data.추가정보 = Object.assign({}, p.추가정보 || {}); tr.nextElementSibling.querySelectorAll('[data-x]').forEach(i => { data.추가정보[i.dataset.x] = i.value.trim(); }); }
       const nd = await call('updateParticipant', p.참여자ID, data);
       toast('수정했습니다.');
       showDetail(nd);

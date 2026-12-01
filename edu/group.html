@@ -82,7 +82,10 @@ function dead(msg) { $('#app').innerHTML = `<div class="wrap"><div class="center
   let c;
   try { c = await api('groupInfo'); } catch (e) { return dead(e.message); }
   const per = x => x.시작일 && x.종료일 ? `${x.시작일} ~ ${x.종료일}` : '';
-  const one = c.강좌.length === 1;
+  const one = c.강좌.length === 1, ex = c.항목 || [];   // 기관(지회)이 정한 수강생 추가 항목
+  const extraHtml = ex.map(x => `<label class="f" for="${x.id}">${esc(x.라벨)}${x.필수 ? '' : ' (선택)'}</label>` + (x.유형 === '선택'
+    ? `<select id="${x.id}" ${x.필수 ? 'required' : ''}><option value="">선택해 주세요</option>${x.선택지.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
+    : x.유형 === '날짜' ? `<input type="date" id="${x.id}" ${x.필수 ? 'required' : ''}>` : `<input type="text" id="${x.id}" maxlength="200" ${x.필수 ? 'required' : ''}>`)).join('');
   $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>${esc(c.제목)}</h1><p>${esc(fullOrg(c.지회명))} 수강 신청</p></div></header>
   <div class="wrap">
     <p class="hint noprint" style="text-align:right;margin:10px 0 0"><a href="#sf" onclick="document.getElementById('sf').scrollIntoView({behavior:'smooth'});return false">이미 신청하셨나요? 내 접수 결과 확인 ↓</a></p>
@@ -99,8 +102,9 @@ function dead(msg) { $('#app').innerHTML = `<div class="wrap"><div class="center
       <input type="text" id="a1" readonly placeholder="기본 주소" style="margin-top:8px">
       <input type="text" id="a2" maxlength="80" placeholder="상세 주소 (동·호수 등)" style="margin-top:8px">
       <label class="f" for="m">전달할 말 (선택)</label><input type="text" id="m" maxlength="100" placeholder="예: 통역 지원이 필요합니다">
+      ${extraHtml}
       <div class="hp" aria-hidden="true"><label>웹사이트<input type="text" id="w" tabindex="-1" autocomplete="off"></label></div>
-      <label class="agree"><input type="checkbox" id="a"><span><b>개인정보 수집·이용에 동의합니다.</b><br>수집 항목: 이름, 연락처, 주소(선택), 전달할 말 · 목적: 수강 신청 접수와 수업 안내 · 보관: 교육 종료 후 지체 없이 파기</span></label>
+      <label class="agree"><input type="checkbox" id="a"><span><b>개인정보 수집·이용에 동의합니다.</b><br>수집 항목: 이름, 연락처, 주소(선택), 전달할 말${ex.length ? ', ' + esc(ex.map(x => x.라벨).join(', ')) : ''} · 목적: 수강 신청 접수와 수업 안내 · 보관: 교육 종료 후 지체 없이 파기</span></label>
       <div id="e"></div>
       <button class="btn" id="b">신청하기</button>
     </form>
@@ -125,7 +129,7 @@ function dead(msg) { $('#app').innerHTML = `<div class="wrap"><div class="center
     try {
       const picked = [...document.querySelectorAll('input[name=cc]:checked')].map(x => x.value);
       if (!picked.length) { $('#e').innerHTML = '<div class="err">신청할 강좌를 하나 이상 선택해 주세요.</div>'; b.disabled = false; return; }
-      const r = await api('groupSubmit', { 강좌IDs: picked, 이름: $('#n').value, 연락처: $('#p').value, 비고: $('#m').value, 주소: addrText(), 동의: $('#a').checked, website: $('#w').value });
+      const r = await api('groupSubmit', { 강좌IDs: picked, 이름: $('#n').value, 연락처: $('#p').value, 비고: $('#m').value, 주소: addrText(), 동의: $('#a').checked, website: $('#w').value, 답변: Object.fromEntries(ex.map(x => [x.id, $('#' + x.id).value.trim()])) });
       const nm = $('#n').value.trim(), ph = $('#p').value.trim(), ad = addrText(), mm = $('#m').value.trim();
       const now = new Date(), pad = x => String(x).padStart(2, '0'), at = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
       const dup = r.결과.length && r.결과.every(x => x.이미접수);

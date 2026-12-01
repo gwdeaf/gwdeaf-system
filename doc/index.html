@@ -354,7 +354,7 @@ body.noea .ea{display:none!important}
     </div>
     <h3>공문 양식 (인쇄에 들어가는 내용)</h3>
     <div class="card">
-      <div class="hint">비워 두면 기본값(기관 정보의 주소·전화, 기관 전체 이름)을 씁니다. 로고는 협회 로고가 들어갑니다.</div>
+      <div class="hint">비워 두면 기본값(기관 정보의 주소·전화, 기관 전체 이름)을 씁니다. 로고는 <b>기관 설정 → 부서</b>에서 협회 로고·로고 없음·직접 올린 로고 중에 고릅니다. 이메일도 부서 정보의 이메일이 기본으로 들어갑니다.</div>
       <div class="row"><div><label>머리 표어 (맨 위 작은 글씨)</label><input id="fmSlogan" placeholder="예: 모두의 언어, 수어를 배웁시다!"></div></div>
       <div class="row"><div><label>머리 기관명 (로고 옆 큰 글씨)</label><input id="fmHead" placeholder="예: 사단법인 한국농아인협회강원특별자치도협회"></div>
         <div><label>발신명의 (아래쪽 큰 글씨)</label><input id="fmSender" placeholder="예: 사단법인 한국농아인협회강원특별자치도협회장"></div></div>
@@ -465,6 +465,10 @@ async function boot() {
   SUB.ready = true;
   recvBadge();
   if (SUB.go) subGo(SUB.go); else goHome();
+  try {   // 저장 안 한 작성 중 문서가 있으면 그 화면으로 다시 엶
+    const last = localStorage.getItem('docDraftLast:' + me.email);
+    if (last && ldGet(last === 'new' ? null : last)) openWrite(last === 'new' ? null : last);
+  } catch (e) {}
   subReady();
 }
 // 구글 로그인 후 돌아올 때 상태가 바뀌면 다시 확인
@@ -650,6 +654,31 @@ function pvSoon() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 2
 document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#screenWrite')) pvSoon(); });
 document.addEventListener('change', (e) => { if (e.target.id === 'fKind') kindChanged(); else if (e.target.closest && e.target.closest('#screenWrite')) pvSoon(); });
 window.addEventListener('resize', pvSoon);
+/* 작성 중 내용 자동 보관: 저장하지 않고 다른 메뉴로 갔다 와도 그대로 (이 컴퓨터·이 브라우저에만, 7일) */
+const LD_DAYS = 7;
+function ldKey(id) { return 'docDraft:' + (me && me.email || '') + ':' + (id || 'new'); }
+function ldSave() {
+  if (!$('screenWrite').classList.contains('on') || !me) return;
+  try {
+    const k = ldKey(current && current.id);
+    localStorage.setItem(k, JSON.stringify({ at: Date.now(), kind: $('fKind').value, form: readForm(), steps: readSteps() }));
+    localStorage.setItem('docDraftLast:' + me.email, current && current.id ? current.id : 'new');
+  } catch (e) {}
+}
+function ldGet(id) { try { const o = JSON.parse(localStorage.getItem(ldKey(id)) || 'null'); return o && Date.now() - o.at < LD_DAYS * 864e5 ? o : null; } catch (e) { return null; } }
+function ldClear(id) { try { localStorage.removeItem(ldKey(id)); localStorage.removeItem(ldKey('new')); localStorage.removeItem('docDraftLast:' + (me && me.email || '')); } catch (e) {} }
+let ldTimer = null;
+document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#screenWrite')) { clearTimeout(ldTimer); ldTimer = setTimeout(ldSave, 600); } });
+document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('#screenWrite')) { clearTimeout(ldTimer); ldTimer = setTimeout(ldSave, 300); } });
+function ldRestore(id) {   // 보관해 둔 내용이 있으면 화면에 다시 채움
+  const o = ldGet(id); if (!o) return false;
+  fillForm({ kind: o.kind, form: o.form });
+  if (o.steps && o.steps.length) { $('stepsBody').innerHTML = ''; o.steps.forEach((st) => addStepRow(st)); }
+  msg('writeMsg', `저장하지 않고 나갔던 작성 중 내용을 그대로 불러왔습니다. (${new Date(o.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}) 다 쓰면 [저장]이나 [기안]을 눌러 주세요.`, true);
+  $('writeMsg').insertAdjacentHTML('beforeend', ` <button type="button" class="sub" style="padding:2px 8px;font-size:12px" onclick="ldClear(${id ? `'${id}'` : 'null'});openWrite(${id ? `'${id}'` : ''})">처음 내용으로</button>`);
+  renderPreview();
+  return true;
+}
 async function openWrite(id) {
   showScreen('screenWrite');
   msg('writeMsg', ''); msg('stepsMsg', '');
@@ -672,6 +701,7 @@ async function openWrite(id) {
       }
     } catch (e) {}
     apBizLoad();
+    if (!current) ldRestore(null);
     return;
   }
   const { data, error } = await sb.from('doc_documents').select('*').eq('id', id).single();
@@ -682,6 +712,7 @@ async function openWrite(id) {
   const { data: st } = await sb.from('doc_steps').select('*').eq('doc_id', id).order('seq');
   (st && st.length ? st : [{}]).forEach((s) => addStepRow(s));
   renderPreview();
+  ldRestore(id);
 }
 
 // 직원을 고르면 이름·이메일·직책을 채움 (같은 지회 직원만 결재자가 될 수 있음)
@@ -741,6 +772,7 @@ async function saveDraft() {
   const { data, error } = await sb.rpc('doc_save_draft', { p_id: current ? current.id : null, p_year: year, p_kind: kind, p_form: f });
   if (error) throw error;
   current = { id: data, kind, year, number: current ? current.number : null, status: current ? current.status : '작성중' };
+  ldClear(data);   // 서버에 저장했으니 임시 보관은 지움
   return data;
 }
 async function saveDraftClick() {
@@ -978,7 +1010,7 @@ function buildDocHtml(d, f, steps, as, minH) {
   if (!att.length && lines.length) lines[lines.length - 1] = Object.assign({}, lines[lines.length - 1], { text: lines[lines.length - 1].text + '  끝.' });
   const attHtml = att.length ? `<div style="display:flex;margin-top:18px"><span style="flex:0 0 3.4em">붙임</span><div style="flex:1">${att.map((a, i) =>
       `<div style="display:flex">${att.length > 1 ? `<span style="flex:0 0 1.7em">${i + 1}.</span>` : ''}<span>${esc(a)}${i === att.length - 1 ? '&nbsp;&nbsp;끝.' : ''}</span></div>`).join('')}</div></div>` : '';
-  const seal = f.seal && as.seals && as.seals[f.seal] ? `<img src="${esc(as.seals[f.seal])}" style="position:absolute;right:-22mm;top:50%;transform:translateY(-50%);height:22mm;opacity:.92">` : '';
+  const seal = f.seal && as.seals && as.seals[f.seal] ? `<img src="${esc(as.seals[f.seal])}" style="position:absolute;right:-24mm;bottom:0;height:22mm;opacity:.92">` : '';
   const done = (s) => s.status === '완료' || s.status === '전결';
   const roles = (steps || []).filter((s) => s.role || s.name).map((s) => {
     let mark = '';
@@ -993,7 +1025,7 @@ function buildDocHtml(d, f, steps, as, minH) {
   const addr = [[cfg['우편번호'] && ('우 ' + cfg['우편번호']), cfg['주소'] || as.address].filter(Boolean).join(' '), cfg['홈페이지']].filter(Boolean).join(' / ');
   return `<div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;min-height:${minH || '262mm'};box-sizing:border-box">
     ${cfg['머리 표어'] ? `<div style="text-align:center;font-size:11pt;letter-spacing:1px">${esc(cfg['머리 표어'])}</div>` : ''}
-    <div style="display:flex;align-items:center;justify-content:center;gap:5mm;margin:2mm 0 6mm"><img src="/og/emblem.png" style="height:19mm"><div style="font-weight:800;letter-spacing:-0.5px">${bigName(head, 21)}</div></div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:5mm;margin:2mm 0 6mm">${as.logo_mode === '없음' ? '' : `<img src="${esc(as.logo_mode === '직접' && as.logo ? as.logo : '/og/emblem.png')}" style="height:19mm;max-width:40mm;object-fit:contain">`}<div style="font-weight:800;letter-spacing:-0.5px">${bigName(head, 21)}</div></div>
     ${row('수신', esc(d.kind === '내부결재' ? (d.recipient || '내부결재') : d.recipient))}
     ${row('(경유)', esc(f.via || ''))}
     ${row('제목', esc(d.title), true)}

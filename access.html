@@ -540,8 +540,8 @@ function lineBlock(x){
     <div class="row" style="margin:8px 0;flex-wrap:wrap">${x.ap.map((a,n)=>`<span style="flex:1;min-width:110px;display:flex;flex-direction:column;gap:2px">
         <input value="${esc(a.t)}" placeholder="직책" oninput="drafts['${k}'].ap[${n}].t=this.value;apPrev('${k}')">
         <label style="font-size:12px;color:#666;display:inline-flex;align-items:center;gap:4px;margin:0"><input type="checkbox" style="width:auto" ${a.c?"checked":""} onchange="drafts['${k}'].ap[${n}].c=this.checked;apPrev('${k}')"> 협조</label></span>`).join("")}</div>
-    <label style="font-size:13px;font-weight:700;margin:6px 0 2px;display:block">📮 수신처 <span class="muted" style="font-weight:400">— 휴가·출장 등 신청서 맨 아래 "OOO 귀하"에 들어갑니다. 비워 두면 "기관장 귀하"로 나옵니다.</span></label>
-    <input value="${esc(x.to)}" placeholder="예) 강원도수어문화원장 귀하" oninput="drafts['${k}'].to=this.value">
+    <label style="font-size:13px;font-weight:700;margin:6px 0 2px;display:block">📮 수신처 <span class="muted" style="font-weight:400">— 휴가·출장 등 신청서 맨 아래에 들어갑니다. "귀하"는 자동으로 붙으니 이름만 적으세요. (공문에는 안 붙음) 비워 두면 "기관장 귀하"로 나옵니다.</span></label>
+    <input value="${esc(x.to)}" placeholder="예) 강원도수어문화원장" oninput="drafts['${k}'].to=this.value">
     <div id="pv-${k}">${previewHTML(x.ap)}</div>
     <div class="row"><button class="btn" onclick="apSave('${k}')">저장</button>${x.saved?`<button class="btn red" onclick="apRemove('${k}')">삭제</button>`:(!basic?`<button class="btn sub" onclick="delete drafts['${k}'];linesView()">취소</button>`:"")}</div></div>`;
 }
@@ -578,6 +578,10 @@ function deptsView(){
       ${f("d_addr","주소", d.address, "비우면 기관 정보의 주소")}
       ${f("d_phone","전화", d.phone, "033-000-0000")}
       ${f("d_fax","팩스", d.fax, "")}
+      ${f("d_email","이메일 (공문 아래쪽 연락처에 들어감)", d.email, "예) center@gwdeaf.or.kr")}
+      <div><label class="muted" style="font-size:12px;display:block">공문 머리 로고</label>
+        <select id="d_logo_mode" onchange="$('#d_logo_box').style.display=this.value==='직접'?'':'none'">${[["협회","협회 로고 (기본)"],["없음","로고 없음"],["직접","직접 올린 로고"]].map(([v,t])=>`<option value="${v}" ${(d.logo_mode||"협회")===v?"selected":""}>${t}</option>`).join("")}</select>
+        <div id="d_logo_box" style="margin-top:6px;${d.logo_mode==="직접"?"":"display:none"}">${d.logo?`<img src="${esc(d.logo)}" style="max-height:40px;vertical-align:middle;margin-right:6px">`:""}<input type="file" id="d_logo_file" accept="image/png,image/jpeg,image/webp"></div></div>
       <div class="full row"><button class="btn" onclick="deptSave(${d.id||"null"})">저장</button><button class="btn sub" onclick="deptEdit=null;deptsView()">취소</button>
       ${d.id?`<button class="btn red" onclick="deptDel(${d.id})">삭제</button>`:""}</div></div>`;
   $("#body").innerHTML = `<div class="card"><h2>🏢 부서</h2><div class="muted">부서마다 회계·공문·결재라인이 따로 운영됩니다. 정식 기관명·발신 명의·주소·직인을 넣으면 그 부서에서 만든 공문·회계 문서에 찍힙니다.
@@ -586,7 +590,7 @@ function deptsView(){
     ${deptEdit==="new" ? form({}) : `<div class="row" style="margin-top:8px"><button class="btn sub sm" onclick="deptEdit='new';deptsView()">＋ 부서 추가</button></div>`}</div>
     ${DEPTS.map(d=>`<div class="card">${deptEdit===d.id ? `<h2>${esc(d.name)} 고치기</h2>` + form(d) : `<div class="st"><div><b>${esc(d.name)}</b> <span class="muted">직원 ${d.staff}명</span>
         <div class="muted" style="font-size:13px">${esc(d.full_name||"정식 기관명 없음")}${d.sender?" · 발신 "+esc(d.sender):""}</div>
-        <div class="muted" style="font-size:12px">${esc(d.address||"주소: 기관 정보와 같음")}${d.phone?" · ☎ "+esc(d.phone):""}${d.fax?" · 팩스 "+esc(d.fax):""}</div></div>
+        <div class="muted" style="font-size:12px">${esc(d.address||"주소: 기관 정보와 같음")}${d.phone?" · ☎ "+esc(d.phone):""}${d.fax?" · 팩스 "+esc(d.fax):""}${d.email?" · ✉ "+esc(d.email):""} · 로고: ${esc({"없음":"없음","직접":"직접 올림"}[d.logo_mode]||"협회 로고")}</div></div>
       <div style="text-align:center">${d.seal?`<img src="${esc(d.seal)}" style="max-height:56px;max-width:90px;display:block;margin:0 auto 4px">`:'<div class="muted" style="font-size:12px">직인 없음</div>'}
         <input type="file" accept="image/png,image/jpeg,image/webp" id="d_f_${d.id}" style="display:none" onchange="deptSeal(${d.id},this)">
         <button class="btn sub sm" onclick="$('#d_f_${d.id}').click()">직인 ${d.seal?"바꾸기":"올리기"}</button>${d.seal?` <button class="btn sub sm" onclick="deptSealDel(${d.id})">지우기</button>`:""}</div></div>
@@ -596,8 +600,12 @@ async function deptReload(){ DEPTS = await rpc("dept_list"); deptsView(); }
 function deptSave(id){
   const cur = id ? DEPTS.find(x=>x.id===id) : null;
   if(cur && val("d_name") !== cur.name && !confirm(`부서 이름을 "${cur.name}" → "${val("d_name")}"(으)로 바꿀까요?\n그 부서의 회계·공문·결재라인과 직원 부서도 함께 바뀝니다.`)) return;
-  act("dept_save", {p_id:id, p_name:val("d_name"), p_full_name:val("d_full"), p_sender:val("d_sender"), p_address:val("d_addr"), p_phone:val("d_phone"), p_fax:val("d_fax"), p_sort:parseInt(val("d_sort"))||0},
-    "저장했습니다.", async()=>{ deptEdit = null; await deptReload(); });
+  (async()=>{ try{
+    const rid = await rpc("dept_save", {p_id:id, p_name:val("d_name"), p_full_name:val("d_full"), p_sender:val("d_sender"), p_address:val("d_addr"), p_phone:val("d_phone"), p_fax:val("d_fax"), p_sort:parseInt(val("d_sort"))||0});
+    const lf = $("#d_logo_file") && $("#d_logo_file").files[0];   // 이메일·로고 (93번 SQL)
+    await rpc("dept_extra_save", {p_id: rid || id, p_email: val("d_email"), p_logo_mode: val("d_logo_mode"), p_logo: lf ? await shrinkImage(lf) : null});
+    toast("저장했습니다."); deptEdit = null; await deptReload();
+  }catch(e){ toast(e.message, true); } })();
 }
 function deptDel(id){ if(confirm("이 부서를 삭제할까요?")) act("dept_delete", {p_id:id}, "삭제했습니다.", async()=>{ deptEdit = null; await deptReload(); }); }
 async function deptSeal(id, input){

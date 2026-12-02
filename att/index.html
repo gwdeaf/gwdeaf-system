@@ -6836,7 +6836,7 @@ function calCall(body) {
   if (!CAL_AUTO) return;
   try { gsheetCall(body, function(r) {
     if (r && r.ok === false && r.code !== 'not_connected') { console.warn('캘린더 처리 실패:', r.msg); calNote('⚠️ 캘린더에 ' + (body.action === 'calDelete' ? '지우지' : '넣지') + ' 못했습니다: ' + (r.msg || '알 수 없는 오류'), true); }
-    else if (r && r.ok !== false && body.action === 'calAdd') calNote('📅 지회 캘린더에도 넣었습니다.');
+    else if (r && r.ok !== false && body.action === 'calAdd') calNote(r.skipped ? '📅 ' + (r.msg || '캘린더에 이미 같은 일정이 있어 새로 넣지 않았습니다.') : '📅 지회 캘린더에도 넣었습니다.');
   }); } catch (e) {}
 }
 function calNote(t, bad) {   // 캘린더 결과를 화면 아래에 잠깐 보여 줌

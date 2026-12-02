@@ -752,7 +752,8 @@ async function start(){
   ME = w; render(); show('app'); ndWatch();
   loadNotices(); loadAtt(); loadBoard(); loadQuick(); if (w.is_hq || w.role === 'admin') loadNews(); inqBadge(); setInterval(function(){ if (!document.hidden) inqBadge(); }, 120000);
   setInterval(function(){ if (!document.hidden) autoRefresh(); }, 300000);   // 화면을 켜 둔 채로 있어도 5분마다 새 글 확인
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - AUTO_AT > 60000) autoRefresh(); });   // 다른 창에 있다가 돌아오면 바로 확인
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - AUTO_AT > 15000) autoRefresh(true); });
+  window.addEventListener('pageshow', function(e){ if (e.persisted) autoRefresh(true); });   // 휴대폰에서 앱을 다시 열었을 때(뒤로 가기 캐시)   // 다른 창에 있다가 돌아오면 바로 확인
   fromHash();
 }
 
@@ -920,6 +921,7 @@ function go(kind, tab, adm){
     markNav(); window.scrollTo(0, 0); aaTab(AA.tab || 'today'); return;
   }
   if (kind === 'home') {
+    if (CUR && CUR !== 'home:s:') setTimeout(function(){ homeRefresh(); }, 0);   // 다른 화면에서 홈으로 돌아오면 홈 정보를 새로 불러옴 (새로고침 안 눌러도 됨)
     CUR = 'home:s:'; $('view-frame').classList.add('hide'); $('view-home').classList.remove('hide'); $('sysnote').classList.add('hide');
     markNav(); try { history.replaceState(null, '', location.pathname); } catch(e){} window.scrollTo(0, 0); return;
   }
@@ -1941,15 +1943,30 @@ async function delNotice(id){
 
 /* ── 자동 새로고침: 보고 있는 화면(홈 공지·오늘의 현황·일정 / 문의함)만 조용히 다시 불러옴 ── */
 var AUTO_AT = Date.now();
-function autoRefresh(){
+function autoRefresh(back){
   AUTO_AT = Date.now();
   try {
-    if (!$('view-home').classList.contains('hide')) { if ($('modal').classList.contains('hide')) loadNotices(); loadBoard(); if (typeof loadCal === 'function') loadCal(); }
+    if (!$('view-home').classList.contains('hide')) { if (back) homeRefresh(true); else { if ($('modal').classList.contains('hide')) loadNotices(); loadBoard(); if (typeof loadCal === 'function') loadCal(); } }
+    else if (back) inqBadge();   // 다른 화면을 보고 있어도 왼쪽 메뉴 숫자(배지)는 새로
     if ($('view-inq') && !$('view-inq').classList.contains('hide')) {
       loadInqQuiet();
       var box = $('inq-reply');   // 답글을 쓰는 중이면 글이 지워지지 않게 대화는 그대로 둠
       if (INQ_CUR && (!box || !box.value.trim()) && !(BF.iqr || []).length) sb.rpc('inq_get', { p_key: INQ_CUR }).then(function(r){ if (!r.error && r.data && INQ_CUR === r.data.key) inqThread(r.data); });
     }
+  } catch (e) {}
+}
+/* 홈 정보 한꺼번에 새로: 공지·오늘 현황·내 근태(출퇴근·연가·내 일정·캘린더)·메뉴 배지 */
+var HOME_AT = 0;
+function homeRefresh(force){
+  if (!ME || (!force && Date.now() - HOME_AT < 3000)) return;   // 연달아 누르면 한 번만
+  HOME_AT = AUTO_AT = Date.now();
+  try {
+    if ($('modal').classList.contains('hide')) loadNotices();
+    loadBoard(); inqBadge();
+    if (typeof ND_CAL !== 'undefined') { ND_CAL.cache = {}; ND_CAL.drawn = false; }
+    loadAtt();   // 출퇴근·연가·내 일정·캘린더까지 같이 새로
+    if ($('todaycard') && $('todaycard').getAttribute('data-tab') === 'cal' && typeof ndCalShow === 'function') ndCalShow(ND_CAL.ym || seoulToday().slice(0, 7), 'ndcal');
+    if (ME.is_hq || ME.role === 'admin') loadNews();
   } catch (e) {}
 }
 /* ── 문의함: 지회 → 도협회, 지회 → 지회 (도협회는 지회 간 문의도 봄) ── */

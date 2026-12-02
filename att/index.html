@@ -1520,7 +1520,7 @@
     </div>
   </div>
   </div>
-  <div class="card no-print pv-card" id="leave-pv-card"><div class="card-title">👀 미리보기 <span style="font-weight:400;color:#888;font-size:0.8rem">— 쓰는 대로 바뀝니다. 출력 전에 확인하세요</span></div><div class="pv-wrap" id="leave-pv-wrap"><iframe id="leave-pv" title="신청서 미리보기" tabindex="-1"></iframe></div></div>
+  <div class="card no-print pv-card lp-pv" data-p="leave" id="leave-pv-card"><div class="card-title">👀 미리보기 <span style="font-weight:400;color:#888;font-size:0.8rem">— 쓰는 대로 바뀝니다. 출력 전에 확인하세요</span></div><div class="pv-wrap" id="leave-pv-wrap"><iframe id="leave-pv" title="신청서 미리보기" tabindex="-1"></iframe></div></div>
   <div class="card lp-pane" id="lp-sisu" style="display:none;padding-top:1rem;">
     <div style="padding:0 1.2rem 1.2rem;">
     <div id="la-hour">
@@ -1546,6 +1546,7 @@
     </div>
     </div>
   </div>
+  <div class="card no-print pv-card lp-pv" data-p="sisu" id="sisu-pv-card" style="display:none"><div class="card-title">👀 미리보기 <span style="font-weight:400;color:#888;font-size:0.8rem">— 지금 시수 문서가 출력되는 모양입니다</span></div><div class="pv-wrap" id="sisu-pv-wrap"><iframe id="sisu-pv" title="시수 문서 미리보기" tabindex="-1"></iframe></div></div>
   <div class="card lp-pane" id="lp-alt" style="display:none;padding-top:1rem;">
     <div style="padding:0 1.2rem 1.2rem;">
       <div id="la-alt-tabs" class="srtabs sm">
@@ -1557,7 +1558,9 @@
       <div id="la-alt-altrecord" class="la-alt-pane" style="display:none;"></div>
     </div>
   </div>
+  <div class="card no-print pv-card lp-pv" data-p="alt" id="alt-pv-card" style="display:none"><div class="card-title">👀 미리보기 <span style="font-weight:400;color:#888;font-size:0.8rem">— 선임 확인된 대체시수로 사용 신청서가 출력되는 모양입니다</span></div><div class="pv-wrap" id="alt-pv-wrap"><iframe id="alt-pv" title="대체시수 사용 신청서 미리보기" tabindex="-1"></iframe></div></div>
   <div class="lp-pane" id="lp-comp" style="display:none;"></div>
+  <div class="card no-print pv-card lp-pv" data-p="comp" id="comp-pv-card" style="display:none"><div class="card-title">👀 미리보기 <span style="font-weight:400;color:#888;font-size:0.8rem">— 쓰는 대로 바뀝니다. 출력 전에 확인하세요</span></div><div class="pv-wrap" id="comp-pv-wrap"><iframe id="comp-pv" title="대체휴무 신청서 미리보기" tabindex="-1"></iframe></div></div>
 </div>
 
 <!-- ========== 근태관리: 시간외 신청 ========== -->
@@ -2818,6 +2821,7 @@ function autoFillDow(i) {
 
 // ===== 대체시수 사용 테이블 =====
 function renderAltUseTable() {
+  altUsePreview();
   var tbody=document.getElementById('altuse-body');
   if (!tbody) return;
   tbody.innerHTML='';
@@ -3574,12 +3578,9 @@ function printAltOcc() {
 }
 
 // ===== 대체시수 사용 인쇄 =====
-function printAltUse() {
+// 대체시수 사용 신청서 HTML (인쇄·미리보기 같이 씀)
+function altUseHTML() {
   var rows = altUseData.rows || [];
-  if (!rows.length) { alert('인쇄할 사용 내역이 없습니다.'); return; }
-  var anyUse = function(r){ return r.useMonth || r.useDay || r.useStart || r.useEnd; };
-  if (!rows.some(anyUse)) { alert('사용 일시를 먼저 입력해 주세요.'); return; }
-  if (rows.filter(anyUse).some(function(r){ return !(r.useMonth && r.useDay && r.useStart && r.useEnd); })) { alert('작성이 끝나지 않은 사용 줄이 있습니다. 월·일·시작·종료 시간을 모두 입력한 뒤 인쇄해 주세요.'); return; }
   var name = altUseData.name || document.getElementById('altuse-name').value || '';
   var docNo = altUseData.docNo || document.getElementById('altuse-doc-no').value || '';
   var dept = (leaveUser && leaveUser.name === name) ? (leaveUser.dept||'') : '';
@@ -3644,6 +3645,31 @@ function printAltUse() {
         '</div>' + addresseeHTML(dept) : '') +
       '</div>';
   }).join('');
+  return html;
+}
+var ALT_PT_CSS = ".alt-print-page{font-family:'맑은 고딕','Malgun Gothic','Noto Sans KR',sans-serif;font-size:9.5pt;color:black;padding:0}.alt-print-page+.alt-print-page{margin-top:14mm;border-top:1px dashed #999;padding-top:8mm}.alt-pt-title{font-size:16pt;font-weight:700;text-align:center;letter-spacing:.15em;margin-bottom:4mm}.alt-pt-info{width:100%;border-collapse:collapse;margin-bottom:3mm;font-size:9pt}.alt-pt-info td{border:1px solid black;padding:3px 7px}.alt-pt-info .lb{background:#f0f0f0;font-weight:700;text-align:center;width:16mm}.alt-pt-table{width:100%;border-collapse:collapse;font-size:9pt}.alt-pt-table th{border:1px solid black;padding:4px 3px;text-align:center;background:#f0f0f0;font-weight:700;white-space:nowrap}.alt-pt-table td{border:1px solid black;padding:4px 3px;text-align:center;height:9mm;vertical-align:middle}.alt-pt-sign{margin-top:5mm;font-size:9pt;display:flex;justify-content:flex-end;gap:12mm}.alt-pt-sign-box{text-align:center}.alt-pt-sign-box .role{font-weight:700;border-bottom:1px solid black;padding-bottom:1mm;margin-bottom:8mm}.alt-pt-sign-box .name{border-bottom:1px solid black;padding:0 8mm}.alt-pt-page-info{text-align:right;font-size:8pt;color:#555;margin-bottom:2mm}";
+// 대체시수 › 사용 입력: 선임 확인된 발생을 불러와 사용 일시를 쓸 때 아래에 신청서 미리보기
+var _altPvT = 0;
+function altUsePreview() {
+  clearTimeout(_altPvT);
+  _altPvT = setTimeout(function() {
+    var card = document.getElementById('alt-pv-card'); if (!card) return;
+    var rows = altUseData.rows || [];
+    var show = laCur === 'alt' && laAltTab === 'altuse' && rows.length > 0;
+    card.style.display = show ? '' : 'none';
+    if (!show) return;
+    try { pvDraw('alt-pv', '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + ALT_PT_CSS + '</style></head><body>' + altUseHTML() + '</body></html>'); } catch (e) {}
+  }, 150);
+}
+document.addEventListener('input', function(e) { if (e.target && e.target.closest && e.target.closest('#la-alt-altuse')) altUsePreview(); });
+document.addEventListener('change', function(e) { if (e.target && e.target.closest && e.target.closest('#la-alt-altuse')) altUsePreview(); });
+function printAltUse() {
+  var rows = altUseData.rows || [];
+  if (!rows.length) { alert('인쇄할 사용 내역이 없습니다.'); return; }
+  var anyUse = function(r){ return r.useMonth || r.useDay || r.useStart || r.useEnd; };
+  if (!rows.some(anyUse)) { alert('사용 일시를 먼저 입력해 주세요.'); return; }
+  if (rows.filter(anyUse).some(function(r){ return !(r.useMonth && r.useDay && r.useStart && r.useEnd); })) { alert('작성이 끝나지 않은 사용 줄이 있습니다. 월·일·시작·종료 시간을 모두 입력한 뒤 인쇄해 주세요.'); return; }
+  var html = altUseHTML();
 
   var wrap = document.getElementById('alt-print-wrap');
   wrap.innerHTML = html;
@@ -4492,9 +4518,10 @@ function laPanel(name, sub) {
   laCur = name;
   document.querySelectorAll('.lp-b').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-p') === name); });
   document.querySelectorAll('.lp-pane').forEach(function(p){ p.style.display = p.id === 'lp-' + name ? '' : 'none'; });
+  document.querySelectorAll('.lp-pv').forEach(function(p){ p.style.display = p.getAttribute('data-p') === name && (name !== 'sisu' || reportData.docNo) && name !== 'alt' ? '' : 'none'; });   // 미리보기는 그 탭에서만 (휴가 미리보기가 시수 탭에 보이던 문제)
   if (name === 'sisu') { if (sub === '연차' || sub === '병가') setSisuKind(sub, true); openSisuAcc(); }
   if (name === 'alt') openAltAcc(sub || laAltTab);
-  if (name === 'comp') loadCompApply();
+  if (name === 'comp') { loadCompApply(); compPreview(); }
 }
 // ===== 내 근태현황: 연차는 위에 작게 고정, 아래는 탭 (시수 현황 · 내 신청 내역 · 월별 근태현황) =====
 (function moveAttendIntoLeave() {
@@ -4534,6 +4561,7 @@ function openAltAcc(t) {
     if (laAltTab === 'altrecord') loadMyAltLatestRecord();
   };
   if (!_sisuLoaded) init(run); else run();
+  altUsePreview();
 }
 var sisuKind = '연차';   // 연차 시수 / 병가(시간)
 function setSisuKind(k, noLoad) {
@@ -4567,6 +4595,15 @@ function sisuTableToggle() {
   var has = !!(reportData.docNo && filled > 0 && filled < 8);
   document.getElementById('lh-quick').style.display = '';   // 위 칸은 늘 보임: 남은 빈 차시부터 이어서 채움
   document.getElementById('la-sisu-body').style.display = reportData.docNo ? '' : 'none';
+  sisuPreview();
+}
+// 시수 탭 아래 미리보기: 지금 시수 문서(reportData)를 출력 모양 그대로
+function sisuPreview() {
+  var card = document.getElementById('sisu-pv-card'); if (!card) return;
+  var show = !!reportData.docNo && laCur === 'sisu';
+  card.style.display = show ? '' : 'none';
+  if (!show) return;   // 보이지 않을 때 그리면 크기 계산이 틀어짐
+  try { pvDraw('sisu-pv', '<!DOCTYPE html><html><head><meta charset="utf-8"><style></style></head><body>' + buildDocHTML(getDeptConfig(reportData.dept), getWriteDateStr(), true) + '</body></html>'); } catch (e) {}
 }
 function sisuCanPrint(c) {   // 출력할 차례: 8차시가 찼거나, 연말(12월)·지난 해 문서 (그 밖에도 퇴사 정산은 인쇄 화면에서 확인 후 가능)
   var now = new Date();
@@ -4848,7 +4885,7 @@ function pvDraw(id, html) {
   var f = document.getElementById(id), wrap = document.getElementById(id + '-wrap'); if (!f || !wrap) return;
   f.srcdoc = html.replace('<style>', '<style>html,body{background:#fff}body{padding:16mm 16mm}');
   var fit = function() { var sc = Math.min(1, (wrap.clientWidth - 20) / 794); f.style.transform = 'scale(' + sc + ')'; wrap.style.height = (1123 * sc + 20) + 'px'; };
-  fit(); if (!pvDraw._r) { pvDraw._r = 1; window.addEventListener('resize', function() { ['leave-pv', 'trip-pv'].forEach(function(x) { var w = document.getElementById(x + '-wrap'), fr = document.getElementById(x); if (w && fr && w.clientWidth) { var sc = Math.min(1, (w.clientWidth - 20) / 794); fr.style.transform = 'scale(' + sc + ')'; w.style.height = (1123 * sc + 20) + 'px'; } }); }); }
+  fit(); if (!pvDraw._r) { pvDraw._r = 1; window.addEventListener('resize', function() { ['leave-pv', 'trip-pv', 'sisu-pv', 'alt-pv', 'comp-pv'].forEach(function(x) { var w = document.getElementById(x + '-wrap'), fr = document.getElementById(x); if (w && fr && w.clientWidth) { var sc = Math.min(1, (w.clientWidth - 20) / 794); fr.style.transform = 'scale(' + sc + ')'; w.style.height = (1123 * sc + 20) + 'px'; } }); }); }
 }
 function leavePreview() {
   if (!leaveUser || !document.getElementById('leave-pv')) return;
@@ -6023,7 +6060,7 @@ function submitCompLeaveApply() {
       showLeaveAlert('✅ 대체휴무 신청이 완료되었습니다. 관리자 승인 후 사용 처리됩니다.','success','alert-area-comp-apply');
       document.getElementById('comp-submit-btn').style.display = 'none';
       document.getElementById('comp-after-submit').style.display = 'flex';
-      loadCompApply();
+      loadCompApply(); compPreview();
     } else {
       showLeaveAlert('오류: '+(res.msg||''),'warn','alert-area-comp-apply');
     }
@@ -6038,30 +6075,45 @@ function resetCompForm() {
   document.getElementById('comp-after-submit').style.display = 'none';
   document.getElementById('comp-apply-reason').value = '';
   document.getElementById('comp-apply-deputy').value = ''; document.getElementById('comp-apply-deputy-etc').style.display = 'none';
-  showLeaveAlert('', 'info', 'alert-area-comp-apply');
+  showLeaveAlert('', 'info', 'alert-area-comp-apply'); compPreview();
 }
 
+function compReqHTML(d) {
+  var h = '<html><head><title>대체휴무신청서</title><style>body{font-family:"맑은 고딕","Noto Sans KR",sans-serif;font-size:11pt;padding:20mm 15mm;}h2{text-align:center;font-size:18pt;letter-spacing:.2em;margin:0;white-space:nowrap;}table{width:100%;border-collapse:collapse;margin-bottom:5mm;}.ab table{width:auto;margin:0;}td{border:1px solid black;padding:4px 8px;}td.lb{background:#f0f0f0;font-weight:700;text-align:center;width:20mm;}.val{min-height:10mm;}</style></head><body>';
+  h += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8mm;"><h2>대 체 휴 무 신 청 서</h2><div class="ab">'+approvalBoxHTML(d.dept)+'</div></div>';
+  h += '<table><tr><td class="lb">성명</td><td>'+esc(d.name||'')+'</td><td class="lb">부서</td><td>'+esc(d.dept||'')+'</td></tr>';
+  h += '<tr><td class="lb">직위</td><td>'+esc(d.position||'')+'</td><td class="lb">사용일수</td><td>'+esc(d.days||'')+'일</td></tr>';
+  h += '<tr><td class="lb">사용일</td><td colspan="3">'+esc(d.date||'')+'</td></tr>';
+  h += '<tr><td class="lb">사유</td><td colspan="3" class="val">'+esc(d.reason||'')+'</td></tr>';
+  h += '<tr><td class="lb">업무대행자</td><td colspan="3">'+esc(d.deputy||'')+'</td></tr></table>';
+  h += '<p style="text-align:center;margin:8mm 0;">위와 같이 대체휴무 사용을 신청합니다.</p>';
+  h += '<p style="text-align:center;">'+esc(d.submitDate||'')+'</p>';
+  h += '<p style="text-align:center;">신청인: '+esc(d.name||'')+' (서명 또는 인)</p>';
+  h += addresseeHTML(d.dept) + '</body></html>';
+  return h;
+}
 function printCompReq(dArg) {
   var d = dArg || lastCompReqData;
   if (!d) return;
   var printWin = window.open('','_blank','width=800,height=600');
   if (!printWin) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
-  printWin.document.write('<html><head><title>대체휴무신청서</title><style>body{font-family:"맑은 고딕","Noto Sans KR",sans-serif;font-size:11pt;padding:20mm 15mm;}h2{text-align:center;font-size:18pt;letter-spacing:.2em;margin:0;}table{width:100%;border-collapse:collapse;margin-bottom:5mm;}td{border:1px solid black;padding:4px 8px;}td.lb{background:#f0f0f0;font-weight:700;text-align:center;width:20mm;}.val{min-height:10mm;}</style></head><body>');
-  printWin.document.write('<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8mm;"><h2>대 체 휴 무 신 청 서</h2>'+approvalBoxHTML(d.dept)+'</div>');
-  printWin.document.write('<table><tr><td class="lb">성명</td><td>'+d.name+'</td><td class="lb">부서</td><td>'+d.dept+'</td></tr>');
-  printWin.document.write('<tr><td class="lb">직위</td><td>'+d.position+'</td><td class="lb">사용일수</td><td>'+d.days+'일</td></tr>');
-  printWin.document.write('<tr><td class="lb">사용일</td><td colspan="3">'+d.date+'</td></tr>');
-  printWin.document.write('<tr><td class="lb">사유</td><td colspan="3" class="val">'+esc(d.reason||'')+'</td></tr>');
-  printWin.document.write('<tr><td class="lb">업무대행자</td><td colspan="3">'+esc(d.deputy||'')+'</td></tr></table>');
-  printWin.document.write('<p style="text-align:center;margin:8mm 0;">위와 같이 대체휴무 사용을 신청합니다.</p>');
-  printWin.document.write('<p style="text-align:center;">'+d.submitDate+'</p>');
-  printWin.document.write('<p style="text-align:center;">신청인: '+d.name+' (서명 또는 인)</p>');
-  printWin.document.write(addresseeHTML(d.dept));
-  printWin.document.write('</body></html>');
+  printWin.document.write(compReqHTML(d));
   printWin.document.close();
   printWin.focus();
   setTimeout(function(){ printWin.print(); }, 500);
 }
+// 대체휴무 신청 아래 미리보기 (쓰는 대로 바뀜, 신청한 뒤에는 신청한 내용)
+function compPreview() {
+  var card = document.getElementById('comp-pv-card'); if (!card || !leaveUser) return;
+  card.style.display = laCur === 'comp' ? '' : 'none';
+  if (laCur !== 'comp') return;
+  var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
+  var d = lastCompReqData || { name: leaveUser.name, position: leaveUser.position || '', dept: leaveUser.dept || '', days: g('comp-apply-days'), date: g('comp-apply-date'), reason: g('comp-apply-reason'),
+    deputy: (function(){ try { return compDeputy(); } catch (e) { return ''; } })(), submitDate: new Date().toISOString().split('T')[0] };
+  try { pvDraw('comp-pv', compReqHTML(d)); } catch (e) {}
+}
+document.addEventListener('input', function(e) { if (e.target && /^comp-apply-/.test(e.target.id || '')) compPreview(); });
+document.addEventListener('change', function(e) { if (e.target && /^comp-apply-/.test(e.target.id || '')) compPreview(); });
 
 // ===== 연도별 연차 관리 =====
 function addAnnualYear() {

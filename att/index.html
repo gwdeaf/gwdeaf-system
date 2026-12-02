@@ -1231,7 +1231,7 @@
     <div class="form-grid tq3" style="margin-top:0.8rem;">
       <div class="form-group"><label>출장지</label><input type="text" id="trq-to" placeholder="예) 원주시 ○○센터" style="width:100%"></div>
       <div class="form-group"><label>교통편</label>
-        <select id="trq-transport" style="width:100%"><option value="">선택</option><option>대중교통</option><option>관용차량</option><option>개인차량</option><option>동승</option><option>기타수단</option></select></div>
+        <select id="trq-transport" style="width:100%"><option value="">선택</option><option>대중교통</option><option>관용차량</option><option>개인차량</option><option>임대차량</option><option>동승</option><option>기타수단</option></select></div>
       <div class="form-group"><label>업무대행자</label><select id="trq-deputy" style="width:100%"></select></div>
       <div class="form-group"><label>지급출처</label><select id="trq-pay" onchange="tripPayChanged()" style="width:100%"></select>
         <input type="text" id="trq-pay-etc" placeholder="직접 입력" style="width:100%;margin-top:4px;display:none"></div>
@@ -1247,6 +1247,7 @@
       <button class="btn btn-outline" onclick="closeTripForm(); tripApplyMode('hist');">취소</button>
     </div>
   </div>
+<div class="card no-print pv-card" style="display:none" id="trip-pv-card"><div class="card-title">👀 미리보기 <span style="font-weight:400;color:#888;font-size:0.8rem">— 쓰는 대로 바뀝니다. 출력 전에 확인하세요</span></div><div class="pv-wrap" id="trip-pv-wrap"><iframe id="trip-pv" title="신청서 미리보기" tabindex="-1"></iframe></div></div>
   <div class="card no-print" id="trip-unapplied-card" style="display:none">
     <div class="card-title">⚠️ 신청서 없이 다녀온 출장 <span class="hint">(최근 90일)</span></div>
     <div class="hint" style="margin-bottom:0.5rem;">출장 버튼으로 기록은 남았지만 출장 신청서가 없는 날입니다. [신청서 작성]을 누르면 날짜·출장지·사유가 채워진 신청서가 열리고, 선임이 승인하면 기록과 연결됩니다.</div>
@@ -1501,6 +1502,8 @@
     #leave-type-btns{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border);margin-bottom:1rem;}
     #leave-type-btns .lt-btn{flex:none;border:none;border-bottom:3px solid transparent;border-radius:0;background:none;margin-bottom:-1px;padding:9px 12px;font-size:0.93rem;color:var(--text-muted);white-space:nowrap;}
     #leave-type-btns .lt-btn:hover{color:var(--text);}
+    .pv-wrap{overflow:hidden;background:#8a8f98;border-radius:8px;padding:10px;position:relative}
+    .pv-wrap iframe{width:794px;height:1123px;border:0;background:#fff;transform-origin:0 0;display:block;pointer-events:none}
     #leave-type-btns .lt-btn.on{border-bottom-color:var(--primary);background:none;color:var(--primary);font-weight:700;}
     .hq-b{border:2px solid var(--border,#ddd);background:#fff;border-radius:999px;padding:0.45rem 1rem;font-size:0.9rem;cursor:pointer;font-family:inherit;color:inherit;}
     .hq-b.on{border-color:var(--primary,#2f5bd6);background:var(--primary,#2f5bd6);color:#fff;font-weight:700;}
@@ -1513,6 +1516,7 @@
     </div>
   </div>
   </div>
+  <div class="card no-print pv-card" id="leave-pv-card"><div class="card-title">👀 미리보기 <span style="font-weight:400;color:#888;font-size:0.8rem">— 쓰는 대로 바뀝니다. 출력 전에 확인하세요</span></div><div class="pv-wrap" id="leave-pv-wrap"><iframe id="leave-pv" title="신청서 미리보기" tabindex="-1"></iframe></div></div>
   <div class="card lp-pane" id="lp-sisu" style="display:none;padding-top:1rem;">
     <div style="padding:0 1.2rem 1.2rem;">
     <div id="la-hour">
@@ -4640,8 +4644,10 @@ function printSisuDoc(docNo) {
 }
 // 시작일 + 규정 일수 → 종료일 자동
 function autoLeaveEnd() {
-  if (!laRule || !laRule.n) { calcLeaveDaysLeave(); return; }
-  var s = document.getElementById('leave-start').value; if (!s) return;
+  var s = document.getElementById('leave-start').value, eEl = document.getElementById('leave-end');
+  if (s) eEl.min = s;   // 종료일 달력에서 시작일 이전은 못 고르게
+  if (!laRule || !laRule.n) { if (s) eEl.value = s; calcLeaveDaysLeave(); return; }   // 시작일을 고르면 종료일도 같은 날로 (여러 날이면 종료일만 바꾸면 됨)
+  if (!s) return;
   var d = new Date(s + 'T00:00:00');
   if (laRule.b === 'c') {
     if (laRule.n >= 365) { d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1); } else d.setDate(d.getDate() + laRule.n - 1);
@@ -4745,6 +4751,7 @@ function calcLeaveDaysLeave() {
   }
   renderLeaveApplyBalance();
   if (document.getElementById('leave-delegate').value) delegateChanged();
+  clearTimeout(pvT); pvT = setTimeout(leavePreview, 200);
 }
 
 function submitLeaveReq() {
@@ -4799,6 +4806,7 @@ function submitLeaveReq() {
 
 function resetLeaveForm() {
   lastLeaveReqData = null;
+  setTimeout(leavePreview, 50);
   document.getElementById('leave-submit-btn').style.display = '';
   document.getElementById('leave-after-submit').style.display = 'none';
   document.getElementById('leave-reason').value = '개인 사유';
@@ -4812,11 +4820,55 @@ function resetLeaveForm() {
   showLeaveAlert('', 'info', 'alert-area-leave-apply');
 }
 
+/* 신청서 미리보기: 휴가·출장 신청 화면 아래에 출력 모양을 그대로 보여 줌 (쓰는 대로 바뀜) */
+function pvDraw(id, html) {
+  var f = document.getElementById(id), wrap = document.getElementById(id + '-wrap'); if (!f || !wrap) return;
+  f.srcdoc = html.replace('<style>', '<style>html,body{background:#fff}body{padding:16mm 16mm}');
+  var fit = function() { var sc = Math.min(1, (wrap.clientWidth - 20) / 794); f.style.transform = 'scale(' + sc + ')'; wrap.style.height = (1123 * sc + 20) + 'px'; };
+  fit(); if (!pvDraw._r) { pvDraw._r = 1; window.addEventListener('resize', function() { ['leave-pv', 'trip-pv'].forEach(function(x) { var w = document.getElementById(x + '-wrap'), fr = document.getElementById(x); if (w && fr && w.clientWidth) { var sc = Math.min(1, (w.clientWidth - 20) / 794); fr.style.transform = 'scale(' + sc + ')'; w.style.height = (1123 * sc + 20) + 'px'; } }); }); }
+}
+function leavePreview() {
+  if (!leaveUser || !document.getElementById('leave-pv')) return;
+  var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
+  var type = g('leave-type'), days = g('leave-days');
+  var d = { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept(), contact: leaveUser.contact || '', type: type, start: g('leave-start'), end: g('leave-end'),
+    days: days, reason: g('leave-reason'), delegate: (function(){ try { return getDelegate(); } catch (e) { return ''; } })(), date: new Date().toISOString().split('T')[0],
+    remain: laBal ? Math.round(((laBal.remaining || 0) - (String(type).indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : '' };
+  if (lastLeaveReqData) d = lastLeaveReqData;   // 신청한 뒤에는 신청한 내용 그대로
+  try { pvDraw('leave-pv', leaveReqHTML(d)); } catch (e) {}
+}
+function tripPreview() {
+  var card = document.getElementById('trip-pv-card'), form = document.getElementById('trip-form-card');
+  if (!card) return;
+  var on = form && form.style.display !== 'none'; card.style.display = on ? '' : 'none'; if (!on || !leaveUser) return;
+  var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
+  var s = g('trq-start'), e = g('trq-end'), n = s && e ? Math.round((new Date(e + 'T00:00:00') - new Date(s + 'T00:00:00')) / 86400000) + 1 : 1;
+  var pay = g('trq-pay') === '__etc' ? g('trq-pay-etc') : g('trq-pay');
+  var it = { docNo: '(신청하면 번호)', name: g('trq-name') || leaveUser.name, position: g('trq-pos') || leaveUser.position || '', dept: leaveUser.dept || '', contact: g('trq-contact'),
+    passengers: (tripPassengers || []).slice(), purpose: g('trq-purpose'), start: s, end: e || s, days: n > 0 ? n : '', to: g('trq-to'), transport: g('trq-transport'),
+    deputy: g('trq-deputy'), payment: pay, note: g('trq-note'), date: new Date().toISOString().split('T')[0] };
+  try { pvDraw('trip-pv', tripReqHTML(it)); } catch (er) {}
+}
+var pvT = null;
+document.addEventListener('input', function(ev) { pvSoon(ev); });
+document.addEventListener('change', function(ev) { pvSoon(ev); });
+function pvSoon(ev) {
+  var t = ev && ev.target; if (!t || !t.closest) return;
+  var lc = document.getElementById('leave-start'), lcard = lc && lc.closest('.card');
+  if (t.closest('#trip-form-card')) { clearTimeout(pvT); pvT = setTimeout(tripPreview, 300); }
+  else if (lcard && lcard.contains(t)) { clearTimeout(pvT); pvT = setTimeout(leavePreview, 300); }
+}
 function printLeaveReq(dArg, silent) {
   var d = dArg || lastLeaveReqData;
   if (!d) return;
   var printWin = window.open('','_blank','width=800,height=1000');
   if (!printWin) { if (!silent) alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
+  printWin.document.write(leaveReqHTML(d));
+  printWin.document.close();
+  printWin.focus();
+  setTimeout(function(){ printWin.print(); }, 500);
+}
+function leaveReqHTML(d) {   // 휴가신청서 모양 (출력·미리보기)
   var md = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[2] + '월 ' + m[3] + '일' : (v || ''); };
   var ymd = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : (v || ''); };
   var e = function(v) { return esc(v == null ? '' : String(v)); };
@@ -4840,10 +4892,7 @@ function printLeaveReq(dArg, silent) {
     + '<tr><td colspan="4" class="big">위와 같이 휴가를 신청합니다.</td></tr>'
     + '<tr><td class="th" style="letter-spacing:0">작성일자</td><td>' + e(ymd(d.date)) + '</td><td class="th" style="letter-spacing:0">신청자</td><td>' + e(d.name) + '<span class="sig">(서명또는 인)</span></td></tr>'
     + '</tbody></table><div class="to">' + e(cfg.addressee) + '</div></body></html>';
-  printWin.document.write(html);
-  printWin.document.close();
-  printWin.focus();
-  setTimeout(function(){ printWin.print(); }, 500);
+  return html;
 }
 
 // ===== 시간외 신청 =====
@@ -6349,6 +6398,7 @@ function openTripForm(it) {
     tripRenderPassengers(); tripCalcDays(); tripRenderAlso(it);
     document.getElementById('trip-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
+  setTimeout(tripPreview, 100);
 }
 // 다른 부서 대장에도 기록 (부서마다 체크 + 그 부서에서 쓰는 직위)
 function tripRenderAlso(it) {
@@ -6371,7 +6421,7 @@ function tripAlsoValue() {
   return Array.prototype.filter.call(document.querySelectorAll('.trq-also-chk'), function(c) { return c.checked; })
     .map(function(c) { return { dept: c.getAttribute('data-dept'), position: c.parentNode.querySelector('input[type=text]').value.trim() }; });
 }
-function closeTripForm() { var c = document.getElementById('trip-form-card'); if (c) c.style.display = 'none'; tripEditRow = 0; }
+function closeTripForm() { var c = document.getElementById('trip-form-card'); if (c) c.style.display = 'none'; tripEditRow = 0; tripPreview(); }
 function editTrip(row) { var it = tripMine.filter(function(x) { return x.row === row; })[0]; if (it) { tripApplyMode('apply'); openTripForm(it); } }
 function tripPayChanged() { document.getElementById('trq-pay-etc').style.display = document.getElementById('trq-pay').value === '__etc' ? '' : 'none'; }
 function tripCalcDays() {
@@ -6390,6 +6440,7 @@ function tripRenderPassengers() {
   document.getElementById('trq-pass-list').innerHTML = tripPassengers.length
     ? tripPassengers.map(function(n, i) { return '<span class="leave-badge lb-wait" style="font-size:0.85rem;">' + esc(n) + ' <a href="#" onclick="tripDelPassenger(' + i + ');return false;" style="text-decoration:none;color:#991b1b;">×</a></span>'; }).join('')
     : '<span class="hint">동행자 없음</span>';
+  clearTimeout(pvT); pvT = setTimeout(tripPreview, 200);
 }
 function submitTrip() {
   tripAddPassenger();   // 이름을 고르고 [+ 추가]를 안 눌렀어도 동행자로 넣음
@@ -6425,37 +6476,41 @@ function cancelTrip(row) {
 function printTripFrom(arr, row) { var it = arr.filter(function(x) { return x.row === row; })[0]; if (it) printTripReq(it); }
 function tripKDate(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? Number(m[2]) + '월 ' + Number(m[3]) + '일' : ''; }
 function printTripReq(it) {
-  var dm = (APPROVAL_CONFIG || []).filter(function(c) { return c.dept === it.dept && c.addressee; })[0];
-  var org = (dm ? withGwiha(dm.addressee) : '') || window._orgName || '';   // 결재라인 '수신처'(예: ○○협회장)를 먼저, 없으면 기관 이름
-  var period = it.start === it.end ? tripKDate(it.start) + ' ( 1 일 )' : tripKDate(it.start) + ' ~ ' + tripKDate(it.end) + ' ( ' + it.days + ' 일 )';
-  var ap = '';
-  var applyD = it.date ? it.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, function(a, y, m, d) { return y + '년 ' + Number(m) + '월 ' + Number(d) + '일'; }) : '';
-  var w = window.open('', '_blank', 'width=900,height=1100');
+  var w = window.open('', '_blank', 'width=800,height=1000');
   if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
-  var css = '@page{size:A4 portrait;margin:16mm 14mm}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"맑은 고딕","Noto Sans KR",sans-serif;color:#000}'
-    + '.top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px}.docno{font-size:12pt;color:#444;margin-bottom:4px}'
-    + '.title{font-family:"Noto Serif KR","바탕",serif;font-size:30pt;font-weight:700;letter-spacing:10px}'
-    + 'table.main{width:100%;border-collapse:collapse;table-layout:fixed}table.main td{border:1px solid #444;font-size:12pt;padding:0 10px;vertical-align:middle;height:22mm;word-break:break-all}'
-    + 'td.th{background:#f0f0f0;font-weight:700;text-align:center;letter-spacing:2px;width:26mm}.sm td{height:16mm}'
-    + '.foot{border:1px solid #444;border-top:none;text-align:center;padding:0}.foot div{display:flex;align-items:center;justify-content:center;font-size:12pt}'
-    + '.sys{margin-top:6mm;font-size:9pt;color:#777;text-align:right}';
-  var html = '<html><head><meta charset="UTF-8"><title>출장신청서 ' + esc(it.docNo) + '</title><style>' + css + '</style></head><body>'
-    + '<div class="top"><div><div class="docno">NO. ' + esc(it.docNo) + '</div><div class="title">출 장 신 청 서</div></div>' + approvalBoxHTML(it.dept, '15mm') + '</div>'
-    + '<table class="main"><colgroup><col style="width:26mm"><col><col style="width:20mm"><col style="width:30mm"><col style="width:22mm"><col style="width:40mm"></colgroup><tbody>'
-    + '<tr class="sm"><td class="th">출 장 인</td><td>' + esc(it.name) + '</td><td class="th" style="width:20mm">직 위</td><td>' + esc(it.position) + '</td><td class="th" style="width:22mm">연락처</td><td>' + esc(it.contact) + '</td></tr>'
-    + '<tr class="sm"><td class="th">동 행 자</td><td colspan="5">' + esc(it.passengers.join(', ')) + '</td></tr>'
-    + '<tr><td class="th">출장목적</td><td colspan="5">' + esc(it.purpose) + '</td></tr>'
-    + '<tr class="sm"><td class="th">출장기간</td><td colspan="5" style="text-align:center;">' + esc(period) + '</td></tr>'
-    + '<tr class="sm"><td class="th">출 장 지</td><td colspan="5">' + esc(it.to) + '</td></tr>'
-    + '<tr class="sm"><td class="th">교 통 편</td><td>' + esc(it.transport) + '</td><td class="th" colspan="2" style="width:auto">업무대행자</td><td colspan="2">' + esc(it.deputy) + '</td></tr>'
-    + '<tr class="sm"><td class="th">지급출처</td><td colspan="5">' + esc(it.payment) + '</td></tr>'
-    + (it.note ? '<tr class="sm"><td class="th">비 고</td><td colspan="5">' + esc(it.note) + '</td></tr>' : '') + '</tbody></table>'
-    + '<div class="foot"><div style="height:20mm">위와 같이 출장을 신청합니다.</div><div style="height:16mm">' + esc(applyD) + '</div>'
-    + '<div style="height:18mm;justify-content:flex-end;padding-right:6mm">신청인 &nbsp;&nbsp; ' + esc(it.name) + ' &nbsp;&nbsp; <span style="font-size:10pt;color:#777">(서명 또는 인)</span></div>'
-    + '<div style="height:20mm;font-size:16pt;font-weight:700;letter-spacing:2px">' + esc(org) + '</div></div>'
-    + '<div class="sys">' + ap + '</div></body></html>';
-  w.document.write(html); w.document.close(); w.focus();
+  w.document.write(tripReqHTML(it)); w.document.close(); w.focus();
   setTimeout(function() { w.print(); }, 600);
+}
+function tripReqHTML(it) {   // 출장신청서 모양 (휴가신청서와 같은 틀). 아래 수신처는 그 부서 결재설정(센터 · 법인)대로
+  var cfg = getDeptConfig(it.dept);
+  var period = it.start === it.end ? tripKDate(it.start) + ' ( 1 일 )' : tripKDate(it.start) + ' ~ ' + tripKDate(it.end) + ' ( ' + it.days + ' 일 )';
+  var ymd = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : (v || ''); };
+  var e = function(v) { return esc(v == null ? '' : String(v)); };
+  var pass = (it.passengers || []).map(function(x) { return typeof x === 'string' ? x : (x && x.name) || ''; }).filter(Boolean).join(', ');
+  var css = '@page{size:A4 portrait;margin:16mm 16mm}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif;color:#000}'
+    + '.docno{font-size:10pt;color:#444}.top{display:flex;justify-content:space-between;align-items:center;margin:2mm 0 9mm}.title{flex:1;text-align:center;font-size:24pt;font-weight:800;letter-spacing:6px}'
+    + 'table.f{width:100%;border-collapse:collapse;table-layout:fixed}table.f td{border:1px solid #000;font-size:12.5pt;text-align:center;vertical-align:middle;height:14mm;padding:0 6px;word-break:keep-all}'
+    + 'table.f td.th{background:#d9d9d9;letter-spacing:4px}table.f td.l{text-align:left}table.f td.head{font-weight:800;letter-spacing:6px;height:12mm}table.f tr.gap td{height:4mm}table.f td.big{height:34mm}'
+    + '.sig{font-size:8pt;color:#666;margin-left:6px}.to{text-align:right;font-size:17pt;font-weight:800;margin-top:10mm;letter-spacing:1px}';
+  var html = '<html><head><meta charset="UTF-8"><title>출장신청서 ' + e(it.docNo) + '</title><style>' + css + '</style></head><body>'
+    + '<div class="docno">NO. ' + e(it.docNo) + '</div>'
+    + '<div class="top"><div class="title">출 장 신 청 서</div>' + approvalBoxHTML(it.dept, '16mm') + '</div>'
+    + '<table class="f"><colgroup><col style="width:19%"><col style="width:31%"><col style="width:19%"><col style="width:31%"></colgroup><tbody>'
+    + '<tr><td colspan="4" class="head">신 청 내 역</td></tr>'
+    + '<tr><td class="th">성 명</td><td>' + e(it.name) + '</td><td class="th">직 위</td><td>' + e(it.position) + '</td></tr>'
+    + '<tr><td class="th">부 서</td><td>' + e(it.dept) + '</td><td class="th" style="letter-spacing:0">연락처</td><td>' + e(it.contact) + '</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">동행자</td><td colspan="3" class="l">' + e(pass) + '</td></tr>'
+    + '<tr class="gap"><td colspan="4"></td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">출장목적</td><td colspan="3" class="l">' + e(it.purpose) + '</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">출장기간</td><td colspan="3">' + e(period) + '</td></tr>'
+    + '<tr><td class="th">출 장 지</td><td colspan="3" class="l">' + e(it.to) + '</td></tr>'
+    + '<tr><td class="th">교 통 편</td><td>' + e(it.transport) + '</td><td class="th" style="letter-spacing:0">업무대행자</td><td>' + e(it.deputy) + '</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">지급출처</td><td colspan="3" class="l">' + e(it.payment) + '</td></tr>'
+    + (it.note ? '<tr><td class="th">비 고</td><td colspan="3" class="l">' + e(it.note) + '</td></tr>' : '')
+    + '<tr><td colspan="4" class="big">위와 같이 출장을 신청합니다.</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">작성일자</td><td>' + e(ymd(it.date)) + '</td><td class="th" style="letter-spacing:0">신청자</td><td>' + e(it.name) + '<span class="sig">(서명또는 인)</span></td></tr>'
+    + '</tbody></table><div class="to">' + e(cfg.addressee) + '</div></body></html>';
+  return html;
 }
 
 // ----- 선임 · 관리자 승인 화면(후임 신청 현황)에서 쓰는 도우미 -----
@@ -6566,14 +6621,14 @@ function openTripReport(row) {
   var who = [it.name].concat((it.passengers || []).map(function(x) { return typeof x === 'string' ? x : (x && x.name) || ''; })).filter(Boolean);   // 출장인 + 동행자
   if (rep && rep.rows.length) tripRepRows = rep.rows.map(function(r, i) { var o = Object.assign({}, r); if (!String(o.person || '').trim() && who[i]) o.person = who[i]; return o; });
   else {
-    var tp = ['대중교통', '관용차량', '개인차량', '동승', '기타수단'].indexOf(it.transport) >= 0 ? it.transport : '';
+    var tp = ['대중교통', '관용차량', '개인차량', '임대차량', '동승', '기타수단'].indexOf(it.transport) >= 0 ? it.transport : '';
     tripRepRows = who.map(function(n) { return { person: n, transport: tp, transportAmt: 0, meal: 0, daily: 0, lodging: 0, memo: '' }; });
   }
   tripRepRender();
   document.getElementById('trip-report-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function tripRepRender() {
-  var opts = ['', '대중교통', '관용차량', '개인차량', '동승', '기타수단'];
+  var opts = ['', '대중교통', '관용차량', '개인차량', '임대차량', '동승', '기타수단'];
   document.getElementById('trp-exp-body').innerHTML = tripRepRows.map(function(r, i) {
     var num = function(k) { return '<input type="number" min="0" value="' + (r[k] || '') + '" placeholder="-" oninput="tripRepSet(' + i + ',\'' + k + '\',this.value)" style="width:100%;text-align:right;">'; };
     return '<tr class="trp-row"><td data-l="성명"><input type="text" value="' + esc(r.person) + '" maxlength="30" placeholder="이름" oninput="tripRepSet(' + i + ',\'person\',this.value)" style="width:100%"></td>'
@@ -6779,7 +6834,16 @@ function nowSeoul() { return new Date().toLocaleString('sv-SE', { timeZone: 'Asi
 var CAL_AUTO = true;    // 휴가·출장 → 공용 구글 캘린더 자동 등록 (끄려면 false). 캘린더가 연결 안 된 지회는 그냥 건너뜀
 function calCall(body) {
   if (!CAL_AUTO) return;
-  try { gsheetCall(body, function(r) { if (r && r.ok === false && r.code !== 'not_connected') console.warn('캘린더 처리 실패:', r.msg); }); } catch (e) {}
+  try { gsheetCall(body, function(r) {
+    if (r && r.ok === false && r.code !== 'not_connected') { console.warn('캘린더 처리 실패:', r.msg); calNote('⚠️ 캘린더에 ' + (body.action === 'calDelete' ? '지우지' : '넣지') + ' 못했습니다: ' + (r.msg || '알 수 없는 오류'), true); }
+    else if (r && r.ok !== false && body.action === 'calAdd') calNote('📅 지회 캘린더에도 넣었습니다.');
+  }); } catch (e) {}
+}
+function calNote(t, bad) {   // 캘린더 결과를 화면 아래에 잠깐 보여 줌
+  var el = document.getElementById('cal-note');
+  if (!el) { el = document.createElement('div'); el.id = 'cal-note'; el.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;padding:10px 16px;border-radius:10px;font-size:0.9rem;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:92vw'; document.body.appendChild(el); }
+  el.style.background = bad ? '#fee2e2' : '#e7f6ec'; el.style.color = bad ? '#991b1b' : '#14532d'; el.textContent = t; el.style.display = '';
+  clearTimeout(el._t); el._t = setTimeout(function(){ el.style.display = 'none'; }, bad ? 9000 : 4000);
 }
 function leaveCalKey(name, start, end) { return 'leave|' + name + '|' + start + '|' + end; }
 function leaveAutoAppend(d) {

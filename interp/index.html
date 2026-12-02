@@ -45,6 +45,13 @@
   .yr table { font-size: 13px; white-space: nowrap; border-collapse: collapse; } .yr th, .yr td { text-align: center; padding: 5px 6px; border: 1px solid #9aa4b2; } .yr th { background: #f1f4f9; } .yr tr.sum td { background: #eef3ff; font-weight: 700; }
   .src { display: block; font-size: 10px; color: #8a94a6; font-weight: 400; line-height: 1.2; } @media print { .src { display: none; } }
   .print-only { display: none; }
+  /* 통역일지 월별 출력 (종이 일지 모양) */
+  .pr-log { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: auto; }
+  .pr-log th, .pr-log td { border: 1px solid #333; padding: 6px 4px; text-align: center; vertical-align: middle; word-break: keep-all; }
+  .pr-log th { background: #f2f2f2; font-weight: 600; }
+  .pr-log td.l { text-align: left; }
+  .pr-log tr { break-inside: avoid; } .pr-log thead { display: table-header-group; }
+  @media print { body.pr-month #listCard { display: none !important; } body.pr-month .card { box-shadow: none; } }
   table.sheet { border-collapse: collapse; font-size: 13px; } table.sheet th { background: #f1f4f9; white-space: nowrap; padding: 5px; border: 1px solid #c9d1dc; }
   .cbbad { background: #fdecea !important; outline: 2px solid #e5484d; }
   .cbpop { display: none; position: fixed; z-index: 9999; background: #fff; border: 1px solid #c9d1dc; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.12); padding: 4px; max-height: 240px; overflow: auto; font-size: 14px; }
@@ -251,7 +258,8 @@
       <div id="prBox" style="flex:0 0 auto;align-self:flex-end;display:none"><input type="month" id="prYm" style="width:auto"> <button onclick="printMonth()">🖨 월별 출력</button></div></div>
       <div id="listMsg" class="msg"></div></div>
     <div class="print-only" id="prHead"></div>
-    <div class="card" style="overflow-x:auto"><table><thead id="listHead"></thead><tbody id="listBody"></tbody></table></div>
+    <div class="print-only" id="prSheet"></div>
+    <div class="card" id="listCard" style="overflow-x:auto"><table><thead id="listHead"></thead><tbody id="listBody"></tbody></table></div>
   </section>
 </main>
 
@@ -1206,6 +1214,21 @@ async function delCLog(id) {
   msg('listMsg', '삭제했습니다.', true); loadList();
 }
 // ============ 전체 기록 월별 출력 ============
+// 의뢰자가 사람 이름이면 가운데를 가림: 박보미 → 박*미, 박미 → 박*
+const ORG_WORDS = ['법원', '시청', '군청', '구청', '도청', '병원', '학교', '은행', '경찰', '경찰서', '기타', '본인', '가족', '사무실', '센터', '협회', '지회', '복지관', '테스트', '보건소', '세무서', '우체국', '교회', '성당', '방송'];
+function maskName(v) {
+  const t = String(v || '').trim();
+  if (!/^[가-힣]{2,3}$/.test(t) || ORG_WORDS.includes(t)) return t;
+  return t.length === 2 ? t[0] + '*' : t[0] + '*' + t[2];
+}
+function korDate(d) { const m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${+m[1]}월 ${+m[2]}일` : esc(d); }
+function interpSheet(rows) {
+  const list = (rows || []).slice().sort((a, b) => (String(a.log_date) + String(a.start_time)).localeCompare(String(b.log_date) + String(b.start_time)));
+  const n0 = (v) => (Number(v) ? Number(v) : '');
+  const body = list.map((r, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${korDate(r.log_date)}</td><td>${esc(r.start_time)}</td><td>${esc(r.end_time)}</td><td>${esc(r.type)}</td><td>${esc(r.method)}</td><td>${esc(maskName(r.client))}</td><td>${esc(r.location)}</td><td>${esc(r.category)}</td><td>${esc(r.way)}</td><td>${esc(r.target)}</td><td>${n0(r.deaf_count)}</td><td>${n0(r.hearing_count)}</td><td class="l">${esc(r.content)}</td><td>${esc(r.interpreter_name)}</td></tr>`).join('')
+    || '<tr><td colspan="15">기록이 없습니다.</td></tr>';
+  return `<table class="pr-log"><thead><tr><th rowspan="2" style="width:3%">번호</th><th rowspan="2" style="width:7%">날짜</th><th rowspan="2" colspan="2" style="width:9%">시간</th><th rowspan="2" style="width:4%">통역</th><th rowspan="2" style="width:7%">의뢰방법</th><th rowspan="2" style="width:10%">의뢰자</th><th rowspan="2" style="width:9%">통역장소</th><th rowspan="2" style="width:6%">통역종류</th><th rowspan="2" style="width:8%">통역방법</th><th rowspan="2" style="width:6%">통역대상</th><th colspan="2" style="width:5%">인원</th><th rowspan="2">통역내용</th><th rowspan="2" style="width:6%">통역사</th></tr><tr><th>농인</th><th>청인</th></tr></thead><tbody>${body}</tbody></table>`;
+}
 async function printMonth() {
   const ym = $('prYm').value; if (!ym) return msg('listMsg', '출력할 달을 고르세요.');
   const [y, mo] = ym.split('-').map(Number), last = new Date(y, mo, 0).getDate();
@@ -1213,6 +1236,13 @@ async function printMonth() {
   await loadList();
   const who = $('q').value;
   $('prHead').innerHTML = `<h2 style="margin:0 0 6px">${esc(me.center_name || me.chapter_name)} ${isC(tab) ? '상담일지' : '통역일지'} · ${y}년 ${mo}월${who ? ' · ' + esc(who) : ''}</h2><div style="font-size:12px;margin-bottom:6px">${LIST.length}건 · 출력일 ${today()}</div>`;
+  $('prSheet').innerHTML = '';
+  if (!isC(tab)) {   // 통역일지: 종이 일지와 같은 표 (가로 A4, 날짜·시간 순, 개인 의뢰자 이름 가리기)
+    $('prSheet').innerHTML = interpSheet(LIST);
+    document.body.classList.add('pr-month');
+    const pg = document.createElement('style'); pg.id = 'prPage'; pg.textContent = '@page { size: A4 landscape; margin: 10mm; }'; document.head.appendChild(pg);
+    window.addEventListener('afterprint', () => { document.body.classList.remove('pr-month'); const x = $('prPage'); if (x) x.remove(); }, { once: true });
+  }
   setTimeout(() => window.print(), 200);
 }
 boot();

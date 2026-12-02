@@ -1027,6 +1027,48 @@ function parseDatesText(txt) {
   return { dates: [...new Set(out)].sort(), bad };
 }
 function newBulkRow(from) { return { 학교명: '', 지회명: from ? from.지회명 : '', 담당교사: '', 연락처: '', 장소: '', 날짜: from ? from.날짜 : '', 시간대: from ? from.시간대 : '', 수준: from ? from.수준 : '특강', 출석방식: from ? from.출석방식 : '인원', 비고: from ? from.비고 : '' }; }
+/* 파견 요청 여러 건: 예시 엑셀 / 채운 엑셀 읽기 */
+const BULK_XLS_HEAD = ['학교명', '담당 지회', '담당 선생님', '연락처', '장소', '교육 날짜 (여러 날은 쉼표)', '시간대', '수준 (초급/특강)', '출석 방식 (이름/인원)', '비고'];
+function BULK_XLS_TPL() {
+  const chs = (S.init && S.init.chapters) || [];
+  return [{ name: '입력', freeze: 1, rows: [BULK_XLS_HEAD,
+      ['예시) ○○초등학교', chs[0] || '춘천시지회', '홍길동', '010-1234-5678', '3층 시청각실', '12/4, 12/11, 12/18', '10:00~11:00', '특강', '인원', '실제 수업 40분'],
+      ['예시) △△중학교', chs[1] || chs[0] || '원주시지회', '김수어', '033-123-4567', '도서관', '2027-01-08, 2027-01-15', '14:00~15:30', '초급', '이름', '']] },
+    { name: '작성 방법', rows: [['칸', '적는 방법'],
+      ['예시 줄', '“예시)”로 시작하는 줄은 올릴 때 자동으로 빠집니다. 지우고 써도 됩니다.'],
+      ['학교명', '학교(기관) 이름. 한 줄에 한 곳.'],
+      ['담당 지회', '지회 이름 그대로 (예: ' + (chs.slice(0, 3).join(', ') || '춘천시지회') + '). 틀리면 올린 뒤 화면에서 고르세요.'],
+      ['교육 날짜', '여러 날은 쉼표로: 12/4, 12/11 또는 2027-01-08. 엑셀 날짜 칸이어도 괜찮습니다.'],
+      ['시간대', '예: 10:00~11:00'],
+      ['수준', '초급 또는 특강 (비우면 특강)'],
+      ['출석 방식', '이름(이름 출석·수료증) 또는 인원(인원수만, 비우면 인원)'],
+      ['회당 시간·강사비', '엑셀에는 없습니다. 화면 위쪽 “공통 내용”에 한 번만 적으세요.'],
+      ['올리기', '파일을 올리면 아래에 줄이 만들어집니다. 확인한 뒤 맨 아래에서 보내기를 누르세요.']] }];
+}
+let _xlsxLib;
+function loadXlsxLib() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return _xlsxLib || (_xlsxLib = new Promise((ok, no) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload = () => window.XLSX ? ok(window.XLSX) : no(new Error('엑셀 도구를 불러오지 못했습니다.'));
+    sc.onerror = () => { _xlsxLib = null; no(new Error('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')); };
+    document.head.appendChild(sc);
+  }));
+}
+async function readBulkXls(file) {
+  const X = await loadXlsxLib();
+  const wb = X.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: true });
+  const ws = wb.Sheets[wb.SheetNames.includes('입력') ? '입력' : wb.SheetNames[0]];
+  const rows = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return rows.map(r => r.slice(0, 10).map((v, k) => {
+    if (v instanceof Date) return k === 6 ? hm(v) : ymd(v);
+    if (typeof v === 'number' && k === 3) { const t = String(v); return /^1\d{9}$/.test(t) || /^[2-6]\d{7,8}$/.test(t) ? '0' + t : t; }   // 연락처 앞 0 살리기
+    return String(v);
+  }));
+}
 function drawDispatchBulk() {
   const P = S.dp, B = P.bulk, C = B.common;
   const fld = (cls, label, inner) => `<div class="${cls}"><label class="f">${label}</label>${inner}</div>`;
@@ -1047,7 +1089,7 @@ function drawDispatchBulk() {
         ${fld('c12', '비고 (선택, 지회에 보이는 안내)', `<input type="text" data-bf="비고" value="${esc(r.비고)}" maxlength="500" placeholder="예: 실제 수업 40분">`)}
       </div></div>`;
   };
-  view().innerHTML = crsSwitchHtml('dispatch') + `<h2>파견 요청 여러 건 한꺼번에</h2>
+  view().innerHTML = crsSwitchHtml('dispatch') + `<button type="button" class="btn small no-print" id="bBack" style="margin-bottom:8px">← 파견 교육 목록 보기</button><h2>파견 요청 여러 건 한꺼번에</h2>
     <p class="sub">학교마다 두 줄만 채우고 <b>줄 추가</b>로 이어서 입력한 뒤, 맨 아래에서 한 번에 보냅니다. 회당 시간과 강사비는 아래 공통 칸에 한 번만 적으면 모든 줄에 적용되고, 시간대·수준·출석 방식·비고는 학교마다 정합니다. 하나라도 잘못되면 아무것도 보내지지 않으니 안심하고 누르세요.</p>
     <div class="panel"><b>모든 줄에 적용되는 공통 내용</b> <span class="hint" style="margin:0">(시간대·수준·출석 방식·비고는 학교마다 아래 줄에서 정합니다)</span><div class="bk-g" style="margin-top:8px">
       <div class="c3"><label class="f" for="bcH">회당 시간 (시간)</label><input id="bcH" type="number" step="0.5" min="0.5" value="${esc(C.회당시간)}"></div>
@@ -1058,6 +1100,8 @@ function drawDispatchBulk() {
     <details class="panel"><summary style="cursor:pointer"><b>엑셀에서 복사해 붙여넣기</b> <span class="hint" style="margin:0">(여러 줄을 한 번에 채우기)</span></summary>
       <p class="hint">엑셀·한글 표에서 아래 순서의 칸을 드래그해 복사한 뒤 여기에 붙여넣고 <b>줄로 만들기</b>를 누르세요: 학교명 · 담당 지회 · 담당 선생님 · 연락처 · 장소 · 교육 날짜(여러 날은 쉼표) · 시간대 · 수준(“초급” 또는 “특강”) · 출석 방식(“이름” 또는 “인원”) · 비고 (뒤쪽 칸은 비워도 됨, 비우면 특강·인원수만)</p>
       <textarea id="bPaste" rows="4" style="width:100%" placeholder="붙여넣기"></textarea><div class="row" style="margin-top:6px"><span class="spacer"></span><button type="button" class="btn small" id="bPasteGo">줄로 만들기</button></div></details>
+    <div class="panel"><b>엑셀 파일로 한꺼번에 넣기</b> <span class="hint" style="margin:0">(예시 파일을 받아 채운 뒤 올리면 줄이 만들어집니다)</span>
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" id="bXlsTpl">⬇ 예시 엑셀 받기</button><button type="button" class="btn small" id="bXlsUp">⬆ 채운 엑셀 올리기</button><input type="file" id="bXlsFile" accept=".xlsx,.xls,.csv" style="display:none"><span class="hint" style="margin:0">첫 줄(제목 줄)은 그대로 두고 2번째 줄부터 학교 한 곳에 한 줄씩 적으세요.</span></div></div>
     <div id="bRows">${B.rows.map(rowHtml).join('')}</div>
     <div class="row no-print" style="position:sticky;bottom:60px;background:var(--bg,#fff);padding:8px 0;gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="bAdd">+ 줄 추가</button><button type="button" class="btn" id="bAdd5">+ 5줄 추가</button><span class="spacer"></span><span class="hint" style="margin:0" id="bCnt"></span><button type="button" class="btn" id="bX">취소</button><button type="button" class="btn primary" id="bSend">요청 보내기</button></div>`;
   bindCrsSwitch('dispatch');
@@ -1075,15 +1119,29 @@ function drawDispatchBulk() {
   $('#bAdd5').onclick = () => { grab(); for (let k = 0; k < 5; k++) B.rows.push(newBulkRow(null)); drawDispatchBulk(); };
   document.querySelectorAll('[data-bcp]').forEach(b => b.onclick = () => { grab(); const r = B.rows[+b.dataset.bcp]; B.rows.splice(+b.dataset.bcp + 1, 0, Object.assign({}, r, { 학교명: '', 담당교사: '', 연락처: '' })); drawDispatchBulk(); });
   document.querySelectorAll('[data-bdel]').forEach(b => b.onclick = () => { grab(); B.rows.splice(+b.dataset.bdel, 1); drawDispatchBulk(); });
+  $('#bBack').onclick = () => $('#bX').click();
   $('#bX').onclick = async () => { grab(); if (B.rows.some(r => r.학교명.trim()) && !(await ask('입력한 내용이 사라집니다. 취소할까요?', { ok: '취소하고 나가기', danger: true }))) return; P.bulk = null; drawDispatch(); };
   $('#bPasteGo').onclick = () => {
-    grab(); const lines = $('#bPaste').value.split(/\r?\n/).map(l => l.split('\t').map(x => x.trim())).filter(c => c.some(x => x));
-    if (!lines.length) return toast('붙여넣은 내용이 없습니다.', true);
-    if (lines[0][0] === '학교명') lines.shift();
+    grab(); addBulkLines($('#bPaste').value.split(/\r?\n/).map(l => l.split('\t').map(x => x.trim())), '붙여넣은 내용이 없습니다.');
+  };
+  $('#bXlsTpl').onclick = () => downloadXlsx('파견 요청 여러 건 입력 예시', BULK_XLS_TPL());
+  $('#bXlsUp').onclick = () => $('#bXlsFile').click();
+  $('#bXlsFile').onchange = async ev => {
+    const f = ev.target.files[0]; ev.target.value = '';
+    if (!f) return;
+    grab();
+    try { addBulkLines(await readBulkXls(f), '엑셀 파일에 입력된 줄이 없습니다.'); }
+    catch (e) { toast('엑셀 파일을 읽지 못했습니다. ' + (e.message || e), true); }
+  };
+  function addBulkLines(raw, emptyMsg) {
+    const lines = raw.map(c => c.map(x => String(x == null ? '' : x).trim())).filter(c => c.some(x => x));
+    if (lines.length && lines[0][0] === '학교명') lines.shift();
+    for (let k = lines.length - 1; k >= 0; k--) if (/^예시/.test(lines[k][0] || '')) lines.splice(k, 1);   // 예시 줄 빼기
+    if (!lines.length) return toast(emptyMsg, true);
     if (B.rows.length === 1 && !B.rows[0].학교명.trim()) B.rows = [];
     lines.forEach(c => B.rows.push({ 학교명: c[0] || '', 지회명: c[1] || '', 담당교사: c[2] || '', 연락처: c[3] || '', 장소: c[4] || '', 날짜: c[5] || '', 시간대: c[6] || '', 수준: /초급/.test(c[7] || '') ? '초급' : '특강', 출석방식: /이름/.test(c[8] || '') ? '이름' : '인원', 비고: c[9] || '' }));
     drawDispatchBulk(); toast(`${lines.length}줄을 추가했습니다. 지회 이름이 비어 있으면 직접 골라 주세요.`);
-  };
+  }
   $('#bSend').onclick = async () => {
     grab();
     const use = B.rows.map((r, i) => ({ r, i })).filter(x => x.r.학교명.trim() || x.r.담당교사.trim() || x.r.날짜.trim());
@@ -1097,13 +1155,13 @@ function drawDispatchBulk() {
       list.push({ 학교명: r.학교명, 지회명: r.지회명, 담당교사: r.담당교사, 담당교사연락처: r.연락처, 장소: r.장소, 일정: pd.dates.map(d => ({ 일자: d, 시간: r.시간대.trim() })), 회당시간: C.회당시간, 수준: r.수준, 출석방식: r.출석방식, 강사비기준: C.강사비기준, 강사단가: C.강사단가, 보조강사단가: C.보조강사단가, 비고: r.비고.trim() });
     }
     if (!(await ask(`${list.length}건을 각 지회에 한꺼번에 요청할까요?`, { ok: '요청 보내기' }))) return;
-    act($('#bSend'), async () => { const d = await call('saveDispatchBatch', list); P.list = d.목록; P.bulk = null; toast(`${d.등록건수}건을 요청했습니다.`); drawDispatch(); });
+    act($('#bSend'), async () => { const d = await call('saveDispatchBatch', list); P.list = d.목록; P.bulk = null; toast(`${d.등록건수}건을 요청했습니다.`); drawDispatch(); window.scrollTo(0, 0); });
   };
 }
 
 function drawDispatchForm() {
   const P = S.dp, e = P.edit, isNew = !e.파견ID, re = e.상태 === '조정필요';
-  view().innerHTML = crsSwitchHtml('dispatch') + `<h2>${isNew ? '파견 요청' : re ? '일정 고쳐 다시 요청' : '파견 요청 수정'}</h2>
+  view().innerHTML = crsSwitchHtml('dispatch') + `<button type="button" class="btn small no-print" id="dsBack" style="margin-bottom:8px">← 파견 교육 목록 보기</button><h2>${isNew ? '파견 요청' : re ? '일정 고쳐 다시 요청' : '파견 요청 수정'}</h2>
     ${re ? `<div class="notice info">지회 회신: ${(e.회신 || []).slice(-1).map(r => esc([r.희망일 && '희망 ' + r.희망일, r.사유 && '사유 ' + r.사유].filter(x => x).join(' / '))).join('')}<br>일정을 고치고 “다시 요청”을 누르면 ${e.차수 + 1}차 요청으로 지회에 다시 보냅니다.</div>` : ''}
     <form class="panel" id="dpF"><div class="grid2">
       <div><label class="f" for="dsN">학교명</label><input id="dsN" maxlength="100" required value="${esc(e.학교명)}"></div>
@@ -1128,10 +1186,11 @@ function drawDispatchForm() {
   const bindRows = () => document.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { grab(); e.일정.splice(Number(b.dataset.sx), 1); rows(); });
   $('#dsAdd').onclick = () => { grab(); const l = e.일정[e.일정.length - 1]; e.일정.push({ 일자: '', 시간: l ? l.시간 : '' }); rows(); };
   rows();
-  $('#dsX').onclick = () => { P.edit = null; drawDispatch(); };
+  $('#dsX').onclick = () => { P.edit = null; drawDispatch(); window.scrollTo(0, 0); };
+  $('#dsBack').onclick = async () => { grab(); if (($('#dsN').value.trim() || $('#dsT').value.trim()) && !(await ask('입력한 내용이 저장되지 않습니다. 목록으로 갈까요?', { ok: '목록으로', danger: true }))) return; $('#dsX').click(); };
   $('#dpF').onsubmit = ev => { ev.preventDefault(); grab();
     const body = { 파견ID: e.파견ID || undefined, 학교명: $('#dsN').value, 지회명: isNew ? $('#dsC').value : e.지회명, 담당교사: $('#dsT').value, 담당교사연락처: $('#dsP').value, 장소: $('#dsL').value, 일정: e.일정, 회당시간: $('#dsH').value, 수준: $('#dsV').value, 출석방식: $('#dsK').value, 강사비기준: $('#dsB').value, 강사단가: $('#dsU').value, 보조강사단가: $('#dsW').value, 비고: $('#dsM').value, 재요청: re ? true : undefined };
-    act($('#dsSave'), async () => { const d = await call('saveDispatch', body); P.list = d.목록; P.edit = null; toast(isNew ? '요청을 보냈습니다.' : re ? '다시 요청했습니다.' : '저장했습니다.'); drawDispatch(); }); };
+    act($('#dsSave'), async () => { const d = await call('saveDispatch', body); P.list = d.목록; P.edit = null; toast(isNew ? '요청을 보냈습니다.' : re ? '다시 요청했습니다.' : '저장했습니다.'); drawDispatch(); window.scrollTo(0, 0); }); };
 }
 
 /* 묶인 메뉴 안에서 전환 (접수 안내 ↔ 강사비, 보고 ↔ 통계) */

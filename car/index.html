@@ -624,15 +624,143 @@ function ocrPrep(img,r){
   if(dark>N/2) out.reverse();   // 어두운 부분이 많으면(밤·LCD) 뒤집은 쪽을 먼저
   return out;
 }
+/* 7세그먼트(LCD) 계기판 숫자 읽기: 밝은 색 LCD 판을 찾아 → 기울기 바로잡기 → 글자 칸 나누기 → 칸마다 7개 막대 확인 */
+function segRead(img, r){
+  const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+  const k = Math.min(1, 1100 / Math.max(W0, H0));
+  const W = Math.round(W0 * k), H = Math.round(H0 * k);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
+  const p = g.getImageData(0, 0, W, H).data;
+  let box;
+  if (r) box = { x0: Math.round(r.x * k), y0: Math.round(r.y * k), x1: Math.round((r.x + r.w) * k), y1: Math.round((r.y + r.h) * k) };
+  else {
+    // 1) 색이 진하고 밝은 판(LCD 뒤 불빛) 찾기: 가장 크고 꽉 찬 덩어리
+    const lit = new Uint8Array(W * H);
+    for (let i = 0, j = 0; j < W * H; i += 4, j++) {
+      const R = p[i], G = p[i + 1], B = p[i + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+      lit[j] = mx > 120 && mx - mn > 55 && !(R > G * 1.4 && R > B * 1.4) ? 1 : 0;   // 빨간 바늘은 뺌
+    }
+    const seen = new Uint8Array(W * H), st = new Int32Array(W * H); let best = null;
+    for (let s = 0; s < W * H; s++) {
+      if (!lit[s] || seen[s]) continue;
+      let n = 0, top = 0; st[top++] = s; seen[s] = 1; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+      while (top) { const q = st[--top], x = q % W, y = (q / W) | 0; n++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        const nb = [q - 1, q + 1, q - W, q + W];
+        for (const t of nb) { if (t < 0 || t >= W * H || seen[t] || !lit[t]) continue; if ((t === q - 1 && x === 0) || (t === q + 1 && x === W - 1)) continue; seen[t] = 1; st[top++] = t; } }
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = n / (bw * bh), asp = bw / bh;
+      if (n < W * H * 0.004 || asp < 1.6 || asp > 9 || fill < 0.35) continue;
+      const sc = n * fill;
+      if (!best || sc > best.sc) best = { sc, x0, y0, x1, y1 };
+    }
+    if (!best) return null;
+    box = best;
+  }
+  const mx = Math.round((box.x1 - box.x0) * 0.02), my = Math.round((box.y1 - box.y0) * 0.04);
+  const bx0 = Math.max(0, box.x0 + mx), by0 = Math.max(0, box.y0 + my), bx1 = Math.min(W - 1, box.x1 - mx), by1 = Math.min(H - 1, box.y1 - my);
+  const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+  if (bw < 20 || bh < 10) return null;
+  // 2) 판 안에서 숫자(어두운 막대)만 남기기 — 오츠 기준
+  const gray = new Uint8Array(bw * bh), hist = new Array(256).fill(0);
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = ((by0 + y) * W + bx0 + x) * 4; const v = (p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114) | 0; gray[y * bw + x] = v; hist[v]++; }
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sB = 0, wB = 0, bv = 0, th = 128; const N = bw * bh;
+  for (let t = 0; t < 256; t++) { wB += hist[t]; if (!wB) continue; const wF = N - wB; if (!wF) break; sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > bv) { bv = v; th = t; } }
+  const ink = new Uint8Array(N); let dark = 0;
+  for (let j = 0; j < N; j++) if (gray[j] < th) { ink[j] = 1; dark++; }
+  if (dark > N / 2) for (let j = 0; j < N; j++) ink[j] ^= 1;   // 밝은 숫자 + 어두운 바탕이면 뒤집기
+  // 3) 기울어진(이탤릭) 숫자 바로잡기: 글자 사이 빈 칸이 가장 많아지는 기울기
+  const cy = bh / 2; let bestS = 0, bestGap = -1;
+  for (let s = -0.35; s <= 0.351; s += 0.025) {
+    const col = new Int32Array(bw + Math.ceil(bh * 0.4) * 2 + 2), off = Math.ceil(bh * 0.4) + 1;
+    for (let y = 0; y < bh; y++) { const dx = Math.round(s * (y - cy)); for (let x = 0; x < bw; x++) if (ink[y * bw + x]) col[x + dx + off]++; }
+    let gaps = 0; for (let x = off; x < off + bw; x++) if (col[x] === 0) gaps++;
+    if (gaps > bestGap) { bestGap = gaps; bestS = s; }
+  }
+  const off = Math.ceil(bh * 0.4) + 1, SW = bw + off * 2, sh = new Uint8Array(SW * bh);
+  for (let y = 0; y < bh; y++) { const dx = Math.round(bestS * (y - cy)); for (let x = 0; x < bw; x++) if (ink[y * bw + x]) sh[y * SW + x + dx + off] = 1; }
+  // 4) 글자 칸 나누기 (세로로 비어 있는 줄 기준), 키 큰 칸만 숫자 후보
+  const col = new Int32Array(SW); for (let y = 0; y < bh; y++) for (let x = 0; x < SW; x++) col[x] += sh[y * SW + x];
+  const minCol = Math.max(1, Math.round(bh * 0.02)), runs = [];
+  for (let x = 0; x < SW;) { if (col[x] < minCol) { x++; continue; } let e = x; while (e < SW && col[e] >= minCol) e++; runs.push({ x0: x, x1: e - 1 }); x = e; }
+  runs.forEach(rn => { let t = bh, b = -1; for (let y = 0; y < bh; y++) for (let x = rn.x0; x <= rn.x1; x++) if (sh[y * SW + x]) { if (y < t) t = y; if (y > b) b = y; } rn.y0 = t; rn.y1 = b; rn.h = b - t + 1; rn.w = rn.x1 - rn.x0 + 1; });
+  // 숫자 줄 높이 정하기: 키 큰 칸들의 위·아래 끝 중간값 (위쪽 'ODO' 같은 작은 글씨는 빼고 다시 나눔)
+  const tall = runs.filter(rn => rn.h >= bh * 0.35);
+  if (!tall.length) return null;
+  const med = a => { const v = a.slice().sort((x, y) => x - y); return v[(v.length - 1) >> 1]; };
+  const bTop = Math.max(0, med(tall.map(rn => rn.y0)) - Math.round(bh * 0.03)), bBot = Math.min(bh - 1, med(tall.map(rn => rn.y1)) + Math.round(bh * 0.03));
+  const col2 = new Int32Array(SW); for (let y = bTop; y <= bBot; y++) for (let x = 0; x < SW; x++) col2[x] += sh[y * SW + x];
+  const runs2 = [];
+  for (let x = 0; x < SW;) { if (col2[x] < minCol) { x++; continue; } let e = x; while (e < SW && col2[e] >= minCol) e++; runs2.push({ x0: x, x1: e - 1 }); x = e; }
+  runs2.forEach(rn => { let t = bh, b = -1; for (let y = bTop; y <= bBot; y++) for (let x = rn.x0; x <= rn.x1; x++) if (sh[y * SW + x]) { if (y < t) t = y; if (y > b) b = y; } rn.y0 = t; rn.y1 = b; rn.h = b - t + 1; rn.w = rn.x1 - rn.x0 + 1; });
+  const Hm = bBot - bTop + 1;
+  const chars = runs2.filter(rn => rn.h >= Hm * 0.7);
+  if (!chars.length) return null;
+  const dw = Math.max(...chars.map(rn => rn.w));
+  // 5) 막대 7개 (a 위, b 오른쪽 위, c 오른쪽 아래, d 아래, e 왼쪽 아래, f 왼쪽 위, g 가운데)
+  const PAT = { "0": "1111110", "1": "0110000", "2": "1101101", "3": "1111001", "4": "0110011", "5": "1011011", "6": "1011111", "7": "1110000", "8": "1111111", "9": "1111011" };
+  const ALT = { "6": ["0011111"], "7": ["1110010"], "9": ["1110011"] };
+  const out = chars.map(rn => {
+    const h = rn.h, y0 = rn.y0;
+    // 숫자 줄 위로 이어져 올라가는 큰 글자(예: P, 기어 표시)는 숫자가 아님
+    let up = 0; for (let x = rn.x0; x <= rn.x1; x++) { let y = bTop; while (y > 0 && !sh[y * SW + x] && y > bTop - 3) y--; let n = 0; while (y > 0 && sh[y * SW + x]) { y--; n++; } if (n > up) up = n; }
+    if (up > bh * 0.12) return { d: "?", q: 0 };
+    if (rn.w < h * 0.32) return { d: "1", q: 1 };
+    // 좁은 칸은 숫자 폭만큼 오른쪽 정렬 (예: 오른쪽 막대만 있는 1)
+    const w = Math.max(rn.w, Math.round(dw * 0.85)), x0 = rn.x1 - w + 1;
+    const fr = (ax, bx, ay, by) => { let n = 0, f = 0; for (let y = Math.round(y0 + ay * h); y < Math.round(y0 + by * h); y++) for (let x = Math.round(x0 + ax * w); x < Math.round(x0 + bx * w); x++) { if (x < 0 || x >= SW) continue; n++; f += sh[y * SW + x]; } return n ? f / n : 0; };
+    const z = [fr(.28, .72, 0, .14), fr(.72, 1, .14, .44), fr(.72, 1, .56, .86), fr(.28, .72, .86, 1), fr(0, .28, .56, .86), fr(0, .28, .14, .44), fr(.28, .72, .43, .57)];
+    const bits = z.map(v => v > 0.22 ? 1 : 0).join("");
+    let bd = null, bdist = 9;
+    Object.keys(PAT).forEach(d => [PAT[d]].concat(ALT[d] || []).forEach(pt => { let dist = 0; for (let i = 0; i < 7; i++) if (pt[i] !== bits[i]) dist++; if (dist < bdist) { bdist = dist; bd = d; } }));
+    return bdist === 0 ? { d: bd, q: 1 } : bdist === 1 ? { d: bd, q: 0.5 } : { d: "?", q: 0 };
+  });
+  // 가장 긴 숫자 줄
+  let cur = "", q = 0, bestTxt = "", bestQ = 0, curQ = 0;
+  out.forEach(o => { if (o.d === "?") { cur = ""; curQ = 0; return; } cur += o.d; curQ += o.q; if (cur.length > bestTxt.length) { bestTxt = cur; bestQ = curQ; } });
+  if (bestTxt.length < 3) return null;
+  const t = bestTxt.replace(/^0+(?=\d)/, "");
+  return { text: t, alts: [t.slice(1), t.slice(0, -1)].filter(x => x.length >= 3), conf: bestQ / bestTxt.length, raw: out.map(o => o.d).join("") };
+}
+/* 조금 기울게 찍힌 사진도 읽도록: 0°, ±3°, ±6° 돌려 가며 시도. r(직접 고른 부분)이 있으면 그 부분만 */
+function segReadAny(img, r){
+  const W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+  let src = img, sw = W0, shh = H0;
+  if (r) { const c = document.createElement("canvas"); c.width = Math.round(r.w); c.height = Math.round(r.h); c.getContext("2d").drawImage(img, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height); src = c; sw = c.width; shh = c.height; }
+  let best = null;
+  for (const deg of [0, -2, 2, -4, 4, -6, 6, -8, 8]) {
+    let s = src;
+    if (deg) {
+      const c = document.createElement("canvas"); c.width = sw; c.height = shh; const g = c.getContext("2d");
+      g.fillStyle = r ? "#888" : "#333"; g.fillRect(0, 0, sw, shh);
+      g.translate(sw / 2, shh / 2); g.rotate(deg * Math.PI / 180); g.drawImage(src, -sw / 2, -shh / 2); s = c;
+    }
+    let res = null;
+    try { res = segRead(s, r ? { x: sw * 0.01, y: shh * 0.01, w: sw * 0.98, h: shh * 0.98 } : null); } catch (e) {}
+    if (res && (!best || res.text.length * res.conf > best.text.length * best.conf)) best = res;
+    if (best && best.conf >= 0.9 && best.text.length >= 5) break;
+  }
+  return best;
+}
+
 /* 3) 여러 방식으로 읽고, 직전 계기판과 비교해서 가장 그럴듯한 숫자를 고름 */
 async function ocrRun(img,id,r,file){
   const msg=$("#ocrMsg"), setMsg=t=>{ if(msg) msg.innerHTML=t; };
   setMsg("📷 계기판 숫자를 읽는 중입니다... (처음에는 조금 걸립니다)");
   try{
-    await loadTess();
-    const w=await Tesseract.createWorker("eng");
     const list = Array.isArray(r) ? r : [r];   // 자동 읽기는 여러 부분, 직접 고르면 한 부분
     const votes={};
+    const ref0 = id==="odoE" ? +(tripOf(car)||{}).odoS||0 : +($("#odoS")&&$("#odoS").defaultValue)||0;
+    // ① LCD(7막대) 숫자 전용 읽기 먼저 — 디지털 계기판은 이쪽이 훨씬 정확
+    let segOk=false;
+    try{ const s=segReadAny(img, Array.isArray(r) ? null : r);
+      if(s){ votes[s.text]=(votes[s.text]||0)+6; s.alts.forEach(a=>{ votes[a]=(votes[a]||0)+1; });
+        const v=+s.text; segOk = s.conf>=0.9 && s.text.length>=5 && (!ref0 || (v>=ref0 && v-ref0<=(id==="odoE"?2000:5000))); } }catch(e){}
+    // ② 그래도 확실하지 않으면 일반 글자 읽기(Tesseract)로 한 번 더
+    if(!segOk){
+    await loadTess();
+    const w=await Tesseract.createWorker("eng");
     for(const reg of list){
       await w.setParameters({tessedit_char_whitelist:"0123456789", tessedit_pageseg_mode: reg ? "6" : "11"});
       const sources=ocrPrep(img,reg).concat(reg?[]:[img]);
@@ -641,6 +769,7 @@ async function ocrRun(img,id,r,file){
       }
     }
     await w.terminate();
+    }
     const ref = id==="odoE" ? +(tripOf(car)||{}).odoS||0 : +($("#odoS")&&$("#odoS").defaultValue)||0;
     const maxGap = id==="odoE" ? 2000 : 5000;   // 한 번 운행·지난 기록 이후로 이보다 많이 늘 수는 없다고 봄
     const cand=Object.keys(votes).map(n=>{ const v=+n, ok=ref ? (id==="odoE" ? v>ref : v>=ref) && v-ref<=maxGap : n.length>=4;

@@ -165,7 +165,7 @@ function showOrder() {
   <div class="card"><h2>📋 필요 서류 · 계산서</h2><div class="opts" id="o-docs"><span class="opt" data-v="st">거래명세서</span><span class="opt" data-v="rc">배송료 영수증 (선불일 때)</span><span class="opt" data-v="tax">전자계산서</span></div>
     <div id="o-taxbox" style="display:none" class="grid2"><div><label class="f">사업자등록번호 *</label><input id="o-biz" value="${esc(me.biz_no)}" placeholder="123-45-67890"></div>
       <div><label class="f">계산서 받을 이메일</label><input id="o-taxmail" type="email" placeholder="비우면 위 이메일"></div>
-      <div style="grid-column:1/-1"><label class="f">사업자등록증 첨부 (PDF·사진, 10MB까지)</label><input id="o-bizfile" type="file" accept=".pdf,image/*"></div></div>
+      <div style="grid-column:1/-1"><label class="f">사업자등록증 첨부 * (PDF·사진, 10MB까지)</label><input id="o-bizfile" type="file" accept=".pdf,image/*"></div></div>
     <label class="f">기타 요청사항</label><textarea id="o-memo" rows="2" maxlength="500" placeholder="배송 관련 요청, 특이사항"></textarea>
     <div class="hint" style="margin-top:10px">${set('사업자등록증 링크') ? `<a href="${esc(set('사업자등록증 링크'))}" target="_blank" rel="noopener">🏢 도협회 사업자등록증</a> · ` : ''}${set('통장사본 링크') ? `<a href="${esc(set('통장사본 링크'))}" target="_blank" rel="noopener">🏦 통장사본</a>` : ''}</div></div>
   <div class="sumbar"><div class="tot" id="o-tot">0원</div><button class="sub" onclick="previewQuote()">🖨️ 견적서·주문서 미리보기</button><button id="o-go" onclick="doOrder()">주문하기</button></div>`;
@@ -204,7 +204,7 @@ function findAddr() {
   new daum.Postcode({ oncomplete: d => { $('o-addr').value = '(' + d.zonecode + ') ' + (d.roadAddress || d.jibunAddress) + ' '; $('o-addr').focus(); } }).open();
 }
 function formOrder() {
-  return { items: Object.keys(CART).map(id => ({ id: Number(id), qty: CART[id] })), buyer_name: $('o-name').value.trim(), org_name: $('o-org').value.trim(),
+  return { items: Object.keys(CART).map(id => ({ id: Number(id), qty: CART[id] })).sort((x, y) => D.items.findIndex(b => b.id === x.id) - D.items.findIndex(b => b.id === y.id)), buyer_name: $('o-name').value.trim(), org_name: $('o-org').value.trim(),
     email: $('o-email').value.trim(), tel: $('o-tel').value.trim(), pay_date: $('o-pay').value, receive: F.receive, ship: F.ship,
     address: F.receive === 'delivery' ? $('o-addr').value.trim() : '', need_statement: F.st, need_receipt: F.rc && shipNow() === 'prepaid', need_tax: F.tax,
     biz_no: F.tax ? $('o-biz').value.trim() : '', tax_email: F.tax ? $('o-taxmail').value.trim() : '', memo: $('o-memo').value.trim() };
@@ -212,7 +212,7 @@ function formOrder() {
 function draftOrder() {   // 미리보기용 (아직 주문 전)
   const p = formOrder(), s = shipNow();
   return Object.assign({}, p, { order_no: '(주문 전)', created_at: new Date().toISOString(), org_name: p.org_name || D.me.org_full, ship: s, ship_fee: s === 'prepaid' ? preFee() : 0,
-    items: p.items.map(x => { const b = D.items.find(i => i.id === x.id); return { name: b.name, author: b.author, price: b.price, qty: x.qty }; }), total: cartTotal() });
+    items: p.items.slice().sort((x, y) => D.items.findIndex(b => b.id === x.id) - D.items.findIndex(b => b.id === y.id)).map(x => { const b = D.items.find(i => i.id === x.id); return { name: b.name, author: b.author, price: b.price, qty: x.qty }; }), total: cartTotal() });
 }
 function previewQuote() { if (!Object.keys(CART).length) { msg('교재를 먼저 골라 주세요.', 'err'); return; } openDoc(draftOrder(), 'quote', ['quote', 'order']); }
 async function doOrder() {
@@ -222,6 +222,7 @@ async function doOrder() {
   if (p.receive === 'delivery' && !p.address) return msg('배송지를 입력해 주세요.', 'err');
   if (!p.pay_date) return msg('입금 예정일을 골라 주세요.', 'err');
   if (p.need_tax && !p.biz_no) return msg('전자계산서를 받으려면 사업자등록번호를 입력해 주세요.', 'err');
+  if (p.need_tax && !$('o-bizfile').files[0]) return msg('전자계산서를 받으려면 사업자등록증을 첨부해 주세요.', 'err');
   const btn = $('o-go'); btn.disabled = true; btn.textContent = '주문하는 중…';
   try {
     const f = F.tax && $('o-bizfile').files[0];
@@ -269,9 +270,14 @@ async function docDone(id, k, v) {
   try { const o = await rpc('book_doc_done', { p_id: id, p_kind: k, p_done: v }); const i = ORDERS.findIndex(x => x.id === id); if (i >= 0) ORDERS[i] = o; showAdmin(); msg(v ? '발급 완료로 표시했습니다.' : '발급 완료를 취소했습니다.', 'ok'); }
   catch (e) { msg(e.message, 'err'); showAdmin(); }
 }
-function itemsText(o) { return (o.items || []).map(i => esc(i.name) + ' ' + i.qty + '권').join(', '); }
+// 주문 교재를 교재 목록 순서대로 (목록에 없으면 이름의 숫자 순: 한국수어 1, 2, 3 …)
+function oItems(o) {
+  const L = (D && D.items) || [], rank = i => { const k = L.findIndex(b => (i.id != null && b.id === i.id) || b.name === i.name); return k < 0 ? 1e9 : k; };
+  return (o.items || []).slice().sort((a, b) => (rank(a) - rank(b)) || String(a.name).localeCompare(String(b.name), 'ko', { numeric: true }));
+}
+function itemsText(o) { return oItems(o).map(i => esc(i.name) + ' ' + i.qty + '권').join(', '); }
 function itemsList(o) {   // 교재마다 한 줄씩
-  return `<table class="t" style="margin-top:8px;font-size:14px"><tr><th>교재</th><th class="c" style="width:70px">수량</th><th class="r" style="width:90px">단가</th><th class="r" style="width:100px">금액</th></tr>${(o.items || []).map(i => `<tr><td>${esc(i.name)}</td><td class="c">${i.qty}권</td><td class="r">${won(i.price)}</td><td class="r">${won(i.price * i.qty)}</td></tr>`).join('')}<tr><td colspan="3" class="r"><b>합계</b></td><td class="r"><b>${won(o.total)}원</b></td></tr></table>`;
+  return `<table class="t" style="margin-top:8px;font-size:14px"><tr><th>교재</th><th class="c" style="width:70px">수량</th><th class="r" style="width:90px">단가</th><th class="r" style="width:100px">금액</th></tr>${oItems(o).map(i => `<tr><td>${esc(i.name)}</td><td class="c">${i.qty}권</td><td class="r">${won(i.price)}</td><td class="r">${won(i.price * i.qty)}</td></tr>`).join('')}<tr><td colspan="3" class="r"><b>합계</b></td><td class="r"><b>${won(o.total)}원</b></td></tr></table>`;
 }
 async function showMy() { const VT = vtok();
   vw(VT).innerHTML = '<div class="card">불러오는 중…</div>';
@@ -368,7 +374,7 @@ function buildDoc(o, type) {
   const bank = set('계좌번호') ? `<div class="qd-bank"><div style="font-size:12px;font-weight:700;color:#1a3a6b;margin-bottom:6px">입금 계좌 안내</div>${esc(set('은행'))} <b style="font-size:15px;color:#1a3a6b;letter-spacing:1px">${esc(set('계좌번호'))}</b> <span style="color:#555;font-size:12px;margin-left:8px">예금주: ${esc(set('예금주'))}</span></div>` : '';
   const req = [o.need_statement ? '거래명세서' : '', o.need_receipt ? '배송료영수증' : '', o.need_tax ? '전자계산서' : ''].filter(Boolean);
   const reqBox = req.length ? `<div class="qd-req">📋 <b>요청 서류:</b> ${req.join(', ')}</div>` : '';
-  const items = `<table class="qd-items"><thead><tr><th style="text-align:left;width:46%">품목 (교재명)</th><th>수량</th><th>단가</th><th>금액</th></tr></thead><tbody>${(o.items || []).map(i => `<tr><td>${esc(i.name)}${i.author ? `<br><span style="font-size:10px;color:#888">${esc(i.author)}</span>` : ''}</td><td>${i.qty}</td><td style="text-align:right">${won(i.price)}</td><td style="text-align:right">${won(i.price * i.qty)}</td></tr>`).join('')}</tbody><tfoot><tr style="background:#f5f5f5;font-weight:700"><td colspan="3" style="text-align:right">합 계</td><td style="text-align:right">${won(o.total)}</td></tr></tfoot></table>`;
+  const items = `<table class="qd-items"><thead><tr><th style="text-align:left;width:46%">품목 (교재명)</th><th>수량</th><th>단가</th><th>금액</th></tr></thead><tbody>${oItems(o).map(i => `<tr><td>${esc(i.name)}${i.author ? `<br><span style="font-size:10px;color:#888">${esc(i.author)}</span>` : ''}</td><td>${i.qty}</td><td style="text-align:right">${won(i.price)}</td><td style="text-align:right">${won(i.price * i.qty)}</td></tr>`).join('')}</tbody><tfoot><tr style="background:#f5f5f5;font-weight:700"><td colspan="3" style="text-align:right">합 계</td><td style="text-align:right">${won(o.total)}</td></tr></tfoot></table>`;
   const day = String(o.created_at || '').slice(0, 10), ddate = o.doc_date || day;
   const head = (t, meta) => `<div class="qd-title-wrap"><div class="qd-title">${t}</div><div class="qd-meta">${meta}</div></div>`;
   const buyer = prow('담당자', (o.org_name || o.buyer_name) + ' 귀중') + prow('기관명', o.org_name) + prow('이메일', o.email) + prow('연락처', o.tel) + prow('배송지', o.address || '인편');
@@ -383,8 +389,8 @@ function buildDoc(o, type) {
       <div class="qd-parties">${party('주문자 정보', b2)}${party('공급자 정보', seller)}</div>${items}${total('주문 합계금액', o.total)}${shipNote}${bank}${reqBox}${o.memo ? `<div class="qd-notice">요청사항: ${esc(o.memo)}</div>` : ''}${sign('위와 같이 주문서를 제출합니다.', o.buyer_name, false)}</div>`;
   }
   if (type === 'statement') {
-    const rows = (o.items || []).map((i, n) => `<tr><td>${n + 1}</td><td style="text-align:left">${esc(i.name)}</td><td>권</td><td style="text-align:right">${won(i.price)}</td><td>${i.qty}</td><td style="text-align:right">${won(i.price * i.qty)}</td><td></td></tr>`).join('')
-      + Array(Math.max(0, 10 - (o.items || []).length)).fill('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('');
+    const rows = oItems(o).map((i, n) => `<tr><td>${n + 1}</td><td style="text-align:left">${esc(i.name)}</td><td>권</td><td style="text-align:right">${won(i.price)}</td><td>${i.qty}</td><td style="text-align:right">${won(i.price * i.qty)}</td><td></td></tr>`).join('')
+      + Array(Math.max(0, 10 - oItems(o).length)).fill('<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('');
     const b3 = prow('상호/성명', (o.org_name || o.buyer_name) + ' 귀중') + prow('담당자', o.buyer_name) + prow('연락처', o.tel) + prow('배송지', o.address || '인편') + prow('택배방식', shipLabel(o.ship, o.ship_fee));
     return `<div class="doc-wrap">${head('거 래 명 세 서', `작성일 : <strong>${krDate(ddate)}</strong><br>주문번호 : <strong>${esc(o.order_no)}</strong>`)}
       <div class="qd-parties">${party('수 신 (구매자)', b3)}${party('공 급 자 (판매자)', seller)}</div>

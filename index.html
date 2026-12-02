@@ -126,7 +126,7 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .mbox .n{font-size:1.4rem;font-weight:800}
 .mbox .l{color:var(--mute);font-size:.82rem;margin-top:3px}
 /* 모달 */
-.ov{position:fixed;inset:0;background:rgba(17,24,39,.4);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.ov{position:fixed;inset:0;background:rgba(17,24,39,.4);display:flex;align-items:center;justify-content:center;padding:16px;z-index:80}   /* 휴대폰 홈 카드 크게 보기(70)보다 위 */
 .modal{background:#fff;border-radius:16px;width:100%;max-width:520px;padding:22px;max-height:92vh;overflow:auto}
 .modal h3{margin:0 0 14px}
 .modal label{display:block;font-size:.82rem;font-weight:700;margin:12px 0 5px;color:#4b5563}
@@ -651,8 +651,8 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
         </div>
       </div>
       <div class="col">
-        <div class="card" id="todaycard" data-mi="📌" data-ml="오늘 내 일정" style="order:-1">
-          <div class="ctitle"><span>📌 오늘 내 일정</span><button class="btn" id="dg-btn" onclick="toggleDigest()" title="매일 아침(평일 9:00) Slack으로 오늘 일정 받기">🔔 알림 켜짐</button></div>
+        <div class="card" id="todaycard" data-mi="📌" data-ml="내 일정 (1주일)" style="order:-1">
+          <div class="ctitle"><span>📌 내 일정 (1주일)</span><button class="btn" id="dg-btn" onclick="toggleDigest()" title="매일 아침(평일 9:00) Slack으로 오늘 일정 받기">🔔 알림 켜짐</button></div>
           <div id="todaybox"><div class="empty">불러오는 중…</div></div>
         </div>
         <div class="card" id="card-att" data-mi="🗓" data-ml="내 근태" style="order:0">
@@ -1163,7 +1163,8 @@ async function loadCal(){
       return;
     }
     card.classList.remove('hide'); $('calname').textContent = j.calendar_name || '구글 캘린더';
-    CAL_TODAY = (j.items || []).filter(function(x){ var sd = String(x.start).slice(0, 10), ed = String(x.end || x.start).slice(0, 10); return sd <= from && ed >= from; }); renderToday();
+    CAL_ALL = j.items || [];
+    CAL_TODAY = CAL_ALL.filter(function(x){ var sd = String(x.start).slice(0, 10), ed = String(x.end || x.start).slice(0, 10); return sd <= from && ed >= from; }); renderToday();
     var PAL = ['#3b6fd4','#d9534f','#2e9d6a','#e08a1e','#8a5bd0','#1aa0b8','#c2487f','#7a8a2a'], multi = (j.cals || []).length > 1, cidx = {};
     (j.cals || []).forEach(function(c, i){ cidx[c.ci] = PAL[i % PAL.length]; });
     var legend = multi ? '<div class="mute" style="display:flex;flex-wrap:wrap;gap:4px 12px;padding-bottom:6px">' + j.cals.map(function(c){ return '<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + cidx[c.ci] + ';margin-right:4px"></i>' + esc(c.name) + '</span>'; }).join('') + '</div>' : '';
@@ -1290,8 +1291,9 @@ function mhClose(){ document.querySelectorAll('.card.mopen').forEach(function(c)
 function frameGo(fr, url){ try { if (fr.contentWindow && fr.contentWindow.location.href !== 'about:blank' || fr.getAttribute('src')) { fr.contentWindow.location.replace(url); return; } } catch(e){} fr.src = url; }
 function backMark(){ try { if (!(history.state && history.state.app)) history.pushState({ app: 1 }, '', location.href); } catch(e){} }
 window.addEventListener('popstate', function(){
-  if (document.querySelector('.card.mopen')) { mhClose(); return; }                       // 휴대폰 홈 카드 크게 보기 → 닫기
-  var mo = $('modal'); if (mo && !mo.classList.contains('hide')) { closeModal(); if (CUR && CUR !== 'home:s:') backMark(); return; }   // 팝업 → 닫기
+  var mo = $('modal'), mc = document.querySelector('.card.mopen');
+  if (mo && !mo.classList.contains('hide')) { closeModal(); if (mc) { try { history.pushState({ mh: mc.id }, ''); } catch(e){} } else if (CUR && CUR !== 'home:s:') backMark(); return; }   // 팝업 → 닫기 (크게 본 카드는 그대로)
+  if (mc) { mhClose(); return; }                                                            // 휴대폰 홈 카드 크게 보기 → 닫기
   if ($('side') && $('side').classList.contains('open')) { closeSide(); if (CUR && CUR !== 'home:s:') backMark(); return; }       // 열린 메뉴 → 닫기
   if (typeof closePunch === 'function' && $('pmodal') && !$('pmodal').classList.contains('hide')) { closePunch(); if (CUR && CUR !== 'home:s:') backMark(); return; }
   if (CUR && CUR !== 'home:s:') go('home');                                                 // 메뉴 화면 → 홈 (홈에서 한 번 더 누르면 종료)
@@ -2083,7 +2085,7 @@ async function loadNews(){
   }).join('');
 }
 /* ── 📌 오늘 내 일정: 휴가·시수·출장·시간외(근태) + 수어교육·통역(DB) + 캘린더(제목에 내 이름) ── */
-var TD_ATT = null, TD_DB = null, CAL_TODAY = [], TD_SLACK = null;
+var TD_ATT = null, TD_DB = null, CAL_TODAY = [], CAL_ALL = [], TD_SLACK = null;
 async function loadToday(){
   try { var r = await sb.rpc('my_today'); TD_DB = (r && !r.error && r.data) || { items: [] }; } catch(e) { TD_DB = { items: [] }; }
   renderToday();
@@ -2101,11 +2103,24 @@ function renderToday(){
   if (btn) { btn.textContent = on ? '🔔 알림 켜짐' : '🔕 알림 꺼짐'; btn.style.opacity = on ? '' : '.6'; }
   var warn = (on && TD_SLACK && !TD_SLACK.slackId) ? '<div class="mute" style="padding-top:6px">※ 근태 직원목록에 내 슬랙ID가 없어 아침 알림이 가지 않아요. 지회 담당자에게 등록을 요청하세요.</div>' : '';
   if (TD_ATT === null && !items.length) { el.innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
-  if (!items.length) { el.innerHTML = '<div class="empty" style="padding:12px 6px">오늘 등록된 내 일정이 없어요.</div>' + warn; return; }
-  el.innerHTML = items.map(function(x){
+  var row = function(x){
     var tag = x.link ? 'a href="' + esc(x.link) + '" target="_blank" rel="noopener"' : 'div style="cursor:default"';
     return '<' + tag + ' class="sch"><div class="dt" style="width:64px">' + esc(x.at || '종일') + '</div><div class="tx">' + esc(x.ic || '') + ' ' + esc(x.t || '') + '</div></' + (x.link ? 'a' : 'div') + '>';
-  }).join('') + warn;
+  };
+  // 앞으로 6일 (캘린더에서 제목에 내 이름이 있는 일정: [휴가]·[출장] 자동 입력 포함)
+  var week = '', base = new Date(seoulToday() + 'T00:00:00');
+  for (var i = 1; i <= 6; i++) {
+    var dd = new Date(base); dd.setDate(base.getDate() + i);
+    var ds = dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0') + '-' + String(dd.getDate()).padStart(2, '0');
+    var its = nm ? (CAL_ALL || []).filter(function(x){ var a = String(x.start).slice(0, 10), b = String(x.end || x.start).slice(0, 10); if (b < a) b = a; return a <= ds && b >= ds && String(x.title || '').indexOf(nm) >= 0; }) : [];
+    if (!its.length) continue;
+    its.sort(function(a, b){ return String(a.allDay ? '' : a.start).localeCompare(String(b.allDay ? '' : b.start)); });
+    week += '<div class="mute" style="font-weight:700;padding:8px 2px 2px">' + (dd.getMonth() + 1) + '/' + dd.getDate() + ' (' + '일월화수목금토'[dd.getDay()] + ')</div>'
+      + its.map(function(x){ var t = String(x.title || ''); return row({ ic: /^\s*\[휴가\]/.test(t) ? '🌴' : /^\s*\[출장\]/.test(t) ? '🚗' : '📅', at: x.allDay ? '' : String(x.start).slice(11, 16), t: t + (x.place ? ' (' + x.place + ')' : ''), link: x.link }); }).join('');
+  }
+  var todayHtml = items.length ? items.map(row).join('') : '<div class="empty" style="padding:10px 6px">오늘 등록된 내 일정이 없어요.</div>';
+  el.innerHTML = '<div class="mute" style="font-weight:700;padding:2px 2px 2px">오늘</div>' + todayHtml
+    + (week || '<div class="mute" style="padding:8px 2px 0">앞으로 6일 동안 캘린더에 내 이름이 들어간 일정이 없어요.</div>') + warn;
 }
 async function toggleDigest(){   // 홈 카드 🔔: 아침 알림만 켜고 끄기 (나머지는 마이페이지)
   await loadPrefs();

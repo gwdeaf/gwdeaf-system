@@ -356,8 +356,10 @@ body.noea .ea{display:none!important}
     <div class="card">
       <div class="hint">비워 두면 기본값(기관 정보의 주소·전화, 기관 전체 이름)을 씁니다. 로고는 <b>기관 설정 → 부서</b>에서 협회 로고·로고 없음·직접 올린 로고 중에 고릅니다. 이메일도 부서 정보의 이메일이 기본으로 들어갑니다.</div>
       <div class="row"><div><label>머리 표어 (맨 위 작은 글씨)</label><input id="fmSlogan" placeholder="예: 모두의 언어, 수어를 배웁시다!"></div></div>
-      <div class="row"><div><label>머리 기관명 (로고 옆 큰 글씨)</label><input id="fmHead" placeholder="예: 사단법인 한국농아인협회강원특별자치도협회"></div>
-        <div><label>발신명의 (아래쪽 큰 글씨)</label><input id="fmSender" placeholder="예: 사단법인 한국농아인협회강원특별자치도협회장"></div></div>
+      <div class="row"><div class="narrow"><label>법인 표기 (작은 글씨)</label><select id="fmCorp" onchange="pvCorp()"><option value="">없음</option><option>사단법인</option><option>사회복지법인</option><option>재단법인</option></select></div>
+        <div><span class="hint" style="display:block;margin-top:24px" id="fmCorpHint">고르면 머리 기관명과 발신명의 앞에 작은 글씨로 들어갑니다.</span></div></div>
+      <div class="row"><div><label>머리 기관명 (로고 옆 큰 글씨)</label><input id="fmHead" placeholder="예: 한국농아인협회강원특별자치도협회"></div>
+        <div><label>발신명의 (아래쪽 큰 글씨)</label><input id="fmSender" placeholder="예: 한국농아인협회강원특별자치도협회장"></div></div>
       <div class="row"><div class="narrow"><label>우편번호</label><input id="fmZip"></div><div><label>주소</label><input id="fmAddr"></div><div><label>홈페이지</label><input id="fmWeb" placeholder="http://"></div></div>
       <div class="row"><div><label>전화</label><input id="fmTel"></div><div><label>전송(팩스)</label><input id="fmFax"></div><div><label>이메일</label><input id="fmMail"></div></div>
       <div class="row"><div><label>영상전화</label><input id="fmVideo" placeholder="예: 070-7947-0333"></div></div>
@@ -1039,7 +1041,7 @@ function buildDocHtml(d, f, steps, as, minH) {
     <div style="margin-top:1mm">협조자&nbsp;&nbsp;${esc(f.coop || '')}</div>
     <div style="display:flex;justify-content:space-between;margin-top:1mm"><span>시행&nbsp;&nbsp;${esc(d.number || '')}&nbsp;&nbsp;&nbsp;(${esc(dotDate(f.date))})</span><span style="min-width:45mm">접수</span></div>
     <div style="font-size:10pt;margin-top:1mm">${esc(addr)}</div>
-    <div style="font-size:10pt;display:flex;justify-content:space-between"><span>${tel}</span><span>/ ${esc(f.open || '공개')}</span></div>
+    <div style="font-size:10pt">${tel}<span style="margin-left:12mm">/ ${esc(f.open || '공개')}</span></div>
   </div>`;
 }
 async function buildPrintHtml(minH) {
@@ -1245,6 +1247,11 @@ async function openSettings() {
   const { data, error } = await sb.rpc('doc_get_settings');
   if (error) return msg('settingsMsg', errText(error));
   Object.keys(SE_IDS).forEach((k) => { $(SE_IDS[k]).value = data[k] || ''; $(SE_IDS[k]).onchange = $(SE_IDS[k]).oninput = previewNumber; });
+  // 법인 표기: 저장된 기관명 앞의 '사단법인' 등을 떼어 선택 칸에 보여 줌
+  const cm = String(data['머리 기관명'] || data['발신명의'] || '').match(CORP_RE);
+  $('fmCorp').value = cm ? cm[1] : '';
+  ['fmHead', 'fmSender'].forEach((id) => { $(id).value = $(id).value.replace(CORP_RE, '$2'); });
+  pvCorp();
   previewNumber();
 }
 function previewNumber() {
@@ -1255,8 +1262,17 @@ function previewNumber() {
   const coopHead = $('seStyle').value === '짧은 이름' ? ($('seName').value + ' 업무협조전').trim() : ($('seCoopName').value.trim() || ($('seName').value + ' 협조전').trim());
   $('sePreview').textContent = '번호 예시: 공문 ' + (head + ' ' + num).trim() + '  ·  업무협조전 ' + (coopHead + ' ' + num).trim() + '  (번호는 종류마다 따로 1번부터)';
 }
+const CORP_RE = /^(사단법인|사회복지법인|재단법인)\s*(.*)$/;
+function pvCorp() { const c = $('fmCorp').value; $('fmCorpHint').textContent = c ? `인쇄 모양: ${c}(작은 글씨) ${$('fmHead').value.trim() || fullOrg(me.chapter_name)}` : '고르면 머리 기관명과 발신명의 앞에 작은 글씨로 들어갑니다.'; }
 async function saveSettingsClick() {
   const p = {}; Object.keys(SE_IDS).forEach((k) => { p[k] = $(SE_IDS[k]).value.trim(); });
+  const corp = $('fmCorp').value;   // 법인 표기는 기관명 앞에 붙여 저장 (인쇄할 때 작은 글씨로 나옴)
+  if (corp) {
+    const dc = (PV_ASSETS && PV_ASSETS.cfg) || {};   // 비워 둔 칸은 지금 쓰는 기본값(부서 정식 이름 등)으로
+    const head = (p['머리 기관명'] || dc['머리 기관명'] || fullOrg(me.chapter_name)).replace(CORP_RE, '$2');
+    p['머리 기관명'] = corp + ' ' + head;
+    p['발신명의'] = corp + ' ' + (p['발신명의'] || dc['발신명의'] || head + '장').replace(CORP_RE, '$2');
+  } else { p['머리 기관명'] = p['머리 기관명'].replace(CORP_RE, '$2'); p['발신명의'] = p['발신명의'].replace(CORP_RE, '$2'); }
   const { error } = await sb.rpc('doc_save_settings', { p_settings: p });
   msg('settingsMsg', error ? errText(error) : '저장했습니다.', !error);
   if (!error) PV_ASSETS = null;

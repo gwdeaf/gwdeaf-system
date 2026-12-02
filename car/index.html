@@ -1049,7 +1049,7 @@ function logEditForm(){
   <label>운전자<select id="f_driver">${dr.map(n=>`<option ${n===r.driver?'selected':''}>${esc(n)}</option>`).join("")}</select></label>
   <label>탑승인원<input id="f_people" type="number" min="1" value="${esc(r.people)}"></label>
   <label>행선지<input id="f_dest" value="${esc(r.dest)}"></label>
-  <label>목적<input id="f_purpose" value="${esc(r.purpose)}"></label>
+  <label>목적<select id="f_purpose">${(r.purpose && ["업무","통역"].indexOf(r.purpose)<0 ? [r.purpose,"업무","통역"] : ["업무","통역"]).map(o=>`<option ${o===(r.purpose||"업무")?"selected":""}>${esc(o)}</option>`).join("")}</select></label>
   <label>출발 시간<input id="f_st" value="${esc(r.st)}" placeholder="15:40" inputmode="numeric" maxlength="5" oninput="hhmm(this)${isNew?';kmCheck()':''}"></label>
   <label>도착 시간<input id="f_en" value="${esc(r.en)}" placeholder="16:10" inputmode="numeric" maxlength="5" oninput="hhmm(this)"></label>
   <label>출발 계기판(km)<input id="f_odoS" type="number" value="${esc(r.odoS)}" oninput="calcDist();kmCheck()"></label>

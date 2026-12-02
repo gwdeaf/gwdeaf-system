@@ -745,7 +745,7 @@ async function gd(body){
   const t = await r.text(); try{ return JSON.parse(t); }catch(e){ return {ok:false, msg: r.status===404 ? "서버에 gdrive 함수가 아직 설치되지 않았습니다. (설정 안내서 참고)" : "응답을 읽을 수 없습니다."}; }
 }
 async function loadDrive(){ drv = await gd({action:"status"}); }
-const CAL_AUTO = false;   // 휴가·출장 → 공용 캘린더 자동 등록: 지금은 끔 (나중에 true)
+const CAL_AUTO = true;    // 휴가·출장 → 공용 캘린더 자동 등록 (근태 화면도 켬). 끄면 '공용 캘린더' 칸이 숨겨짐
 let DOPEN = null;   // 펼쳐 둔 지회 (다시 그려도 유지)
 function driveOpen(id){ DOPEN = DOPEN === id ? null : id; driveView(); setTimeout(()=>{ const el = document.getElementById("dc"+id); if(el && DOPEN === id) el.scrollIntoView({block:"start", behavior:"smooth"}); }, 30); }
 function driveView(){
@@ -793,7 +793,7 @@ function driveView(){
             ${byDept ? `<details style="flex-basis:100%;margin:4px 0 0 24px" ${nDept?"open":""}><summary class="muted" style="cursor:pointer;font-size:12px">부서별로 다르게 ${nDept?"("+nDept+"개 부서)":""}</summary>
               ${(c.depts||[]).map(dp=>`<div class="dx" style="padding:3px 0;flex-wrap:nowrap"><span style="font-size:13px;white-space:nowrap">${esc(dp)}</span><select style="width:auto;min-width:160px;max-width:240px;margin:0" onchange="destRoute(${c.id},'${gk}',this.value,'${esc(dp)}')"><option value="">위와 같게</option>${(c.dests||[]).map(x=>`<option value="${x.id}" ${R[gk+"|"+dp]===x.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`).join("")}</details>` : ""}</div>`; }).join("")}</div>` : ""}`,
         `① 부서·업무용 공유 드라이브를 만들고 그 부서 직원만 멤버로 넣기 ② 멤버 관리에 서비스 계정(${sa})을 <b>콘텐츠 관리자</b>로 추가(직접 해야 함) ③ 이름과 주소를 넣고 추가 ④ 업무별 저장 위치(필요하면 부서별로)에서 드라이브 고르기<br>저장 위치를 바꾸면 새 드라이브에 새 시트로 쌓기 시작합니다. 예전 파일은 원래 드라이브에 그대로 남습니다.`)}
-      ${!CAL_AUTO ? "" : sec(2,"📅 공용 구글 캘린더 (휴가·출장 자동 등록)", !!c.calendar_id,
+      ${!CAL_AUTO ? "" : sec(2,"📅 휴가·출장 캘린더 (자동으로 들어감)", !!c.calendar_id,
         c.calendar_id?`<b>${esc(c.calendar_name)}</b> · 휴가·출장 신청이 이 캘린더에 자동으로 들어가고 홈 화면에 보입니다.`:"휴가·출장 신청이 자동으로 들어가는 캘린더입니다. (지회당 1개)",
         `<div class="drow"><input id="d_c${c.id}" placeholder="캘린더 ID (예: abc123@group.calendar.google.com)"><button class="btn" onclick="calConnect(${c.id})">${c.calendar_id?"다시 연결":"연결"}</button>${c.calendar_id?`<button class="btn sub" onclick="calOff(${c.id})">해제</button>`:""}</div>`,
         `구글 캘린더 → 캘린더 <b>설정 및 공유</b> → 특정 사용자와 공유에 서비스 계정을 <b>일정 변경</b> 권한으로 추가 → 아래 <b>캘린더 통합 → 캘린더 ID</b> 복사<br>새로 만들 때: 왼쪽 "다른 캘린더 +" → 새 캘린더 만들기. 직원들은 <b>모든 일정 세부정보 보기</b>로 공유하세요.`)}

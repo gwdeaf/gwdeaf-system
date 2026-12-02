@@ -1278,6 +1278,113 @@ function xlkPrev(rows, cols, title) {
 }
 const xlkBad = (r, why) => { r._st = 'err'; r._why = (r._why ? r._why + ' · ' : '') + why; };
 /* =========================================================
+   수강생 한꺼번에 등록 (진행 중인 여러 강좌에 엑셀로)
+   - 예시 엑셀: [수강생] 시트(강좌 칸은 목록에서 고르기) + [강좌목록] + [작성 방법]
+   - 올리면 미리보기 → [등록] 누르면 강좌별로 addParticipants (같은 이름·연락처는 서버에서도 건너뜀)
+   ========================================================= */
+let BST = null;
+const bstLabel = c => `${c.강좌명} (${dateOnly(c.시작일)}~)`;
+function dateOnly(v) { return String(v || '').slice(0, 10); }
+async function bstLoad(ch) {
+  const all = await call('listCourses', { 연도: '', 반기: '', 지회명: ch || '' });
+  const courses = all.filter(c => c.상태 !== '종료' && String(c.인원만입력 || '').toUpperCase() !== 'Y' && (!isAdmin() || c.지회명 === ch));
+  let fields = [];
+  if (!isAdmin()) { try { fields = ((await call('getStuFields')).항목 || []); } catch (e) { fields = []; } }
+  return { ch: ch, courses: courses, fields: fields };
+}
+function renderBulkStudents() {
+  view().innerHTML = `<button class="link" id="back">← 강좌 목록</button><h2>수강생 한꺼번에 등록</h2>
+    <p class="hint">진행 중인 여러 강좌에 수강생을 엑셀로 한 번에 등록합니다.<br>
+    ① <b>예시 엑셀 받기</b> → ② 한 줄에 한 명씩, <b>강좌</b> 칸은 목록에서 고르고 이름·연락처 등을 적기 → ③ <b>채운 엑셀 올리기</b> → 미리보기 확인 → <b>[등록]</b><br>
+    · 같은 강좌에 이름·연락처가 같은 사람이 이미 있으면 건너뜁니다. · 종료된 강좌, 인원만 입력하는 강좌는 목록에 없습니다. · 보고가 제출·승인된 기간의 강좌에는 등록되지 않습니다.</p>
+    <div class="row" style="margin:10px 0;gap:8px;flex-wrap:wrap">${isAdmin() ? `<select id="bsCh" style="width:auto">${chapterOptions('', '지회 선택')}</select>` : ''}
+      <button class="btn" id="bsTpl">⬇ 예시 엑셀 받기</button><button class="btn primary" id="bsUp">⬆ 채운 엑셀 올리기</button></div>
+    <div id="bsPrev"></div>`;
+  $('#back').onclick = () => renderCourses();
+  const ready = async () => {
+    const ch = isAdmin() ? $('#bsCh').value : '';
+    if (isAdmin() && !ch) { toast('어느 지회의 강좌인지 먼저 고르세요.', true); return null; }
+    if (!BST || BST.ch !== ch) BST = await bstLoad(ch);
+    if (!BST.courses.length) { toast('수강생을 넣을 수 있는 진행 중 강좌가 없습니다.', true); return null; }
+    return BST;
+  };
+  if ($('#bsCh')) $('#bsCh').onchange = () => { BST = null; $('#bsPrev').innerHTML = ''; };
+  $('#bsTpl').onclick = () => act($('#bsTpl'), async () => { const B = await ready(); if (B) downloadXlsx('수강생 한꺼번에 등록 양식', bstTpl(B)); });
+  $('#bsUp').onclick = () => act($('#bsUp'), async () => { const B = await ready(); if (B) xlkPick(f => bstRead(f, B)); });
+}
+function bstTpl(B) {
+  const labs = B.courses.map(bstLabel), fl = B.fields;
+  const head = ['강좌', '이름', '연락처', '성별', '비고'].concat(fl.map(f => f.라벨));
+  const ex = n => [labs[0], '(예시) ' + n, '010-1234-5678', '여', ''].concat(fl.map(f => f.유형 === '선택' ? (f.선택지[0] || '') : f.유형 === '날짜' ? '2027-01-05' : ''));
+  const lists = [{ ref: 'A2:A1000', src: `'강좌목록'!$A$2:$A$${labs.length + 1}` }, { ref: 'D2:D1000', items: ['남', '여'] }];
+  fl.forEach((f, i) => { if (f.유형 === '선택' && f.선택지.length && f.선택지.join(',').length < 240) { const col = colName(5 + i); lists.push({ ref: `${col}2:${col}1000`, items: f.선택지 }); } });
+  return [
+    { name: '수강생', freeze: 1, rows: [head, ex('홍길동'), ex('김수어')], lists: lists },
+    { name: '강좌목록', freeze: 1, rows: [['강좌 (수강생 시트의 강좌 칸에서 고르는 목록)', '기간', '요일·시간']].concat(B.courses.map(c => [bstLabel(c), `${dateOnly(c.시작일)} ~ ${dateOnly(c.종료일)}`, c.요일시간 || ''])) },
+    { name: '작성 방법', rows: [['칸', '적는 방법'],
+      ['예시 줄', '이름에 “(예시)”가 들어간 줄은 올릴 때 자동으로 빠집니다. 지우고 써도 됩니다.'],
+      ['강좌', '칸을 누르면 나오는 목록에서 고릅니다. (목록 = 진행 중인 우리 지회 강좌)'],
+      ['이름', '꼭 적어야 합니다. 한 줄에 한 명.'],
+      ['연락처', '01012345678 처럼 적어도 010-1234-5678 로 정리됩니다. 같은 이름이 있으면 연락처로 구분합니다.'],
+      ['성별·비고', '적지 않아도 됩니다.'],
+      ['여러 강좌', '한 사람이 강좌 두 개를 들으면 줄을 두 개 적습니다.'],
+      ['올리기', '수어교육관리 › 강좌 › 📥 수강생 한꺼번에 등록 › ⬆ 채운 엑셀 올리기 → 미리보기 → [등록]']].concat(fl.length ? [['추가 항목', fl.map(f => f.라벨 + (f.필수 ? '(꼭)' : '') + (f.유형 === '선택' ? ': ' + f.선택지.join('/') : f.유형 === '날짜' ? ': 날짜' : '')).join(', ')]] : []) }];
+}
+function bstPhone(v) {
+  if (typeof v === 'number') { v = String(Math.round(v)); if (/^1\d{8,9}$/.test(v)) v = '0' + v; }   // 엑셀이 앞의 0을 지운 경우
+  const s = xlkS(v);
+  return /^[0-9\-\s.]*$/.test(s) ? fmtPhone(s) : s;
+}
+async function bstRead(file, B) {
+  let out;
+  try { out = await xlkRead(file); } catch (e) { return toast('엑셀 파일을 읽지 못했습니다. ' + (e.message || e), true); }
+  const rows = xlkSheet(out, '수강생').filter(o => !xlkEx(o));
+  if (!rows.length) return toast('엑셀에 입력된 수강생이 없습니다.', true);
+  const byLab = {}, byName = {};
+  B.courses.forEach(c => { byLab[bstLabel(c).replace(/\s/g, '')] = c; (byName[String(c.강좌명).replace(/\s/g, '')] = byName[String(c.강좌명).replace(/\s/g, '')] || []).push(c); });
+  const seen = {};
+  rows.forEach(r => {
+    r._st = 'ok';
+    const k = xlkS(r.강좌).replace(/\s/g, '');
+    const c = byLab[k] || (byName[k] && byName[k].length === 1 ? byName[k][0] : null);
+    if (!k) xlkBad(r, '강좌를 고르지 않았습니다');
+    else if (!c) xlkBad(r, byName[k] ? '같은 이름의 강좌가 여러 개입니다. 목록에서 고르세요' : '목록에 없는 강좌입니다');
+    r._c = c; r._name = xlkS(r.이름); r._ph = bstPhone(r.연락처);
+    if (!r._name) xlkBad(r, '이름이 비었습니다');
+    else if (r._name.length > 30) xlkBad(r, '이름이 너무 깁니다');
+    if (r._ph && !/^[0-9-]{2,20}$/.test(r._ph)) xlkBad(r, '연락처는 숫자와 - 만');
+    const ex = {};
+    B.fields.forEach(f => {
+      let v = r[f.라벨.replace(/[*\s]/g, '')];
+      if (f.유형 === '날짜' && v !== '' && v != null) { const d = xlkDate(v); if (d === '!') { xlkBad(r, f.라벨 + ' 날짜 형식'); return; } v = d; }
+      v = xlkS(v);
+      if (!v) { if (f.필수) xlkBad(r, f.라벨 + ' 비었음'); return; }
+      if (f.유형 === '선택' && f.선택지.indexOf(v) === -1) { xlkBad(r, f.라벨 + ': 목록에 없는 값'); return; }
+      ex[f.라벨] = v.slice(0, 200);
+    });
+    r._ex = ex;
+    if (r._st === 'ok') { const key = c.강좌ID + '|' + r._name + '|' + r._ph; if (seen[key]) { r._st = 'skip'; r._why = '위에 같은 줄이 있음'; } seen[key] = true; }
+  });
+  const ok = rows.filter(r => r._st === 'ok');
+  const per = {}; ok.forEach(r => { (per[r._c.강좌ID] = per[r._c.강좌ID] || { c: r._c, list: [] }).list.push(r); });
+  $('#bsPrev').innerHTML = xlkPrev(rows, [['강좌', r => r._c ? bstLabel(r._c) : xlkS(r.강좌)], ['이름', r => r._name], ['연락처', r => r._ph], ['성별', r => xlkS(r.성별)], ['비고', r => xlkS(r.비고)]].concat(B.fields.map(f => [f.라벨, r => (r._ex || {})[f.라벨] || ''])), file.name) +
+    (ok.length ? `<p class="hint" style="margin:8px 0">${Object.values(per).map(g => `${esc(bstLabel(g.c))} <b>${g.list.length}명</b>`).join(' · ')}</p>
+    <div class="row"><button class="btn primary" id="bsGo">✅ ${ok.length}명 등록</button></div>` : '');
+  if (!$('#bsGo')) return;
+  $('#bsGo').onclick = () => act($('#bsGo'), async () => {
+    const res = [];
+    for (const g of Object.values(per)) {
+      try {
+        const r = await call('addParticipants', g.c.강좌ID, g.list.map(x => ({ 이름: x._name, 연락처: x._ph, 성별: xlkS(x.성별), 비고: xlkS(x.비고), 추가정보: x._ex })));
+        res.push(`✅ ${bstLabel(g.c)}: ${r.added}명 등록` + (r.skipped.length ? ` · 건너뜀 ${r.skipped.length}명 (이미 등록됨)` : '') + (r.warnings.length ? `\n   ⚠ ${r.warnings.join('\n   ⚠ ')}` : ''));
+      } catch (e) { if (e.code === 'AUTH') throw e; res.push(`❌ ${bstLabel(g.c)}: ${e.message}`); }
+    }
+    $('#bsPrev').innerHTML = `<div class="panel"><b>등록 결과</b><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0">${esc(res.join('\n'))}</pre></div>`;
+    toast('등록을 마쳤습니다. 결과를 확인하세요.');
+  });
+}
+
+/* =========================================================
    과거 자료 올리기 (엑셀 [강좌]·[수강생] 시트)
    - 수강생이 있는 강좌: 명단 + 출석(앞에서부터 출석 횟수만큼) + 수료(O/X)
    - 수강생이 없는 강좌: 인원만 입력 강좌 (1회차 = 실인원, 나머지 회차에 연인원을 나눠 넣음)
@@ -1413,6 +1520,7 @@ async function renderCourses() {
   view().innerHTML = crsSwitchHtml('courses') + `
     <div class="row" style="margin-bottom:6px">
       <h2>강좌</h2><span class="spacer"></span>
+      <button class="btn" id="bulkStu">📥 수강생 한꺼번에 등록</button>
       <button class="btn" id="impCourse">과거 자료 올리기</button>
       <button class="btn primary" id="newCourse">강좌 등록</button>
     </div>
@@ -1455,6 +1563,7 @@ async function renderCourses() {
   $('#certLedger').onclick = () => act($('#certLedger'), renderCertLedger);
   $('#newCourse').onclick = () => renderCourseForm(null);
   $('#impCourse').onclick = () => renderEduImport();
+  $('#bulkStu').onclick = () => renderBulkStudents();
   const onF = () => {
     S.filter = { 연도: $('#fy').value, 반기: $('#fh').value, 지회명: isAdmin() ? $('#fc').value : '', 주관: $('#fo').value, 교육구분: $('#fk').value, 수준: $('#fl').value };
     loadList();
@@ -3657,7 +3766,16 @@ function sheetXml(sh) {
   const cols = widths.map((w, i) => `‹col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/›`).join('');
   return `‹?xml version="1.0" encoding="UTF-8" standalone="yes"?›` +
     `‹worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"›` +
-    `${view}‹cols›${cols}‹/cols›‹sheetData›${rows}‹/sheetData›‹/worksheet›`;
+    `${view}‹cols›${cols}‹/cols›‹sheetData›${rows}‹/sheetData›${dvXml(sh.lists)}‹/worksheet›`;
+}
+// 엑셀 칸에 '목록에서 고르기' 붙이기 (다른 시트 범위 또는 짧은 선택지)
+function dvXml(lists) {
+  const a = (lists || []).filter(l => l && l.ref && (l.src || (l.items && l.items.length)));
+  if (!a.length) return '';
+  return `‹dataValidations count="${a.length}"›` + a.map(l => {
+    const f = l.src ? l.src : '"' + l.items.map(x => String(x).replace(/[",]/g, ' ')).join(',') + '"';
+    return `‹dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="목록에서 고르기" error="목록에 있는 값만 넣을 수 있습니다." sqref="${l.ref}"›‹formula1›${xmlEsc(f)}‹/formula1›‹/dataValidation›`;
+  }).join('') + `‹/dataValidations›`;
 }
 const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const NS_PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -5291,6 +5409,23 @@ $('#helpClose').onclick = () => $('#helpDlg').close();
   } catch (e) { clearSession(); renderLogin(e.message); }
 })();
 
+
+// 연락처 자동 하이픈: 01012345678 → 010-1234-5678, 0331234567 → 033-123-4567, 0212345678 → 02-1234-5678 (뒤 4자리만 받는 칸은 제외)
+function fmtPhone(v) {
+  const d = String(v || '').replace(/\D/g, '').slice(0, 11);
+  if (d.startsWith('02')) { const r = d.slice(0, 10); return r.length <= 2 ? r : r.length <= 5 ? r.slice(0, 2) + '-' + r.slice(2) : r.length <= 9 ? r.slice(0, 2) + '-' + r.slice(2, 5) + '-' + r.slice(5) : r.slice(0, 2) + '-' + r.slice(2, 6) + '-' + r.slice(6); }
+  if (d.length <= 3) return d;
+  if (d.length <= 7) return d.slice(0, 3) + '-' + d.slice(3);
+  if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+  return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+}
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT' || !(el.type === 'tel' || el.inputMode === 'tel') || (el.maxLength > 0 && el.maxLength <= 4)) return;
+  if (!/^[0-9\-\s]*$/.test(el.value)) return;   // 숫자 말고 다른 글자가 있으면 그대로 둠
+  const atEnd = el.selectionStart === el.value.length, nv = fmtPhone(el.value);
+  if (nv !== el.value) { el.value = nv; if (atEnd) try { el.setSelectionRange(nv.length, nv.length); } catch (e) {} }
+}, true);
 </script>
 </body>
 </html>

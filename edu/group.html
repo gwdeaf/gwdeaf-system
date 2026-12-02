@@ -45,6 +45,22 @@ input[type=text], input[type=tel] { width:100%; padding:12px; border:1.5px solid
 <div id="pc"><div class="box"><div class="top">우편번호 찾기<button type="button" id="pcx" aria-label="닫기">✕</button></div><div id="pcb"></div></div></div>
 <div id="app"><div class="center hint">불러오는 중…</div></div>
 <script>
+// 연락처 자동 하이픈: 01012345678 → 010-1234-5678, 0331234567 → 033-123-4567, 0212345678 → 02-1234-5678 (뒤 4자리만 받는 칸은 제외)
+function fmtPhone(v) {
+  const d = String(v || '').replace(/\D/g, '').slice(0, 11);
+  if (d.startsWith('02')) { const r = d.slice(0, 10); return r.length <= 2 ? r : r.length <= 5 ? r.slice(0, 2) + '-' + r.slice(2) : r.length <= 9 ? r.slice(0, 2) + '-' + r.slice(2, 5) + '-' + r.slice(5) : r.slice(0, 2) + '-' + r.slice(2, 6) + '-' + r.slice(6); }
+  if (d.length <= 3) return d;
+  if (d.length <= 7) return d.slice(0, 3) + '-' + d.slice(3);
+  if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+  return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+}
+document.addEventListener('input', ev => {
+  const el = ev.target;
+  if (!el || el.tagName !== 'INPUT' || !(el.type === 'tel' || el.inputMode === 'tel') || (el.maxLength > 0 && el.maxLength <= 4)) return;
+  if (!/^[0-9\-\s]*$/.test(el.value)) return;   // 숫자 말고 다른 글자가 있으면 그대로 둠
+  const atEnd = el.selectionStart === el.value.length, nv = fmtPhone(el.value);
+  if (nv !== el.value) { el.value = nv; if (atEnd) try { el.setSelectionRange(nv.length, nv.length); } catch (e) {} }
+}, true);
 // 기관 전체 이름: 지회는 '강원특별자치도농아인협회○○지회'(띄어쓰기 없이), 도협회는 협회 이름, 센터 등은 그 이름 그대로
 function fullOrg(n) { n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회'; return /지회$/.test(n) && n.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + n : n; }
 

@@ -1816,11 +1816,33 @@ function pollDraw(id, p){
           + '<span>' + (p.multi ? (sel ? '☑' : '☐') : (sel ? '◉' : '○')) + '</span><span>' + esc(o) + who + '</span>'
           + (cnt !== null ? '<span class="n">' + cnt + '명 · ' + pct + '%</span>' : '') + '</div>';
       }).join('')
-    + (open ? '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:10px">'
-        + (voted ? '<button class="btn sm" onclick="pollSend(' + id + ',true)">투표 취소</button>' : '')
-        + '<button class="btn sm pri" onclick="pollSend(' + id + ')">' + (voted ? '다시 투표' : '투표하기') + '</button></div>' : '')
+    + ((open || p.can_edit) ? '<div style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px">'
+        + (p.can_edit ? '<button class="btn sm" onclick="pollCsv(' + id + ')" title="엑셀에서 열리는 파일로 저장">📥 결과 내려받기</button>' : '')
+        + (open && voted ? '<button class="btn sm" onclick="pollSend(' + id + ',true)">투표 취소</button>' : '')
+        + (open ? '<button class="btn sm pri" onclick="pollSend(' + id + ')">' + (voted ? '다시 투표' : '투표하기') + '</button>' : '') + '</div>' : '')
     + '</div>';
   box._p = p;
+}
+// 투표 결과 → 엑셀에서 열리는 CSV 파일 (공지 쓴 사람·수정 권한자만)
+async function pollCsv(id){
+  var r = await sb.rpc('poll_get', { p_notice_id: id }); var p = r.data;
+  if (r.error || !p) { toast('결과를 불러오지 못했습니다.' + (r.error ? ' ' + r.error.message : '')); return; }
+  var n = (NOTICES || []).find(function(x){ return x.id === id; }) || {}, total = p.total || 0;
+  var q = function(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var now = new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
+  var L = [['공지', n.title || ''], ['내려받은 시각', now], ['참여 인원', total + '명'], ['방식', (p.multi ? '여러 개 선택' : '하나만 선택') + ' · ' + (p.anonymous ? '익명' : '기명')],
+    ['마감', p.close_at ? new Date(p.close_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '없음'], [],
+    p.anonymous ? ['항목', '인원', '비율(%)'] : ['항목', '인원', '비율(%)', '투표한 사람']];
+  (p.options || []).forEach(function(o, i){
+    var c = (p.counts || [])[i] || 0, row = [o, c, total ? Math.round(c / total * 100) : 0];
+    if (!p.anonymous) row.push(((p.voters || [])[i] || []).join(', '));
+    L.push(row);
+  });
+  var csv = '\ufeff' + L.map(function(r){ return r.map(q).join(','); }).join('\r\n');
+  var a = document.createElement('a'), u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.href = u; a.download = '투표결과_' + String(n.title || id).replace(/[\\/:*?"<>|]/g, '').slice(0, 40) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 30000);
+  toast('투표 결과를 내려받았습니다.');
 }
 function pollPick(id, i, multi){
   var k = PVSEL.indexOf(i);

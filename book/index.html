@@ -68,7 +68,19 @@
   .qd-sign img{position:absolute;bottom:2px;right:2px;width:72px;height:72px;object-fit:contain;opacity:.85;pointer-events:none}
   body.embed header { display: none; }
   @media (max-width: 640px) { main { padding: 10px; } .qd-parties { grid-template-columns: 1fr; } .doc-wrap { padding: 20px 14px; } }
-  @media print { body * { visibility: hidden; } #ovdoc, #ovdoc * { visibility: visible; } #ovdoc { position: absolute; left: 0; top: 0; width: 100%; padding: 0; } .doc-wrap { box-shadow: none; padding: 16px; } .qd-parties { grid-template-columns: 1fr 1fr !important; } }
+  /* 인쇄: 서류만 남기고 나머지 화면은 아예 빼기 (숨기기만 하면 자리가 남아 빈 쪽이 생김) */
+  @page { size: A4; margin: 12mm; }
+  @media print {
+    body { background: #fff; }
+    body > *:not(#ov) { display: none !important; }
+    #ov, #ov.open { position: static; display: block; background: none; padding: 0; overflow: visible; }
+    #ovbox { max-width: none; background: none; border-radius: 0; }
+    #ovbar { display: none !important; }
+    #ovdoc { padding: 0; }
+    .doc-wrap { box-shadow: none; padding: 0; max-width: none; break-inside: avoid; }
+    .qd-parties { grid-template-columns: 1fr 1fr !important; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
 </style>
 </head>
 <body>

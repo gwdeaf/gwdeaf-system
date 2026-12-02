@@ -38,6 +38,13 @@ select { width:100%; padding:12px; border:1.5px solid var(--line); border-radius
 .st { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; }
 .st b.s { display:inline-block; padding:2px 10px; border-radius:99px; font-size:13px; background:var(--pine-soft); color:var(--pine); }
 .st b.s.r { background:var(--red-soft); color:var(--red); } .st b.s.w { background:#fff4d6; color:#7a5b00; }
+.mnote { background:#fff4d6; color:#5c4500; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:14px; }
+.mbox { border:1.5px solid var(--pine); border-radius:12px; padding:4px 12px 12px; margin-top:12px; }
+.mbox h4 { margin:10px 0 0; font-size:15px; color:var(--pine); }
+.ptxt { background:var(--bg); border-radius:10px; padding:10px 12px; font-size:13px; margin-top:8px; }
+.radio { display:flex; gap:16px; margin-top:8px; font-size:15px; } .radio label { display:flex; gap:6px; align-items:center; }
+#sig { width:100%; height:150px; border:1.5px dashed var(--line); border-radius:10px; background:#fff; touch-action:none; display:block; margin-top:6px; }
+.dl { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; } .dl a, .dl button { flex:1; min-width:150px; text-align:center; padding:10px; border:1.5px solid var(--pine); border-radius:10px; color:var(--pine); background:#fff; font:inherit; font-weight:700; font-size:14px; text-decoration:none; cursor:pointer; }
 @media print { body { background:#fff; } .noprint { display:none !important; } .card { border:1px solid #999; margin-top:0; } }
 </style>
 </head>
@@ -47,6 +54,47 @@ select { width:100%; padding:12px; border:1.5px solid var(--line); border-radius
 <script>
 // 기관 전체 이름: 지회는 '강원특별자치도농아인협회○○지회'(띄어쓰기 없이), 도협회는 협회 이름, 센터 등은 그 이름 그대로
 function fullOrg(n) { n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회'; return /지회$/.test(n) && n.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + n : n; }
+
+// 미성년자 수강 동의서 (원주 양식 기준). v가 비어 있으면 빈 양식(내려받기용), 있으면 채운 양식
+function consentHTML(c, v) {
+  v = v || {}; const e = esc, org = fullOrg(c.지회명), blank = s => s ? e(s) : '&nbsp;';
+  const period = c.시작일 && c.종료일 ? `${e(c.시작일)} ~ ${e(c.종료일)}${c.총회차 ? ` (총 ${c.총회차}회기)` : ''}` : '20&nbsp;&nbsp;&nbsp;&nbsp;년&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;일 ~&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;일';
+  const ck = on => on ? '■' : '□', d = String(v.날짜 || '').slice(0, 10).split('-');
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>미성년자 수강 동의서</title><style>
+  @page { size:A4; margin:14mm 16mm; } body { font:13.5px/1.6 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif; color:#000; margin:0; }
+  .pg { max-width:178mm; margin:0 auto; padding:10px; } h1 { text-align:center; font-size:24px; letter-spacing:6px; margin:0 0 12px; }
+  h2 { font-size:15px; margin:12px 0 5px; } table { width:100%; border-collapse:collapse; } th, td { border:1px solid #000; padding:5px 8px; vertical-align:middle; }
+  th { background:#f1f1f1; width:22%; font-weight:700; } .txt { border:1px solid #000; padding:10px 12px; font-size:13px; } .r { text-align:right; } .c { text-align:center; }
+  .sg { display:inline-block; min-width:120px; text-align:center; vertical-align:middle; } .sg img { height:46px; vertical-align:middle; }
+  .bar { text-align:center; margin:14px 0; } .bar button { font:inherit; font-size:15px; font-weight:700; padding:10px 22px; border-radius:8px; border:0; background:#1f4d3a; color:#fff; cursor:pointer; }
+  @media print { .bar { display:none; } .pg { padding:0; } }</style></head><body><div class="pg">
+  <div class="bar"><button onclick="window.print()">인쇄 / PDF 저장</button></div>
+  <h1>미성년자 수강 동의서</h1>
+  <h2>&lt;수강생 인적사항&gt;</h2>
+  <table><tr><th>성명</th><td colspan="3">${blank(v.이름)}</td></tr>
+  <tr><th>생년월일</th><td>${blank(v.생년월일)}</td><th>전화번호</th><td>${blank(v.연락처)}</td></tr>
+  <tr><th>소속<br>(학교명/학년)</th><td colspan="3">${v.소속 ? e(v.소속) : '<span style="color:#666">* 해당 시 기재</span>'}</td></tr></table>
+  <h2>&lt;수강 내용&gt;</h2>
+  <table><tr><th>강좌명</th><td>${e(c.강좌명 || '')}</td></tr><tr><th>교육기간</th><td>${period}</td></tr>
+  <tr><th>교육시간</th><td>${c.요일시간 ? e(c.요일시간) : '매주 (&nbsp;&nbsp;&nbsp;&nbsp;)요일 / (&nbsp;&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;) ~ (&nbsp;&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;)'}</td></tr></table>
+  <h2>&lt;개인정보 수집·이용 동의&gt;</h2>
+  <div class="txt">사)${e(org)}는 위 교육 서비스를 제공하기 위한 개인정보 수집·이용을 위하여 개인정보보호법 제15조 및 제22조에 따라 귀하의 동의를 받고자 합니다.<br><br>
+  · 수집 항목: 수강생 및 보호자의 성명, 연락처, 생년월일, 소속 학교 등<br>· 수집 목적: 수강생 등록 및 출석 관리, 교육 관련 안내(SMS), 비상시 긴급 연락 등<br>· 보유 기간: 교육신청일로부터 삭제 요청 시까지<br>
+  · 귀하는 동의를 거부할 권리가 있으나, 거부 시 교육 참가가 제한될 수 있음<br><br>
+  <div class="c">개인정보 수집 및 이용에 동의하십니까? &nbsp;( ${ck(v.개인정보 === '동의함')} 동의함 &nbsp;/&nbsp; ${ck(v.개인정보 === '동의하지 않음')} 동의하지 않음 )</div></div>
+  <h2>&lt;보호자(법정대리인) 확인 및 동의&gt;</h2>
+  <table><tr><th>보호자 성명</th><td>${blank(v.보호자성명)}</td><th>수강생과의 관계</th><td>${blank(v.관계)}</td></tr>
+  <tr><th>보호자 연락처</th><td colspan="3">${blank(v.보호자연락처)}</td></tr>
+  <tr><td colspan="4" class="txt" style="border:1px solid #000"><p style="margin:6px 0 14px">본인은 위 수강생(미성년자)의 보호자(법정대리인)로서 수강생이 본 수어교육 과정에 참여하는 것에 동의합니다.</p>
+  <p class="c">${d.length === 3 ? `${d[0]}년 ${Number(d[1])}월 ${Number(d[2])}일` : '202&nbsp;&nbsp;&nbsp;년&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;일'}</p>
+  <p class="r">보호자 성명 : <span class="sg">${v.보호자성명 ? e(v.보호자성명) : ''}</span> ${v.서명 ? `<span class="sg"><img src="${e(v.서명)}" alt="보호자 서명"></span>` : '(서명 또는 인)'}</p></td></tr></table>
+  <p style="font-size:17px;font-weight:700;margin:12px 0 0">사단법인 ${e(org)}장 귀하</p></div></body></html>`;
+}
+function openConsent(c, v) {
+  const w = window.open('', '_blank');
+  if (!w) { alert('새 창이 막혀 있습니다. 브라우저에서 팝업을 허용해 주세요.'); return; }
+  w.document.open(); w.document.write(consentHTML(c, v)); w.document.close();
+}
 
 // 미리보기: 수어교육관리 화면이 창 안에 띄우고 강좌 정보를 보내 줌 (신청해도 접수 안 됨)
 const PREVIEW = new URLSearchParams(location.search).has('preview');
@@ -81,6 +129,61 @@ function bindStatus() {
   };
 }
 function dead(msg) { $('#app').innerHTML = `<div class="wrap"><div class="center"><h2>신청할 수 없습니다</h2><p>${esc(msg)}</p></div>${statusBox()}</div>`; bindStatus(); }
+// 수강 대상 고르기 + 보호자 동의·서명 (접수 항목에서 '미성년자 수강 기준'을 켠 강좌만)
+function minorForm(c) {
+  let drawn = false, cv = null;
+  const box = $('#mbox'), sel = $('#mt');
+  const dlb = $('#cfDl'); if (dlb) dlb.onclick = () => openConsent(c, null);
+  const draw = () => {
+    const who = sel.value; drawn = false; cv = null; $('#b').disabled = false;
+    if (!who || who === '성인') { box.innerHTML = ''; return; }
+    if (who === '미취학 아동') { box.innerHTML = '<div class="err">미취학 아동은 수강할 수 없습니다.</div>'; $('#b').disabled = true; return; }
+    const org = fullOrg(c.지회명);
+    box.innerHTML = `<div class="mbox">
+      <div class="mnote">${who === '초등학생' ? '초등학생은 <b>보호자와 함께 수강</b>해야 합니다. 이 신청을 마친 뒤 <b>보호자도 같은 링크로 따로 신청</b>해 주세요.' : '중·고등학생은 <b>보호자(법정대리인)의 동의</b>가 필요합니다.'} 아래는 보호자가 직접 확인하고 서명해 주세요.</div>
+      <h4>수강생 정보</h4>
+      <label class="f" for="mb">생년월일</label><input type="date" id="mb" required>
+      <label class="f" for="ms">소속 (학교명/학년, 해당 시)</label><input type="text" id="ms" maxlength="50" placeholder="예: 원주중학교 2학년">
+      <h4>보호자(법정대리인) 정보</h4>
+      <label class="f" for="mg">보호자 성명</label><input type="text" id="mg" maxlength="30">
+      <label class="f" for="mr">수강생과의 관계</label><input type="text" id="mr" maxlength="20" placeholder="예: 모, 부">
+      <label class="f" for="mp">보호자 연락처</label><input type="tel" id="mp" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
+      ${who === '초등학생' ? '<label class="agree"><input type="checkbox" id="mw"><span><b>보호자가 함께 수강합니다.</b> (보호자도 따로 신청)</span></label>' : ''}
+      <h4>개인정보 수집·이용 동의</h4>
+      <div class="ptxt">사)${esc(org)}는 교육 서비스 제공을 위해 개인정보보호법 제15조 및 제22조에 따라 동의를 받습니다.<br>· 수집 항목: 수강생 및 보호자의 성명, 연락처, 생년월일, 소속 학교 등<br>· 목적: 수강생 등록 및 출석 관리, 교육 관련 안내(SMS), 비상시 긴급 연락 등<br>· 보유 기간: 교육신청일로부터 삭제 요청 시까지<br>· 동의를 거부할 수 있으나, 거부하면 교육 참가가 제한될 수 있습니다.</div>
+      <div class="radio" role="radiogroup" aria-label="개인정보 수집·이용 동의"><label><input type="radio" name="mpi" value="동의함"> 동의함</label><label><input type="radio" name="mpi" value="동의하지 않음"> 동의하지 않음</label></div>
+      <h4>보호자 동의</h4>
+      <label class="agree"><input type="checkbox" id="mok"><span>본인은 위 수강생(미성년자)의 보호자(법정대리인)로서 수강생이 본 수어교육 과정에 참여하는 것에 동의합니다.</span></label>
+      <label class="f">보호자 서명 <span class="hint">(손가락이나 마우스로)</span></label><canvas id="sig" aria-label="보호자 서명 칸"></canvas>
+      <div style="text-align:right"><button type="button" class="btn2" id="sigx" style="flex:none;padding:6px 14px;margin-top:6px">서명 지우기</button></div></div>`;
+    cv = $('#sig'); const r = cv.getBoundingClientRect(); cv.width = Math.round(r.width) || 460; cv.height = 150;
+    const g = cv.getContext('2d'); g.lineWidth = 2.5; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';
+    let on = false; const pt = ev => { const b = cv.getBoundingClientRect(); return [(ev.clientX - b.left) * cv.width / b.width, (ev.clientY - b.top) * cv.height / b.height]; };
+    cv.onpointerdown = ev => { on = true; cv.setPointerCapture(ev.pointerId); const [x, y] = pt(ev); g.beginPath(); g.moveTo(x, y); };
+    cv.onpointermove = ev => { if (!on) return; const [x, y] = pt(ev); g.lineTo(x, y); g.stroke(); drawn = true; };
+    cv.onpointerup = cv.onpointercancel = () => { on = false; };
+    $('#sigx').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); drawn = false; };
+  };
+  sel.onchange = draw;
+  const val = id => $(id) ? $(id).value.trim() : '';
+  const sigData = () => {   // 서명 그림을 작게 줄여 저장 (용량 절약)
+    if (!cv || !drawn) return '';
+    const o = document.createElement('canvas'), k = Math.min(1, 360 / cv.width); o.width = Math.round(cv.width * k); o.height = Math.round(cv.height * k);
+    o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height); return o.toDataURL('image/png');
+  };
+  return {
+    value: () => { const who = sel.value; if (!who || who === '성인' || who === '미취학 아동') return { 대상: who };
+      const pi = document.querySelector('input[name=mpi]:checked');
+      return { 대상: who, 생년월일: val('#mb'), 소속: val('#ms'), 보호자성명: val('#mg'), 관계: val('#mr'), 보호자연락처: val('#mp'), 개인정보: pi ? pi.value : '', 보호자동의: !!($('#mok') && $('#mok').checked), 동반: !!($('#mw') && $('#mw').checked), 서명: sigData() }; },
+    check: () => {
+      const who = sel.value; if (!who) return '수강 대상을 골라 주세요.'; if (who === '미취학 아동') return '미취학 아동은 수강할 수 없습니다.'; if (who === '성인') return '';
+      if (!val('#mb')) return '수강생 생년월일을 입력해 주세요.'; if (!val('#mg')) return '보호자 성명을 입력해 주세요.'; if (!val('#mr')) return '수강생과의 관계를 입력해 주세요.'; if (!val('#mp')) return '보호자 연락처를 입력해 주세요.';
+      if (who === '초등학생' && !$('#mw').checked) return '초등학생은 보호자와 함께 수강해야 합니다. 보호자 동반에 체크해 주세요.';
+      const pi = document.querySelector('input[name=mpi]:checked'); if (!pi) return '개인정보 수집·이용 동의 여부를 골라 주세요.'; if (pi.value !== '동의함') return '개인정보 수집·이용에 동의하지 않으면 수강 신청을 할 수 없습니다.';
+      if (!$('#mok').checked) return '보호자 동의 문구에 체크해 주세요.'; if (!drawn) return '보호자 서명을 해 주세요.'; return '';
+    }
+  };
+}
 function boot(c) {
   const period = c.시작일 && c.종료일 ? `${c.시작일} ~ ${c.종료일}` : '';
   const fd = c.항목 || { 주소: true, 전달할말: true, 추가: [] }, memoLab = fd.전달할말라벨 || '전달할 말';
@@ -101,10 +204,13 @@ function boot(c) {
       ${c.모집인원 ? `<dt>모집 인원</dt><dd>${c.모집인원 === '시까지' ? '모집 시까지' : esc(c.모집인원) + '명'}</dd>` : ''}
       ${c.수준 && c.수준 !== '구분없음' ? `<dt>수준</dt><dd>${esc(c.수준)}</dd>` : ''}
       ${c.마감일 ? `<dt>접수 마감</dt><dd>${esc(c.마감일)}</dd>` : ''}
-    </dl>${c.안내 ? `<p style="white-space:pre-wrap;margin:12px 0 0">${esc(c.안내)}</p>` : ''}</div>
+    </dl>${c.안내 ? `<p style="white-space:pre-wrap;margin:12px 0 0">${esc(c.안내)}</p>` : ''}
+    ${fd.미성년 ? `<div class="mnote noprint"><b>미성년자 수강 안내</b><br>· 미취학 아동은 수강할 수 없습니다.<br>· 초등학생은 보호자와 함께 수강하며, 보호자도 따로 신청해야 합니다.<br>· 중·고등학생은 보호자(법정대리인)의 동의가 필요합니다. 아래 신청서에서 바로 동의·서명할 수 있습니다.</div>
+    <div class="dl noprint"><button type="button" id="cfDl">📄 미성년자 수강동의서 내려받기</button>${fd.동의서링크 ? `<a href="${esc(fd.동의서링크)}" target="_blank" rel="noopener">📎 기관 양식 파일(한글)</a>` : ''}</div>` : ''}</div>
     <form class="card" id="f" autocomplete="off">
       <label class="f" for="n">이름</label><input type="text" id="n" maxlength="30" required>
       <label class="f" for="p">연락처 (휴대폰)</label><input type="tel" id="p" inputmode="tel" maxlength="20" placeholder="010-0000-0000" required>
+      ${fd.미성년 ? `<label class="f" for="mt">수강 대상</label><select id="mt" required><option value="">선택해 주세요</option><option value="성인">성인 (만 19세 이상)</option><option value="중·고등학생">중·고등학생</option><option value="초등학생">초등학생</option><option value="미취학 아동">미취학 아동</option></select><div id="mbox"></div>` : ''}
       ${fd.주소 ? `<label class="f" for="z">주소 (선택)</label>
       <div style="display:flex;gap:8px"><input type="text" id="z" readonly placeholder="우편번호" style="width:120px;flex:none"><button type="button" class="btn2" id="zb">우편번호 찾기</button></div>
       <input type="text" id="a1" readonly placeholder="기본 주소" style="margin-top:8px">
@@ -119,6 +225,7 @@ function boot(c) {
     ${statusBox()}
   </div>`;
   bindStatus();
+  const minor = fd.미성년 ? minorForm(c) : null;
   if (location.hash === '#status' && $('#sf')) setTimeout(() => { $('#sf').scrollIntoView({ behavior: 'smooth' }); $('#sn').focus(); }, 200);
   const addrText = () => { if (!$('#z')) return ''; const z = $('#z').value.trim(), a = $('#a1').value.trim(), b = $('#a2').value.trim(); return a || b ? ((z ? '(' + z + ') ' : '') + a + (b ? ' ' + b : '')).trim() : ''; };
   const closePc = () => { $('#pc').style.display = 'none'; $('#pcb').innerHTML = ''; };
@@ -134,13 +241,17 @@ function boot(c) {
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
     if (PREVIEW) { $('#e').innerHTML = '<div class="err">미리보기 화면이라 실제로 접수되지 않습니다.</div>'; return; }
-    const b = $('#b'); b.disabled = true; $('#e').innerHTML = '';
+    const b = $('#b'); $('#e').innerHTML = '';
+    if (minor) { const msg = minor.check(); if (msg) { $('#e').innerHTML = `<div class="err">${esc(msg)}</div>`; return; } }
+    b.disabled = true;
     try {
-      const r = await api('applySubmit', { 이름: $('#n').value, 연락처: $('#p').value, 비고: $('#m') ? $('#m').value : '', 주소: addrText(), 답변: Object.fromEntries((fd.추가 || []).map(x => [x.id, $('#' + x.id).value])), 동의: $('#a').checked, website: $('#w').value });
+      const r = await api('applySubmit', { 이름: $('#n').value, 연락처: $('#p').value, 비고: $('#m') ? $('#m').value : '', 주소: addrText(), 답변: Object.fromEntries((fd.추가 || []).map(x => [x.id, $('#' + x.id).value])), 동의: $('#a').checked, website: $('#w').value, 미성년: minor ? minor.value() : undefined });
       const nm = $('#n').value.trim(), ph = $('#p').value.trim(), ad = addrText(), mm = $('#m') ? $('#m').value.trim() : '';
       const ex = (fd.추가 || []).map(x => [x.라벨, $('#' + x.id).value.trim()]).filter(x => x[1]);
+      const mv = minor ? minor.value() : null;
+      if (mv) { ex.unshift(['수강 대상', mv.대상]); if (mv.대상 !== '성인') ex.push(['보호자', `${mv.보호자성명} (${mv.관계}) ${mv.보호자연락처}`], ['보호자 동의', '동의함 · 서명 완료']); }
       const now = new Date(), pad = x => String(x).padStart(2, '0'), at = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      $('#app').innerHTML = `<div class="wrap"><div class="center noprint" style="padding:32px 0 8px"><div class="ok">✅</div><h2 style="margin:6px 0">${r.이미접수 ? '이미 접수되어 있습니다' : '신청이 접수되었습니다'}</h2><p style="margin:0">담당자가 확인한 뒤 연락드립니다.</p></div>
+      $('#app').innerHTML = `<div class="wrap"><div class="center noprint" style="padding:32px 0 8px"><div class="ok">✅</div><h2 style="margin:6px 0">${r.이미접수 ? '이미 접수되어 있습니다' : '신청이 접수되었습니다'}</h2><p style="margin:0">담당자가 확인한 뒤 연락드립니다.</p>${mv && mv.대상 === '초등학생' ? '<p class="mnote" style="text-align:left">초등학생은 보호자와 함께 수강합니다. <b>보호자도 같은 링크에서 따로 신청</b>해 주세요.</p>' : ''}</div>
         <div class="card" id="rcpt"><h3 style="margin:0 0 10px;text-align:center">수강 신청 접수증</h3><dl>
           <dt>강좌</dt><dd>${esc(c.강좌명)}</dd><dt>기관</dt><dd>${esc(fullOrg(c.지회명))}</dd>
           ${period ? `<dt>교육 기간</dt><dd>${esc(period)}</dd>` : ''}${c.기관명 ? `<dt>장소·기관</dt><dd>${esc(c.기관명)}</dd>` : ''}
@@ -151,6 +262,8 @@ function boot(c) {
         <p class="hint noprint" style="text-align:center">휴대폰은 화면을 캡처해 두셔도 됩니다.</p>${statusBox()}</div>`;
       bindStatus();
       $('#pr').onclick = () => window.print();
+      if (mv && mv.대상 !== '성인' && $('#pr')) { const cb = document.createElement('button'); cb.className = 'btn noprint'; cb.style.cssText = 'background:#fff;color:var(--pine);border:1.5px solid var(--pine)'; cb.textContent = '📄 작성한 동의서 보기 / 저장';
+        cb.onclick = () => openConsent(c, Object.assign({ 이름: nm, 연락처: ph, 날짜: at }, mv)); $('#pr').after(cb); }
     } catch (e) {
       if (e.code === 'LINK') return dead(e.message);
       $('#e').innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false;

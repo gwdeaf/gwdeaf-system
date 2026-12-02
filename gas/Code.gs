@@ -3324,7 +3324,8 @@ function applyFields_(row) {
   const extra = (Array.isArray(o.추가) ? o.추가 : []).slice(0, APPLY_EXTRA_MAX).map((x, i) => ({
     id: 'x' + (i + 1), 라벨: String(x.라벨 || '').trim().slice(0, 30), 유형: x.유형 === '선택' ? '선택' : '글', 필수: x.필수 === true,
     선택지: x.유형 === '선택' ? (Array.isArray(x.선택지) ? x.선택지 : []).map(v => String(v).trim().slice(0, 30)).filter(v => v).slice(0, 8) : [] })).filter(x => x.라벨);
-  return { 주소: o.주소 !== false, 전달할말: o.전달할말 !== false, 전달할말라벨: String(o.전달할말라벨 || '').trim().slice(0, 30), 추가: extra };
+  return { 주소: o.주소 !== false, 전달할말: o.전달할말 !== false, 전달할말라벨: String(o.전달할말라벨 || '').trim().slice(0, 30), 추가: extra,
+    미성년: o.미성년 === true, 동의서링크: /^https:\/\/\S+$/.test(String(o.동의서링크 || '')) ? String(o.동의서링크).slice(0, 500) : '' };
 }
 function chapterApplyFields_(chapter, exceptId) {   // 같은 지회 다른 강좌에서 쓴 접수 항목 (최근 순) → 불러오기·새 강좌 기본값
   const cs = {}; readTable_(SHEETS.COURSES).rows.forEach(c => { if (c.지회명 === chapter && c.상태 !== '삭제') cs[String(c.강좌ID)] = c; });
@@ -3345,7 +3346,39 @@ function cleanApplyFields_(v) {
     if (opts.some(o => o.length > 30) || opts.length > 8) fail_(`'${lab}' 항목의 선택지는 8개 이내, 각 30자 이내로 적어 주세요.`);
     return { 라벨: lab, 유형: sel ? '선택' : '글', 필수: x.필수 === true, 선택지: opts };
   });
-  return JSON.stringify({ 주소: v.주소 !== false, 전달할말: v.전달할말 !== false, 전달할말라벨: String(v.전달할말라벨 || '').trim().slice(0, 30), 추가: out });
+  const link = String(v.동의서링크 || '').trim();
+  if (link && (!/^https:\/\/\S+$/.test(link) || link.length > 500)) fail_('동의서 양식 링크는 https:// 로 시작하는 주소(500자 이내)로 넣어 주세요.');
+  return JSON.stringify({ 주소: v.주소 !== false, 전달할말: v.전달할말 !== false, 전달할말라벨: String(v.전달할말라벨 || '').trim().slice(0, 30), 추가: out, 미성년: v.미성년 === true, 동의서링크: link });
+}
+// ---- 미성년자 수강 기준 (접수 항목에서 켜면 사용) ----
+// 미취학 아동: 수강 불가 / 초등학생: 보호자 동반(보호자도 따로 신청) + 보호자 동의 / 중·고등학생: 보호자 동의 / 성인: 제한 없음
+const MINOR_TARGETS = ['성인', '중·고등학생', '초등학생', '미취학 아동'];
+function minorAnswers_(fields, form) {   // 신청서의 수강 대상·보호자 동의 → 답변에 붙일 [{라벨, 값}]
+  if (!fields || !fields.미성년) return [];
+  const m = form && typeof form.미성년 === 'object' && form.미성년 ? form.미성년 : {};
+  const who = String(m.대상 || '').trim();
+  if (MINOR_TARGETS.indexOf(who) === -1) fail_('수강 대상을 골라 주세요.');
+  if (who === '미취학 아동') fail_('미취학 아동은 수강할 수 없습니다.');
+  const out = [{ 라벨: '수강 대상', 값: who }];
+  if (who === '성인') return out;
+  const need = (k, lab, max) => { const v = String(m[k] == null ? '' : m[k]).trim().slice(0, max); if (!v) fail_(`'${lab}'을(를) 입력해 주세요.`); return v; };
+  const birth = need('생년월일', '생년월일', 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birth)) fail_('생년월일은 날짜로 입력해 주세요.');
+  const school = String(m.소속 == null ? '' : m.소속).trim().slice(0, 50);
+  const gName = need('보호자성명', '보호자 성명', 30), rel = need('관계', '수강생과의 관계', 20);
+  const gPhone = normPhone_(m.보호자연락처);
+  if (!gPhone) fail_('보호자 연락처를 입력해 주세요.');
+  if (m.개인정보 !== '동의함') fail_('보호자가 개인정보 수집·이용에 동의해야 수강 신청을 할 수 있습니다.');
+  if (m.보호자동의 !== true) fail_('보호자 동의 문구에 체크해 주세요.');
+  if (who === '초등학생' && m.동반 !== true) fail_('초등학생은 보호자와 함께 수강해야 합니다. 보호자 동반 수강에 체크해 주세요.');
+  const sig = String(m.서명 || '');
+  if (!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(sig) || sig.length < 200 || sig.length > 80000) fail_('보호자 서명을 해 주세요.');
+  out.push({ 라벨: '생년월일', 값: birth });
+  if (school) out.push({ 라벨: '소속(학교/학년)', 값: school });
+  out.push({ 라벨: '보호자 성명', 값: gName }, { 라벨: '수강생과의 관계', 값: rel }, { 라벨: '보호자 연락처', 값: gPhone });
+  if (who === '초등학생') out.push({ 라벨: '보호자 동반', 값: '예 (보호자도 따로 신청)' });
+  out.push({ 라벨: '개인정보 동의', 값: '동의함' }, { 라벨: '보호자 동의', 값: '동의함 (' + now_() + ')' }, { 라벨: '보호자 서명', 값: sig, 서명: true });
+  return out;
 }
 function withOrgFields_(fields, chapter) {   // 접수 신청서 = 기관 공통 수강생 항목 + 이 강좌 접수 항목
   const org = stuFields_(chapter).map((x, i) => ({ id: 'o' + (i + 1), 라벨: x.라벨, 유형: x.유형, 필수: x.필수, 선택지: x.선택지, 기관: true }));
@@ -3479,11 +3512,11 @@ function saveApplyLink_(user, courseId, opt) {
   log_(user, '접수링크저장', id + (on === 'N' ? ' 닫음' : ''));
   return getApply_(user, id);
 }
-function applyEntry_(id, form, route, fields) {
+function applyEntry_(id, form, route, fields, more) {
   const v = validateParticipant_(form);
   const addr = fields && !fields.주소 ? '' : limitText_(form.주소, 200, '주소');   // 선택
   const memo = fields && !fields.전달할말 ? '' : v.비고;
-  const ans = fields ? applyAnswers_(fields, form) : [];
+  const ans = (fields ? applyAnswers_(fields, form) : []).concat(more || []);
   const t = readTable_(SHEETS.APPLICANTS);
   const mine = t.rows.filter(r => String(r.강좌ID) === id);
   if (mine.length >= APPLY_MAX) fail_('접수 건수가 가득 찼습니다. 담당자에게 문의해 주세요.');
@@ -3497,7 +3530,8 @@ function applySubmit_(user, c, form, row) {
   if (String(form.website || '').trim() !== '') return { done: true };   // 자동 입력 프로그램(스팸)은 조용히 무시
   if (form.동의 !== true) fail_('개인정보 수집·이용에 동의해 주세요.');
   if (!normPhone_(form.연락처)) fail_('연락처를 입력해 주세요.');
-  const added = applyEntry_(String(c.강좌ID), form, '링크', withOrgFields_(applyFields_(row), c.지회명));
+  const fields = withOrgFields_(applyFields_(row), c.지회명);
+  const added = applyEntry_(String(c.강좌ID), form, '링크', fields, minorAnswers_(fields, form));
   return { done: true, 이미접수: !added };
 }
 function addApply_(user, courseId, form) {

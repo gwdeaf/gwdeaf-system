@@ -2490,6 +2490,41 @@ function printFee(c, org) {
   w.document.close();
 }
 
+/* ---------- 미성년자 수강 동의서 출력 (원주 양식 기준, 접수 화면 apply.html 과 같은 모양) ---------- */
+function minorConsentPrint(c, v) {
+  const e = esc, nm = String(c.지회명 || '').trim();
+  const org = !nm || nm === '도협회' ? '강원특별자치도농아인협회' : (/지회$/.test(nm) && nm.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + nm : nm);
+  const blank = s => s ? e(s) : '&nbsp;', ck = on => on ? '■' : '□', d = String(v.날짜 || '').slice(0, 10).split('-');
+  const period = c.시작일 && c.종료일 ? `${e(c.시작일)} ~ ${e(c.종료일)}${Number(c.총회차) ? ` (총 ${Number(c.총회차)}회기)` : ''}` : '';
+  const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>미성년자 수강 동의서 - ${e(v.이름 || '')}</title><style>
+  @page { size:A4; margin:14mm 16mm; } body { font:13.5px/1.6 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif; color:#000; margin:0; }
+  .pg { max-width:178mm; margin:0 auto; padding:10px; } h1 { text-align:center; font-size:24px; letter-spacing:6px; margin:0 0 12px; }
+  h2 { font-size:15px; margin:12px 0 5px; } table { width:100%; border-collapse:collapse; } th, td { border:1px solid #000; padding:5px 8px; }
+  th { background:#f1f1f1; width:22%; } .txt { border:1px solid #000; padding:10px 12px; font-size:13px; } .r { text-align:right; } .c { text-align:center; }
+  .sg img { height:46px; vertical-align:middle; } .bar { text-align:center; margin:14px 0; } .bar button { font:inherit; font-weight:700; padding:10px 22px; border-radius:8px; border:0; background:#1f4d3a; color:#fff; cursor:pointer; }
+  @media print { .bar { display:none; } .pg { padding:0; } }</style></head><body><div class="pg">
+  <div class="bar"><button onclick="window.print()">인쇄 / PDF 저장</button></div>
+  <h1>미성년자 수강 동의서</h1>
+  <h2>&lt;수강생 인적사항&gt;</h2>
+  <table><tr><th>성명</th><td colspan="3">${blank(v.이름)}</td></tr><tr><th>생년월일</th><td>${blank(v.생년월일)}</td><th>전화번호</th><td>${blank(v.연락처)}</td></tr>
+  <tr><th>소속<br>(학교명/학년)</th><td colspan="3">${blank(v.소속)}</td></tr></table>
+  <h2>&lt;수강 내용&gt;</h2>
+  <table><tr><th>강좌명</th><td>${e(c.강좌명 || '')}</td></tr><tr><th>교육기간</th><td>${period}</td></tr><tr><th>교육시간</th><td>${e(c.요일시간 || '')}</td></tr></table>
+  <h2>&lt;개인정보 수집·이용 동의&gt;</h2>
+  <div class="txt">사)${e(org)}는 위 교육 서비스를 제공하기 위한 개인정보 수집·이용을 위하여 개인정보보호법 제15조 및 제22조에 따라 귀하의 동의를 받고자 합니다.<br><br>
+  · 수집 항목: 수강생 및 보호자의 성명, 연락처, 생년월일, 소속 학교 등<br>· 수집 목적: 수강생 등록 및 출석 관리, 교육 관련 안내(SMS), 비상시 긴급 연락 등<br>· 보유 기간: 교육신청일로부터 삭제 요청 시까지<br>· 귀하는 동의를 거부할 권리가 있으나, 거부 시 교육 참가가 제한될 수 있음<br><br>
+  <div class="c">개인정보 수집 및 이용에 동의하십니까? &nbsp;( ${ck(v.개인정보 === '동의함')} 동의함 &nbsp;/&nbsp; ${ck(v.개인정보 === '동의하지 않음')} 동의하지 않음 )</div></div>
+  <h2>&lt;보호자(법정대리인) 확인 및 동의&gt;</h2>
+  <table><tr><th>보호자 성명</th><td>${blank(v.보호자성명)}</td><th>수강생과의 관계</th><td>${blank(v.관계)}</td></tr><tr><th>보호자 연락처</th><td colspan="3">${blank(v.보호자연락처)}</td></tr>
+  <tr><td colspan="4"><p style="margin:6px 0 14px">본인은 위 수강생(미성년자)의 보호자(법정대리인)로서 수강생이 본 수어교육 과정에 참여하는 것에 동의합니다.</p>
+  <p class="c">${d.length === 3 ? `${d[0]}년 ${Number(d[1])}월 ${Number(d[2])}일` : ''}</p>
+  <p class="r">보호자 성명 : ${blank(v.보호자성명)} &nbsp; ${/^data:image\/png;base64,/.test(v.서명 || '') ? `<span class="sg"><img src="${e(v.서명)}" alt="보호자 서명"></span>` : '(서명 또는 인)'}</p></td></tr></table>
+  <p style="font-size:17px;font-weight:700;margin:12px 0 0">사단법인 ${e(org)}장 귀하</p></div></body></html>`;
+  const w = window.open('', '_blank');
+  if (!w) return toast('새 창이 막혀 있습니다. 브라우저에서 팝업을 허용해 주세요.', true);
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
 /* ---------- 수강 접수 (웹 배포판에서만) ---------- */
 async function renderApply() {
   const c = S.detail.course, body = $('#cTabBody');
@@ -2521,7 +2556,9 @@ function drawApply(A) {
   const bcls = { 대기: 'b-제출완료', 승인: 'b-승인', 반려: 'b-미제출' };
   st.sel = new Set([...st.sel].filter(id => all.some(x => x.접수ID === id)));
   if (!st.fd || st.fdId !== c.강좌ID) { st.fd = JSON.parse(JSON.stringify(L.항목)); st.fdId = c.강좌ID; }
-  const fd = st.fd, ansText = v => { try { return JSON.parse(v || '[]').map(a => a.라벨 + ': ' + a.값).join(' / '); } catch (e) { return ''; } };
+  const fd = st.fd, ansArr = v => { try { return JSON.parse(v || '[]') || []; } catch (e) { return []; } };
+  const ansText = v => ansArr(v).filter(a => !a.서명).map(a => a.라벨 + ': ' + a.값).join(' / ');
+  const hasSign = v => ansArr(v).some(a => a.서명 && a.값);
   body.innerHTML = `<div class="panel">
     <p style="margin-top:0"><b>접수 링크</b>를 수강생에게 보내거나 QR로 만들어 붙이면, 수강생이 휴대폰으로 이름·연락처를 입력해 신청합니다. 신청 내용을 확인하고 <b>승인</b>하면 참여자 명단에 자동으로 등록됩니다.</p>
     ${L.active ? `<label class="f">접수 링크</label><input type="text" id="apUrl" readonly value="${esc(url)}" onclick="this.select()">
@@ -2538,6 +2575,10 @@ function drawApply(A) {
       <li>수강생은 접수 화면 맨 아래 <b>내 접수 결과 확인</b>에서 이름·연락처를 넣고 승인·대기·수강 불가 상태를 직접 볼 수 있습니다. (접수 링크를 닫지 않으면 마감 후에도 조회됩니다)</li></ul></div>
   <div class="panel"><b>접수 항목</b> <span class="hint" style="margin:0">이름·연락처는 항상 받습니다. 그 밖에 받을 내용을 고르거나 새 항목을 추가하세요(최대 10개). 새 강좌에서 접수를 처음 열면 우리 지회에서 가장 최근에 쓴 항목이 자동으로 들어갑니다. <b>👁 미리보기</b>로 저장 전에 수강생 화면을 확인할 수 있습니다.</span>
     ${L.active ? `<div class="row" style="gap:18px;margin-top:8px"><label><input type="checkbox" id="fdAddr" ${fd.주소 ? 'checked' : ''}> 주소 받기</label><label><input type="checkbox" id="fdMemo" ${fd.전달할말 ? 'checked' : ''}> 전달할 말 받기</label></div>
+    <div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><label><input type="checkbox" id="fdMinor" ${fd.미성년 ? 'checked' : ''}> <b>미성년자 수강 기준 사용</b></label>
+      <p class="hint" style="margin:4px 0 0">켜면 신청 화면에서 <b>수강 대상</b>(성인 / 중·고등학생 / 초등학생 / 미취학 아동)을 고릅니다. 미취학 아동은 신청이 막히고, 초등학생은 보호자 동반(보호자도 따로 신청), 중·고등학생과 초등학생은 보호자가 화면에서 동의하고 서명합니다. 신청 화면에 <b>📄 미성년자 수강동의서 내려받기</b> 버튼도 생깁니다.</p>
+      ${fd.미성년 ? `<label class="f" for="fdCfLink">기관 동의서 양식 파일 링크 (선택)</label><input type="text" id="fdCfLink" maxlength="500" value="${esc(fd.동의서링크 || '')}" placeholder="예: 구글 드라이브에 올린 한글 파일의 공유 링크 (https://…)">
+      <p class="hint" style="margin:4px 0 0">링크를 넣으면 신청 화면에 <b>📎 기관 양식 파일(한글)</b> 버튼이 함께 보입니다. 드라이브 공유는 '링크가 있는 모든 사용자'로 해 주세요. 비워 두면 시스템이 만든 동의서(인쇄·PDF)만 보입니다.</p>` : ''}</div>
     ${(A.지회항목 || []).length ? `<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="f" for="fdLoad" style="margin:0">우리 지회 다른 강좌 항목 불러오기</label><select id="fdLoad" style="max-width:260px"><option value="">— 강좌 선택 —</option>${A.지회항목.map((x, i) => `<option value="${i}">${esc(x.강좌명)} (${x.항목.추가.length}개)</option>`).join('')}</select></div>` : ''}
     ${fd.추가.map((x, i) => `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px"><div class="grid2">
       <div><label class="f">항목 이름</label><input type="text" data-fd="라벨" data-i="${i}" maxlength="30" value="${esc(x.라벨)}" placeholder="예: 청각장애 여부"></div>
@@ -2559,7 +2600,7 @@ function drawApply(A) {
   <div class="panel"><div class="row"><b>접수 목록</b><span class="hint" style="margin:0">전체 ${all.length} · 대기 ${cnt('대기')} · 승인 ${cnt('승인')} · 수강 불가 ${cnt('반려')}</span><span class="spacer"></span>
       <select id="apF" style="max-width:120px">${['전체', '대기', '승인', '반려'].map(k => `<option value="${k}" ${st.filter === k ? 'selected' : ''}>${k === '반려' ? '수강 불가' : k}</option>`).join('')}</select></div>
     ${shown.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="apAll" aria-label="모두 선택"></th><th>이름</th><th>연락처</th><th>주소</th><th>추가 답변</th><th>비고</th><th>경로</th><th>신청일시</th><th>상태</th></tr></thead><tbody>
-      ${shown.map(x => `<tr><td><input type="checkbox" data-ap="${esc(x.접수ID)}" ${st.sel.has(x.접수ID) ? 'checked' : ''} aria-label="${esc(x.이름)} 선택"></td><td>${esc(x.이름)}</td><td>${esc(x.연락처)}</td><td>${esc(x.주소)}</td><td>${esc(ansText(x.답변))}</td><td>${esc(x.비고)}</td><td>${esc(x.신청경로)}</td><td class="num">${esc(x.신청일시)}</td><td><span class="badge ${bcls[x.상태] || ''}">${esc(x.상태 === '반려' ? '수강 불가' : x.상태)}</span></td></tr>`).join('')}</tbody></table></div>
+      ${shown.map(x => `<tr><td><input type="checkbox" data-ap="${esc(x.접수ID)}" ${st.sel.has(x.접수ID) ? 'checked' : ''} aria-label="${esc(x.이름)} 선택"></td><td>${esc(x.이름)}</td><td>${esc(x.연락처)}</td><td>${esc(x.주소)}</td><td>${esc(ansText(x.답변))}${hasSign(x.답변) ? `<br><button class="btn small" data-cf="${esc(x.접수ID)}">📄 동의서 출력</button>` : ''}</td><td>${esc(x.비고)}</td><td>${esc(x.신청경로)}</td><td class="num">${esc(x.신청일시)}</td><td><span class="badge ${bcls[x.상태] || ''}">${esc(x.상태 === '반려' ? '수강 불가' : x.상태)}</span></td></tr>`).join('')}</tbody></table></div>
     <div class="row" style="margin-top:10px"><button class="btn primary" id="apOk">선택 승인 (명단 등록)</button><button class="btn" id="apNo">선택 수강 불가</button><button class="btn danger" id="apDel">선택 삭제</button><span class="hint" style="margin:0">선택 ${st.sel.size}건</span></div>`
     : '<p class="hint">접수된 내용이 없습니다.</p>'}</div>`;
   fillQr(body);
@@ -2568,6 +2609,8 @@ function drawApply(A) {
   if ($('#fdSave')) {
     $('#fdAddr').onchange = e => { fd.주소 = e.target.checked; };
     $('#fdMemo').onchange = e => { fd.전달할말 = e.target.checked; };
+    $('#fdMinor').onchange = e => { fd.미성년 = e.target.checked; drawApply(A); };
+    if ($('#fdCfLink')) $('#fdCfLink').oninput = e => { fd.동의서링크 = e.target.value.trim(); };
     body.querySelectorAll('[data-fd]').forEach(el => { const f = el.dataset.fd, x = fd.추가[+el.dataset.i];
       el.onchange = el.oninput = () => { if (f === '필수') x.필수 = el.checked; else if (f === '유형') { x.유형 = el.value; drawApply(A); } else if (f === '선택지') x.선택지 = el.value.split(',').map(v => v.trim()).filter(Boolean); else x.라벨 = el.value; }; });
     body.querySelectorAll('[data-fdel]').forEach(b => b.onclick = () => { fd.추가.splice(+b.dataset.fdel, 1); drawApply(A); });
@@ -2602,6 +2645,12 @@ function drawApply(A) {
     drawApply(await call('addApply', c.강좌ID, { 이름: $('#apN').value, 연락처: $('#apP').value, 주소: $('#apA').value, 비고: $('#apM').value })); toast('접수를 추가했습니다.');
   });
   $('#apF').onchange = () => { st.filter = $('#apF').value; drawApply(A); };
+  body.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => {   // 접수한 미성년자 동의서 (보호자 서명 포함) 출력
+    const x = all.find(y => y.접수ID === b.dataset.cf); if (!x) return;
+    const a = {}; ansArr(x.답변).forEach(v => { a[v.라벨] = v.값; });
+    const when = String(a['보호자 동의'] || '').replace(/^동의함 \(|\)$/g, '') || x.신청일시;
+    minorConsentPrint(c, { 이름: x.이름, 연락처: x.연락처, 생년월일: a['생년월일'], 소속: a['소속(학교/학년)'], 보호자성명: a['보호자 성명'], 관계: a['수강생과의 관계'], 보호자연락처: a['보호자 연락처'], 개인정보: a['개인정보 동의'], 서명: a['보호자 서명'], 날짜: when });
+  });
   if ($('#apAll')) $('#apAll').onchange = e => { shown.forEach(x => e.target.checked ? st.sel.add(x.접수ID) : st.sel.delete(x.접수ID)); drawApply(A); };
   body.querySelectorAll('[data-ap]').forEach(cb => cb.onchange = () => { cb.checked ? st.sel.add(cb.dataset.ap) : st.sel.delete(cb.dataset.ap); drawApply(A); });
   const decide = (btn, dec) => act(btn, async () => {

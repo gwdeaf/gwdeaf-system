@@ -1486,6 +1486,10 @@
         <label>사유</label>
         <input type="text" id="leave-reason" value="개인 사유" placeholder="휴가 사유" style="width:100%">
       </div>
+      <div class="form-group" id="leave-proof-box" style="display:none">
+        <label>증빙서류 <span style="color:var(--danger)">*</span> <span style="font-weight:400;color:var(--text-muted);font-size:0.8rem">병가·특별휴가는 꼭 적어 주세요</span></label>
+        <input type="text" id="leave-proof" placeholder="예: 진단서 1부" style="width:100%">
+      </div>
       <div class="form-group">
         <label>업무 대행자</label>
         <select id="leave-delegate" onchange="delegateChanged()" style="width:100%"><option value="">— 고르세요 —</option></select>
@@ -2282,6 +2286,10 @@ function getSeniorOf(name) {
   const s = STAFF.find(x => x.name === name);
   return s ? (s.senior || '') : '';
 }
+function isMySub(name, me) {   // 선임 확인 목록용: 서버(_supervisorMap)와 같게 — 담당 선임이 비어 있으면 본인이 직접 확인
+  var n = String(name || '').trim(), m = String(me || '').trim(), s = STAFF.find(function(x){ return String(x.name || '').trim() === n; });
+  return !!m && !!s && (String(s.senior || '').trim() || n) === m;
+}
 
 // 신청서(휴가·출장·시간외 등) 수신처 끝에 '귀하'를 자동으로 붙임 — 이미 '귀하'로 끝나면 그대로 (공문에는 쓰지 않음)
 function withGwiha(s) { s = String(s || '').trim(); return !s || /귀하$/.test(s) ? s : s + ' 귀하'; }
@@ -2744,17 +2752,15 @@ var DOW_OPTIONS = ['','월','화','수','목','금','토','일'];
 var MONTH_OPTIONS = ['','1','2','3','4','5','6','7','8','9','10','11','12'];
 // 일 옵션 (1~31)
 var DAY_OPTIONS = (function(){ var a=['']; for(var d=1;d<=31;d++) a.push(String(d)); return a; })();
-// 시간 옵션 (30분 단위, 06:00~23:30)
+// 시간 옵션 (10분 단위 — 출퇴근 기록 시각 그대로 넣을 수 있게)
 var TIME_OPTIONS = (function(){
   var a=[''];
-  for(var h=0;h<24;h++){
-    a.push(String(h).padStart(2,'0')+':00');
-    a.push(String(h).padStart(2,'0')+':30');
-  }
+  for(var h=0;h<24;h++) for(var m=0;m<60;m+=10) a.push(String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
   return a;
 })();
 
 function selOpt(opts, val) {
+  if (val && opts.indexOf(val) < 0) opts = opts.concat([val]);
   return opts.map(function(o){ return '<option value="'+o+'"'+(o===val?' selected':'')+'>'+o+'</option>'; }).join('');
 }
 
@@ -3161,7 +3167,7 @@ function silentRefreshBadge() {
   if (!mySeniorName) return;
   gasRun('listAllData',undefined,function(r){
     if (!r.success) return;
-    var filtered=r.list.filter(function(d){ return getSeniorOf(d.name)===mySeniorName; });
+    var filtered=r.list.filter(function(d){ return isMySub(d.name, mySeniorName); });
     var pending=filtered.filter(function(d){
       var filled=d.rows.filter(function(row){ return row.month&&row.day; }).length;
       var confirmed=d.rows.filter(function(row){ return row.confirmed; }).length;
@@ -3191,7 +3197,7 @@ function loadDashboard() {
 function renderDashboard(list) {
   var listEl=document.getElementById('dashboard-list');
   const mySeniorName=APP_NAME||SENIOR_NAME||window.APP_SENIOR||'';
-  var filtered=list.filter(function(d){ return getSeniorOf(d.name)===mySeniorName; });
+  var filtered=list.filter(function(d){ return isMySub(d.name, mySeniorName); });
   const total=filtered.length;
   const pending=filtered.filter(function(d){
     var filled=d.rows.filter(function(r){ return r.month&&r.day; }).length;
@@ -3287,7 +3293,7 @@ function loadAltDashboard() {
 function renderAltDashboard(list) {
   var listEl=document.getElementById('alt-dashboard-list');
   const mySeniorName=APP_NAME||SENIOR_NAME||window.APP_SENIOR||'';
-  var filtered=list.filter(function(d){ return getSeniorOf(d.name)===mySeniorName; });
+  var filtered=list.filter(function(d){ return isMySub(d.name, mySeniorName); });
   document.getElementById('alt-stat-total').textContent=filtered.length;
   const pending=filtered.filter(function(d){
     return d.rows.some(function(r){ return !r.occConfirmed; }) || d.rows.some(function(r){ return r.useMonth&&!r.useConfirmed; });
@@ -4729,7 +4735,21 @@ function renderLeaveApplyBalance() {
   var rf = document.getElementById('leave-remain');   // 신청서 '잔여일수' 칸과 같은 값
   if (rf) rf.value = n > 0 ? fmtDays(Math.round(((laBal.remaining || 0) - (isAnnual ? n : 0)) * 1000) / 1000) + (isAnnual ? '' : ' (연차에서 안 빠짐)') : '';
 }
+// 병가·특별휴가(경조사 등)는 증빙서류 칸을 보이고 꼭 적게 함 → 신청서 사유에 '(첨부: ○○)'로 들어감
+function leaveNeedsProof(t) { return /병가|특별휴가|경조/.test(String(t || '')); }
+function leaveProofToggle() {
+  var b = document.getElementById('leave-proof-box'), t = (document.getElementById('leave-type') || {}).value;
+  if (!b) return; var on = leaveNeedsProof(t); b.style.display = on ? '' : 'none';
+  var r = document.getElementById('leave-reason');
+  if (on && r && r.value === '개인 사유') { r.value = ''; r.placeholder = /병가/.test(t) ? '예: 독감 진단' : '예: 본인 결혼'; }
+  if (!on && r && !r.value) { r.value = '개인 사유'; r.placeholder = '휴가 사유'; }
+}
+function leaveReasonFull(reason, type) {   // 사유 + (첨부: 증빙)
+  var pf = document.getElementById('leave-proof'), p = pf ? pf.value.trim() : '';
+  return leaveNeedsProof(type) && p && String(reason).indexOf('첨부:') < 0 ? (String(reason || '').trim() + ' (첨부: ' + p + ')').trim() : reason;
+}
 function calcLeaveDaysLeave() {
+  try { leaveProofToggle(); } catch (e) {}
   var s = document.getElementById('leave-start').value;
   var e = document.getElementById('leave-end').value;
   var el = document.getElementById('leave-days');
@@ -4764,6 +4784,8 @@ function submitLeaveReq() {
   var reason   = document.getElementById('leave-reason').value;
   var delegate = getDelegate();
   if (!start||!end) { showLeaveAlert('날짜를 선택해 주세요.','warn','alert-area-leave-apply'); return; }
+  if (leaveNeedsProof(type) && !(document.getElementById('leave-proof').value || '').trim()) { showLeaveAlert('병가·특별휴가는 <b>증빙서류</b>를 적어 주세요. (예: 진단서 1부)','warn','alert-area-leave-apply'); document.getElementById('leave-proof').focus(); return; }
+  reason = leaveReasonFull(reason, type);
   if (parseFloat(days) === 0 && !(laRule && laRule.b === 'p')) { showLeaveAlert('선택한 기간이 토·일요일뿐이라 신청일수가 0일입니다. 평일을 선택해 주세요.','warn','alert-area-leave-apply'); return; }
   if (!submitLeaveReq._dupOk) {   // 이미 낸 휴가와 날짜가 겹치면 한 번 더 확인 (실수로 두 번 신청 방지)
     showLeaveAlert('이미 낸 신청과 겹치는지 확인하는 중...','info','alert-area-leave-apply');
@@ -4810,6 +4832,7 @@ function resetLeaveForm() {
   document.getElementById('leave-submit-btn').style.display = '';
   document.getElementById('leave-after-submit').style.display = 'none';
   document.getElementById('leave-reason').value = '개인 사유';
+  if (document.getElementById('leave-proof')) document.getElementById('leave-proof').value = '';
   document.getElementById('leave-delegate').value = '';
   document.getElementById('leave-delegate-etc').value = ''; document.getElementById('leave-delegate-etc').style.display = 'none';
   document.getElementById('leave-delegate-warn').style.display = 'none';
@@ -4832,7 +4855,7 @@ function leavePreview() {
   var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
   var type = g('leave-type'), days = g('leave-days');
   var d = { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept(), contact: leaveUser.contact || '', type: type, start: g('leave-start'), end: g('leave-end'),
-    days: days, reason: g('leave-reason'), delegate: (function(){ try { return getDelegate(); } catch (e) { return ''; } })(), date: new Date().toISOString().split('T')[0],
+    days: days, reason: leaveReasonFull(g('leave-reason'), type), delegate: (function(){ try { return getDelegate(); } catch (e) { return ''; } })(), date: new Date().toISOString().split('T')[0],
     remain: laBal ? Math.round(((laBal.remaining || 0) - (String(type).indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : '' };
   if (lastLeaveReqData) d = lastLeaveReqData;   // 신청한 뒤에는 신청한 내용 그대로
   try { pvDraw('leave-pv', leaveReqHTML(d)); } catch (e) {}

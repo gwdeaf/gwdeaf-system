@@ -812,7 +812,7 @@ function renderNav(){
   h += grpHtml('🤟', '수어통역') + kidHtml('interp', false, 'log', '통역일지') + kidHtml('interp', false, 'counsel', '상담일지')
     + (['interp.view', 'interp.report', 'interp.review'].some(function(k){ return (ME.perms || []).indexOf(k) >= 0; }) ? kidHtml('interp', false, 'stats', '통계') : '');
   h += grpHtml('📒', '업무일지') + kidHtml('worklog', false, 'write', '업무일지 작성') + kidHtml('worklog', false, 'print', '업무일지 인쇄');
-  h += topHtml('card:s:', '📇', '내 명함', "go('card')");   // 직원 누구나: 명함 만들기·보내기
+  if (ME && ME.name === '김유진' && ME.is_hq) h += topHtml('card:s:', '📇', '내 명함', "go('card')");   // 내 명함: 다듬는 동안 김유진(도협회)만 보임 — 모두에게 열 때 이 조건만 지우면 됨
   if (hasPerm('acct.')) h += grpHtml('💰', '회계') + kidHtml('acct', false, 'prop', '품의') + kidHtml('acct', false, 'res', '결의') + kidHtml('acct', false, 'cash', '출납부') + kidHtml('acct', false, 'ledger', '원장') + kidHtml('acct', false, 'bank', '통장 내역') + kidHtml('acct', false, 'status', '집행 현황');
   if (hasPerm('perf.')) {   // 사업실적 (회원명단은 회원관리와 같은 자료)
     h += grpHtml('📈', '사업실적');

@@ -67,6 +67,24 @@ body.noea .ea{display:none!important}
   .ltabs { display:flex; gap:2px; border-bottom:1px solid #e3e6ee; margin:0 0 12px; flex-wrap:wrap; }
   .ltabs button { background:none; border:none; border-bottom:3px solid transparent; border-radius:0; margin:0 0 -1px; padding:9px 14px; font-size:0.95rem; color:#666; cursor:pointer; box-shadow:none; }
   .ltabs button.on { color:#2f5bd6; border-bottom-color:#2f5bd6; font-weight:700; background:none; }
+  .btool { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 4px; }
+  .btool button { padding: 5px 9px; font-size: 13px; border: 1px solid #cfd8e3; background: #fff; border-radius: 7px; min-height: 0; margin: 0; }
+  .btool button:hover { background: #eef3fb; } .btool .bt-l { font-size: 12px; color: #667; margin-right: 2px; } .btool .bt-sep { width: 1px; height: 20px; background: #d6dde6; margin: 0 4px; }
+  .btool .bt-tbl { font-weight: 700; color: #2f5bd6; border-color: #b9cbef; }
+  .tblm { position: fixed; inset: 0; background: rgba(15,25,45,.45); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .tblm[hidden] { display: none; }
+  .tblm-box { background: #fff; border-radius: 14px; width: min(760px, 100%); max-height: 90vh; overflow: auto; padding: 14px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .tblm-hd { display: flex; justify-content: space-between; align-items: center; font-size: 16px; margin-bottom: 8px; }
+  .tblm-x { border: 0; background: none; font-size: 18px; min-height: 0; padding: 2px 6px; }
+  .tblm-size { font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tblm-size button { min-height: 0; padding: 2px 9px; margin: 0; border: 1px solid #cfd8e3; background: #fff; border-radius: 6px; }
+  .tblm-grid { overflow-x: auto; }
+  .tblm-grid table { border-collapse: collapse; width: 100%; min-width: 420px; }
+  .tblm-grid td { border: 1px solid #b8c2cf; padding: 0; }
+  .tblm-grid tr:first-child td { background: #eef0f3; } .tblm-grid tr:first-child input { font-weight: 700; text-align: center; }
+  .tblm-grid input { border: 0; border-radius: 0; width: 100%; padding: 7px 6px; background: transparent; min-height: 0; font-size: 14px; }
+  .tblm-grid input:focus { outline: 2px solid #2f5bd6; background: #f5f8ff; }
+  .tblm-ft { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 </style>
 <link rel="stylesheet" href="/ui.css?v=1">
 </head>
@@ -155,7 +173,15 @@ body.noea .ea{display:none!important}
       <div class="hint" style="margin-top:0">· 그냥 쓴 줄 → <b>1. 2. 3.</b> 번호가 저절로 붙어요<br>
         · 줄 앞에 <b>가.</b> 를 쓰면 → 가. 나. 다. (한 칸 들여쓰기) · <b>1)</b> → 1) 2) · <b>가)</b> → 가) 나)<br>
         · 줄 앞에 <b>-</b> 를 쓰면 번호 없이 그대로 (위 줄보다 한 칸 들여쓰기)<br>
-        · 순서가 바뀌어도 번호는 다시 매겨져요. 오른쪽 아래 미리보기로 확인하세요</div>
+        · 순서가 바뀌어도 번호는 다시 매겨져요. 오른쪽 아래 미리보기로 확인하세요<br>
+        · <b>정렬</b>: 줄을 고르고(커서만 둬도 됨) 정렬 단추 → 줄 앞에 [가운데]·[오른쪽]·[양쪽] 표시가 붙어요 (가운데·오른쪽 줄은 번호 없음)<br>
+        · <b>표</b>: [▦ 표 넣기]로 칸을 채우면 [표] … [/표] 로 들어가요. 표 안에 커서를 두고 누르면 [▦ 표 고치기]</div>
+      <div class="btool" id="bodyTool">
+        <span class="bt-l">정렬</span>
+        <button type="button" onclick="bodyAlign('왼쪽')" title="왼쪽 정렬 (기본)">⬅ 왼쪽</button><button type="button" onclick="bodyAlign('가운데')" title="가운데 정렬">↔ 가운데</button><button type="button" onclick="bodyAlign('오른쪽')" title="오른쪽 정렬">➡ 오른쪽</button><button type="button" onclick="bodyAlign('양쪽')" title="양쪽 정렬">☰ 양쪽</button>
+        <span class="bt-sep"></span>
+        <button type="button" class="bt-tbl" onclick="tblOpen()" id="tblBtn">▦ 표 넣기</button>
+      </div>
       <textarea id="fBody" style="min-height:200px" placeholder="귀하와 귀 기관의 무궁한 발전과 건승을 기원합니다.&#10;행사 개요&#10;가. 행사명: 2026 강원수어문화제&#10;가. 일시: 2026년 10월 24일(토)&#10;- 자유롭게 방문하여 참여할 수 있습니다."></textarea>
       <label>붙임 (한 줄에 하나, '끝.'은 저절로 붙어요)</label>
       <textarea id="fAttach" style="min-height:60px" placeholder="2026 강원수어문화제 포스터 1부.&#10;2026 강원수어문화제 초대장 1부."></textarea>
@@ -589,27 +615,39 @@ function textToBody(text) {
 // ---- 본문 번호 매기기 (문서24 모양) ----
 // 그냥 쓴 줄 = 1. / '가.' = 가. / '1)' = 1) / '가)' = 가) / '-'·'·' 로 시작 = 번호 없이 그대로
 const KO_NUM = '가나다라마바사아자차카타파하';
+// 정렬: 줄 앞 [가운데] [오른쪽] [양쪽] [왼쪽] / 표: [표] … [/표] 사이 한 줄 = 한 행, 칸은 | (또는 탭)으로 나눔
+const ALIGN_TAG = { '가운데': 'center', '오른쪽': 'right', '양쪽': 'justify', '왼쪽': 'left' };
 function parseLines(src) {
-  const out = [];
+  const out = []; let tbl = null;
   String(src || '').split('\n').forEach((raw) => {
-    const t = raw.trim(); if (!t) return;
-    let m;
+    let t = raw.trim();
+    if (tbl) { if (/^\[\/표\]$/.test(t)) { if (tbl.rows.length) out.push(tbl); tbl = null; } else if (t) tbl.rows.push(raw.split(raw.indexOf('|') >= 0 ? '|' : '\t').map((c) => c.trim())); return; }
+    if (/^\[표\]$/.test(t)) { tbl = { lv: 't', rows: [] }; return; }
+    if (!t) return;
+    let m, al = '';
+    if ((m = t.match(/^\[(가운데|오른쪽|양쪽|왼쪽)\]\s*(.*)$/))) { al = ALIGN_TAG[m[1]]; t = m[2]; if (!t) return;
+      if (al === 'center' || al === 'right') { out.push({ lv: 'c', text: t, al }); return; } }
+    const n0 = out.length;
     if (/^[-·•※○]/.test(t)) out.push({ lv: 'b', text: t });
     else if ((m = t.match(/^[가-힣]\.\s*(.*)$/)) && m[1]) out.push({ lv: 1, text: m[1] });
     else if ((m = t.match(/^\d+\)\s*(.*)$/)) && m[1]) out.push({ lv: 2, text: m[1] });
     else if ((m = t.match(/^[가-힣]\)\s*(.*)$/)) && m[1]) out.push({ lv: 3, text: m[1] });
     else out.push({ lv: 0, text: t.replace(/^\d+\.\s*/, '') });
+    if (al && out.length > n0) out[out.length - 1].al = al;
   });
+  if (tbl && tbl.rows.length) out.push(tbl);   // [/표] 를 빠뜨려도 표로
   return out;
 }
 function numberLines(lines) {
   const c = [0, 0, 0, 0]; let last = 0;
   return lines.map((l) => {
-    if (l.lv === 'b') return { ind: last + 1, num: '', text: l.text };
+    if (l.lv === 'b') return { ind: last + 1, num: '', text: l.text, al: l.al };
+    if (l.lv === 'c') return { ind: 0, num: '', text: l.text, al: l.al };
+    if (l.lv === 't') return { ind: last + 1, num: '', rows: l.rows };
     c[l.lv]++; for (let i = l.lv + 1; i < 4; i++) c[i] = 0; last = l.lv;
     const n = c[l.lv];
     const num = l.lv === 0 ? n + '.' : l.lv === 1 ? (KO_NUM[n - 1] || n) + '.' : l.lv === 2 ? n + ')' : (KO_NUM[n - 1] || n) + ')';
-    return { ind: l.lv, num, text: l.text };
+    return { ind: l.lv, num, text: l.text, al: l.al };
   });
 }
 function srcOf(f) { return f.src != null ? f.src : bodyToText(f.body); }
@@ -978,8 +1016,23 @@ async function setDeleted(flag) {
 // 인쇄 (브라우저의 "PDF로 저장"을 쓰면 PDF 파일이 됩니다)
 // 우리 지회 직인·연락처와 전자서명 이미지를 서버에서 받아 함께 찍음
 // ---- 공문 모양 (문서24 형태) : 인쇄·PDF·미리보기 같이 씀 ----
+function tableHtml(rows) {
+  const n = Math.max(...rows.map((r) => r.length)), td = 'border:1px solid #000;padding:1.2mm 2mm;vertical-align:middle;word-break:keep-all;overflow-wrap:anywhere';
+  return `<table style="width:100%;border-collapse:collapse;margin:1.5mm 0 2mm;font-size:inherit;table-layout:fixed">${rows.map((r, i) => `<tr>${Array.from({ length: n }, (_, k) => i === 0
+    ? `<th style="${td};background:#eef0f3;font-weight:700;text-align:center">${esc(r[k] || '')}</th>`
+    : `<td style="${td};text-align:${/^[\d,.\-~:/%원명건회 ]+$/.test(r[k] || '') ? 'center' : 'left'}">${esc(r[k] || '')}</td>`).join('')}</tr>`).join('')}</table>`;
+}
 function bodyHtml(lines) {
-  return lines.map((l) => `<div style="display:flex;padding-left:${l.ind * 1.6}em;margin:1px 0">${l.num ? `<span style="flex:0 0 auto;min-width:1.7em">${esc(l.num)}</span>` : ''}<span style="flex:1">${esc(l.text)}</span></div>`).join('');
+  return lines.map((l) => l.rows ? `<div style="padding-left:${l.ind * 1.6}em">${tableHtml(l.rows)}</div>`
+    : !l.num && (l.al === 'center' || l.al === 'right') ? `<div style="text-align:${l.al};margin:1px 0;white-space:pre-wrap">${esc(l.text)}</div>`
+    : `<div style="display:flex;padding-left:${l.ind * 1.6}em;margin:1px 0">${l.num ? `<span style="flex:0 0 auto;min-width:1.7em">${esc(l.num)}</span>` : ''}<span style="flex:1${l.al ? ';text-align:' + l.al + (l.al === 'justify' ? ';text-align-last:left;word-break:keep-all' : '') : ''}">${esc(l.text)}</span></div>`).join('');
+}
+// 마지막 줄 뒤 '끝.' (마지막이 표면 표 아래 줄에)
+function addEnd(lines) {
+  if (!lines.length) return lines;
+  const L = lines[lines.length - 1];
+  if (L.rows) { lines.push({ ind: 0, num: '', text: '끝.' }); return lines; }
+  lines[lines.length - 1] = Object.assign({}, L, { text: L.text + '  끝.' }); return lines;
 }
 function bigName(t, size) {   // '사단법인 ○○' → '사단법인'은 작게
   const m = String(t || '').match(/^(사단법인|사회복지법인|재단법인)\s*(.*)$/);
@@ -1001,7 +1054,7 @@ function buildCoopHtml(d, f, steps, as, minH) {
   const chief = f.chief || cfg['협조전 단체장'] || cfg['발신명의'] || (head + '장');
   const chain = f.chain || cfg['협조전 결재라인'] || '';
   const lines = numberLines(parseLines(srcOf(f)));
-  if (lines.length) lines[lines.length - 1] = Object.assign({}, lines[lines.length - 1], { text: lines[lines.length - 1].text + '  끝.' });
+  addEnd(lines);
   const ap = (steps || []).filter((s) => s.role || s.name).slice().reverse();   // 위가 윗사람 (결재선 아래쪽부터)
   const apRows = (ap.length ? ap : [{ role: '', name: '' }]).map((s) => `<tr><td style="border:1px solid #000;width:22mm;text-align:center;letter-spacing:${String(s.role || '').length === 2 ? '0.9em' : '0'};padding:3px 2px">${esc(s.role || '')}</td><td style="border:1px solid #000;width:30mm;text-align:center;padding:3px 2px">${coopSig(s, as) || esc(s.name || '')}</td></tr>`).join('');
   const addr = [cfg['우편번호'] && ('(' + cfg['우편번호'] + ')'), cfg['주소'] || as.address].filter(Boolean).join(' ');   // 공문 설정이 비면 기관 정보 주소
@@ -1036,7 +1089,7 @@ function buildDocHtml(d, f, steps, as, minH) {
   const sender = cfg['발신명의'] || (head + '장');
   const lines = numberLines(parseLines(srcOf(f)));
   const att = f.attachments || [];
-  if (!att.length && lines.length) lines[lines.length - 1] = Object.assign({}, lines[lines.length - 1], { text: lines[lines.length - 1].text + '  끝.' });
+  if (!att.length) addEnd(lines);
   const attHtml = att.length ? `<div style="display:flex;margin-top:18px"><span style="flex:0 0 3.4em">붙임</span><div style="flex:1">${att.map((a, i) =>
       `<div style="display:flex">${att.length > 1 ? `<span style="flex:0 0 1.7em">${i + 1}.</span>` : ''}<span>${esc(a)}${i === att.length - 1 ? '&nbsp;&nbsp;끝.' : ''}</span></div>`).join('')}</div></div>` : '';
   const seal = f.seal && as.seals && as.seals[f.seal] ? `<img src="${esc(as.seals[f.seal])}" style="position:absolute;right:-24mm;bottom:0;height:22mm;opacity:.92">` : '';
@@ -1440,6 +1493,85 @@ async function cancelSend() {
 
 // ============ 11) 시작 ============
 boot();
+
+// ---- 본문 정렬 · 표 넣기 (본문은 글자 칸 그대로, 표시만 붙임) ----
+function bodyLineRange(ta) {   // 고른 부분이 걸친 줄 전체의 시작·끝
+  const v = ta.value, a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let b = v.indexOf('\n', Math.max(ta.selectionEnd - (ta.selectionEnd > ta.selectionStart && v[ta.selectionEnd - 1] === '\n' ? 1 : 0), ta.selectionStart)); if (b < 0) b = v.length;
+  return [a, b];
+}
+function bodyAlign(kind) {
+  const ta = $('fBody'), [a, b] = bodyLineRange(ta), v = ta.value;
+  let inT = false;
+  const lines = v.slice(a, b).split('\n').map((ln) => {
+    const t = ln.trim();
+    if (/^\[표\]$/.test(t)) { inT = true; return ln; } if (/^\[\/표\]$/.test(t)) { inT = false; return ln; }
+    if (inT || !t) return ln;
+    const bare = ln.replace(/^\s*\[(가운데|오른쪽|양쪽|왼쪽)\]\s*/, '');
+    return kind === '왼쪽' ? bare : '[' + kind + '] ' + bare;
+  });
+  const out = lines.join('\n');
+  ta.focus(); ta.setSelectionRange(a, b);
+  if (!document.execCommand || !document.execCommand('insertText', false, out)) ta.setRangeText(out, a, b, 'select');   // 되돌리기(Ctrl+Z) 되게
+  ta.setSelectionRange(a, a + out.length); pvSoon();
+}
+let TBL = { rows: [], a: -1, b: -1 };
+function tblFind(ta) {   // 커서가 [표] … [/표] 안에 있으면 그 범위
+  const v = ta.value, c = ta.selectionStart, re = /^[ \t]*\[표\][ \t]*$/gm; let m;
+  while ((m = re.exec(v))) { const st = m.index; if (st > c) break; const e = v.slice(st).search(/^[ \t]*\[\/표\][ \t]*$/m); const end = e < 0 ? v.length : st + e + v.slice(st + e).indexOf(']') + 1; if (c <= end) return [st, end]; }
+  return null;
+}
+function tblOpen() {
+  const ta = $('fBody'), hit = tblFind(ta);
+  if (hit) { const p = parseLines(ta.value.slice(hit[0], hit[1])).find((x) => x.lv === 't'); TBL = { rows: p ? p.rows.map((r) => r.slice()) : [['', '', '']], a: hit[0], b: hit[1] }; }
+  else TBL = { rows: [['구분', '내용', '비고'], ['', '', ''], ['', '', '']], a: -1, b: -1 };
+  const n = Math.max(...TBL.rows.map((r) => r.length)); TBL.rows.forEach((r) => { while (r.length < n) r.push(''); });
+  $('tblTitle').textContent = hit ? '표 고치기' : '표 넣기'; $('tblSaveBtn').textContent = hit ? '고친 표 넣기' : '표 넣기';
+  tblDraw(); $('tblModal').hidden = false; setTimeout(() => { const f = $('tblGrid').querySelector('input'); if (f) f.focus(); }, 50);
+}
+function tblRead() { [...$('tblGrid').querySelectorAll('tr')].forEach((tr, i) => [...tr.querySelectorAll('input')].forEach((inp, k) => { TBL.rows[i][k] = inp.value.replace(/\|/g, '/'); })); }
+function tblDraw() {
+  $('tblR').textContent = TBL.rows.length; $('tblC').textContent = TBL.rows[0].length;
+  $('tblGrid').innerHTML = '<table>' + TBL.rows.map((r, i) => '<tr>' + r.map((c, k) => `<td><input data-r="${i}" data-c="${k}" value="${esc(c)}"></td>`).join('') + '</tr>').join('') + '</table>';
+}
+function tblResize(dr, dc) {
+  tblRead(); const R = TBL.rows;
+  if (dr > 0) R.push(Array(R[0].length).fill('')); if (dr < 0 && R.length > 1) R.pop();
+  if (dc > 0) R.forEach((r) => r.push('')); if (dc < 0 && R[0].length > 1) R.forEach((r) => r.pop());
+  tblDraw();
+}
+function tblClose() { $('tblModal').hidden = true; $('fBody').focus(); }
+function tblSave() {
+  tblRead();
+  const rows = TBL.rows.filter((r, i) => i === 0 || r.some((c) => c.trim()));
+  const block = '[표]\n' + rows.map((r) => r.map((c) => c.trim() || ' ').join(' | ')).join('\n') + '\n[/표]';
+  const ta = $('fBody'); let a = TBL.a, b = TBL.b, txt = block;
+  if (a < 0) { a = b = ta.selectionEnd; const v = ta.value; const ls = v.lastIndexOf('\n', a - 1) + 1, le = v.indexOf('\n', a) < 0 ? v.length : v.indexOf('\n', a);   // 줄 중간이면 그 줄 끝 다음에
+    if (v.slice(ls, le).trim()) { a = b = le; txt = '\n' + block; } if (b < v.length && v[b] !== '\n') txt += '\n'; }
+  ta.focus(); ta.setSelectionRange(a, b);
+  if (!document.execCommand || !document.execCommand('insertText', false, txt)) ta.setRangeText(txt, a, b, 'end');
+  $('tblModal').hidden = true; pvSoon();
+}
+document.addEventListener('paste', (e) => {   // 엑셀·한글 표 붙여넣기 → 칸마다 채움
+  const inp = e.target; if (!inp.closest || !inp.closest('#tblGrid')) return;
+  const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t || (t.indexOf('\t') < 0 && t.indexOf('\n') < 0)) return;
+  e.preventDefault(); tblRead();
+  const rows = t.replace(/\r/g, '').replace(/\n$/, '').split('\n').map((l) => l.split('\t')), r0 = +inp.dataset.r, c0 = +inp.dataset.c;
+  rows.forEach((r, i) => { while (TBL.rows.length <= r0 + i) TBL.rows.push(Array(TBL.rows[0].length).fill(''));
+    r.forEach((c, k) => { if (TBL.rows[0].length <= c0 + k) TBL.rows.forEach((x) => x.push('')); TBL.rows[r0 + i][c0 + k] = c.trim(); }); });
+  tblDraw();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('tblModal').hidden) tblClose(); });
+// 커서가 표 안이면 단추 이름을 '표 고치기'로
+['keyup', 'click', 'select'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.target && e.target.id === 'fBody') $('tblBtn').textContent = tblFind(e.target) ? '▦ 표 고치기' : '▦ 표 넣기'; }));
 </script>
+<div id="tblModal" class="tblm" hidden><div class="tblm-box">
+  <div class="tblm-hd"><b id="tblTitle">표 넣기</b><button type="button" onclick="tblClose()" class="tblm-x">✕</button></div>
+  <div class="tblm-size">줄 <button type="button" onclick="tblResize(-1,0)">－</button><b id="tblR">3</b><button type="button" onclick="tblResize(1,0)">＋</button>
+    &nbsp; 칸 <button type="button" onclick="tblResize(0,-1)">－</button><b id="tblC">3</b><button type="button" onclick="tblResize(0,1)">＋</button></div>
+  <div class="hint" style="margin:4px 0 6px">첫 줄은 제목 줄(굵게·회색)로 찍혀요. 엑셀·한글 표를 복사해 아무 칸에 붙여넣으면 그 칸부터 채워져요.</div>
+  <div class="tblm-grid" id="tblGrid"></div>
+  <div class="tblm-ft"><button type="button" onclick="tblClose()">취소</button><button type="button" class="main" onclick="tblSave()" id="tblSaveBtn">표 넣기</button></div>
+</div></div>
 </body>
 </html>

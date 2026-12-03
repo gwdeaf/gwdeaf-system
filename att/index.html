@@ -510,6 +510,26 @@
     #sisu-table td:nth-child(5) { grid-column:1 / -1; grid-row:3; } #sisu-table td:nth-child(5)::before { content:'비고'; }
     #sisu-table td:nth-child(6) { grid-column:4; grid-row:1; align-items:center; } #sisu-table td:nth-child(6)::before { content:'선임 확인'; }
 
+    /* 이미 확인된 차시: 한 줄로 [차시] 11월 30일 16시~17시 ✓ (비고는 아래 작게) */
+    #sisu-table tr.sisu-lk { grid-template-columns:24px auto auto 1fr auto; gap:2px 8px; padding:8px 10px; margin-bottom:6px; align-items:center; background:#f3f4f6 !important; }
+    #sisu-table tr.sisu-lk td::before { content:none !important; }
+    #sisu-table tr.sisu-lk td { grid-column:auto !important; grid-row:1 !important; font-size:0.95rem !important; text-align:left !important; }
+    #sisu-table tr.sisu-lk td:nth-child(2)::after { content:'월'; } #sisu-table tr.sisu-lk td:nth-child(3)::after { content:'일'; }
+    #sisu-table tr.sisu-lk td:nth-child(2), #sisu-table tr.sisu-lk td:nth-child(3) { flex-direction:row; }
+    #sisu-table tr.sisu-lk td:nth-child(4) { white-space:nowrap !important; color:#111 !important; font-weight:600; }
+    #sisu-table tr.sisu-lk td:nth-child(5) { grid-column:2 / 5 !important; grid-row:2 !important; font-size:0.78rem !important; color:#6b7280 !important; }
+    #sisu-table tr.sisu-lk td:nth-child(6) { grid-column:5 !important; }
+    /* 쓰는 차시: 차시·월·일·확인 / 시간·비고 를 붙여서 */
+    #sisu-table tr:not(.sisu-lk) { gap:4px 8px; padding:8px 10px; }
+    #sisu-table tr:not(.sisu-lk) td:nth-child(5)::before { content:none; }
+    #sisu-table tr:not(.sisu-lk) td:nth-child(5) input { height:36px; }
+    /* 연차 시수: 비고(개인사유) 숨김 */
+    #sisu-table tbody.sisu-annual td:nth-child(5) { display:none !important; }
+    #sisu-table tbody.sisu-annual tr.sisu-lk { padding:10px; }
+    /* 빈 차시는 1칸만 */
+    #sisu-table tbody:not(.show-all) tr.sisu-empty ~ tr.sisu-empty { display:none; }
+    .sisu-more { display:block; width:100%; margin:2px 0 6px; }
+
     /* 대체시수 발생: [번호] 월 일 요일 / 시간 인정 / 사유 확인 */
     #alt-table tr { grid-template-columns:40px 1fr 1fr 1fr; }
     #alt-table td:nth-child(1)::before { content:'번호'; }
@@ -1527,6 +1547,7 @@
     #leave-type-btns .lt-btn{flex:none;border:none;border-bottom:3px solid transparent;border-radius:0;background:none;margin-bottom:-1px;padding:9px 12px;font-size:0.93rem;color:var(--text-muted);white-space:nowrap;}
     #leave-type-btns .lt-btn:hover{color:var(--text);}
     .pv-wrap{overflow:hidden;background:#8a8f98;border-radius:8px;padding:10px;position:relative}
+    @media (min-width:641px){ .sisu-more{display:none !important} }
     .pv-wrap iframe{width:794px;height:1123px;border:0;background:#fff;transform-origin:0 0;display:block;pointer-events:none}
     #leave-type-btns .lt-btn.on{border-bottom-color:var(--primary);background:none;color:var(--primary);font-weight:700;}
     .hq-b{border:2px solid var(--border,#ddd);background:#fff;border-radius:999px;padding:0.45rem 1rem;font-size:0.9rem;cursor:pointer;font-family:inherit;color:inherit;}
@@ -2346,7 +2367,7 @@ function addresseeHTML(dept) {
 function tMin(v) { var t = String(v == null ? '' : v).trim(); if (/^\d{1,2}$/.test(t)) return Number(t) * 60; var z = t.match(/^1899-12-3\dT(\d{2}):(\d{2})/); if (z) return (Number(z[1]) * 60 + Number(z[2]) + 540) % 1440;   /* 예전 서버가 보낸 시간 모양 */ var m = t.match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; }
 function tStr(m) { var h = Math.floor(m / 60), mm = m % 60; return mm ? h + ':' + (mm < 10 ? '0' : '') + mm : String(h); }
 function tHM(m) { return (Math.floor(m / 60) < 10 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60); }
-function tDisp(v) { var m = tMin(v); if (isNaN(m)) return v ? String(v) : ''; return m % 60 ? tHM(m) : (m / 60) + '시'; }
+function tDisp(v) { var m = tMin(v); if (isNaN(m)) return v ? String(v) : ''; return Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60); }   /* 10분 단위라 정각도 9:00 처럼 */
 // 직원 근무시간 (분) — 관리자 직원 수정의 출근·퇴근 기준 / 유연근무, 없으면 9:00~18:00
 function getTimeRange(name) {
   const s = STAFF.find(x => x.name === name);
@@ -2742,6 +2763,7 @@ function renderWriteTable() {
     const tr=document.createElement('tr');
     const locked=row.confirmed&&row.month&&row.day;   // 빈 차시는 확인 표시 안 함
     if (locked) {
+      tr.className='sisu-lk';
       tr.style.cssText='background:#f0f0f0;color:#888;';
       tr.innerHTML=`<td class="hour-num" style="color:#888">${i+1}</td>
         <td style="text-align:center;color:#555">${row.month||''}</td>
@@ -2765,8 +2787,17 @@ function renderWriteTable() {
         <td><input type="text" value="${row.note}" placeholder="개인사유" oninput="updateRow(${i},'note',this.value)"></td>
         <td class="confirm-cell"><div class="confirm-check" id="cc-${i}"></div></td>`;
     }
+    if (!locked && !row.month && !row.day && !row.timeStart) tr.classList.add('sisu-empty');
     tbody.appendChild(tr);
   });
+  // 휴대폰: 빈 차시는 1칸만 보이고 나머지는 [빈 차시 더 보기]
+  const emp=tbody.querySelectorAll('tr.sisu-empty').length;
+  let more=document.getElementById('sisu-more');
+  if (!more) { more=document.createElement('button'); more.type='button'; more.id='sisu-more'; more.className='btn btn-outline btn-sm sisu-more';
+    more.onclick=function(){ tbody.classList.add('show-all'); more.style.display='none'; }; tbody.closest('table').after(more); }
+  tbody.classList.remove('show-all');
+  tbody.classList.toggle('sisu-annual', !/^병가-/.test(reportData.docNo||''));   // 연차 시수는 비고가 늘 '개인사유' → 휴대폰에선 안 보임
+  more.textContent='＋ 빈 차시 '+Math.max(0,emp-1)+'칸 더 보기'; more.style.display=emp>1?'':'none';
   updateProgress();
 }
 
@@ -5119,9 +5150,12 @@ function saveLeaveEdit(type, start, end, days, reason, delegate) {
 /* 신청서 미리보기: 휴가·출장 신청 화면 아래에 출력 모양을 그대로 보여 줌 (쓰는 대로 바뀜) */
 function pvDraw(id, html) {
   var f = document.getElementById(id), wrap = document.getElementById(id + '-wrap'); if (!f || !wrap) return;
-  f.srcdoc = html.replace('<style>', '<style>html,body{background:#fff}body{padding:16mm 16mm}');
-  var fit = function() { var sc = Math.min(1, (wrap.clientWidth - 20) / 794); f.style.transform = 'scale(' + sc + ')'; wrap.style.height = (1123 * sc + 20) + 'px'; };
-  fit(); if (!pvDraw._r) { pvDraw._r = 1; window.addEventListener('resize', function() { ['leave-pv', 'trip-pv', 'sisu-pv', 'alt-pv', 'comp-pv'].forEach(function(x) { var w = document.getElementById(x + '-wrap'), fr = document.getElementById(x); if (w && fr && w.clientWidth) { var sc = Math.min(1, (w.clientWidth - 20) / 794); fr.style.transform = 'scale(' + sc + ')'; w.style.height = (1123 * sc + 20) + 'px'; } }); }); }
+  // 휴대폰(아이폰)이 미리보기 안 글자를 키워 오른쪽이 잘리던 것 → 글자 크기 자동 조정 끔
+  f.srcdoc = html.replace('<style>', '<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{background:#fff;overflow:hidden}body{padding:16mm 16mm;box-sizing:border-box;width:794px}');
+  var fit = function() { if (!wrap.clientWidth) return; var sc = Math.min(1, (wrap.clientWidth - 20) / 794); f.style.transform = 'scale(' + sc + ')'; wrap.style.height = (1123 * sc + 20) + 'px'; };
+  fit(); setTimeout(fit, 60); setTimeout(fit, 400);   // 칸이 늦게 보이거나 넓이가 바뀐 뒤에도 다시 맞춤
+  if (window.ResizeObserver && !wrap._ro) { wrap._ro = new ResizeObserver(fit); wrap._ro.observe(wrap); }
+  f.onload = function() { try { var d = f.contentDocument, w = d.documentElement.scrollWidth; if (w > 800) d.body.style.zoom = (794 / w).toFixed(3); } catch (e) {} };   // 그래도 넓으면 문서를 줄여서 다 보이게 if (!pvDraw._r) { pvDraw._r = 1; window.addEventListener('resize', function() { ['leave-pv', 'trip-pv', 'sisu-pv', 'alt-pv', 'comp-pv'].forEach(function(x) { var w = document.getElementById(x + '-wrap'), fr = document.getElementById(x); if (w && fr && w.clientWidth) { var sc = Math.min(1, (w.clientWidth - 20) / 794); fr.style.transform = 'scale(' + sc + ')'; w.style.height = (1123 * sc + 20) + 'px'; } }); }); }
 }
 function leavePreview() {
   if (!leaveUser || !document.getElementById('leave-pv')) return;

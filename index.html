@@ -198,9 +198,9 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .thello{display:flex;align-items:center;gap:12px;min-width:0}
 .thello h2{margin:0;font-size:1.2rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thello .chip{padding:3px 10px;font-size:.76rem}
-.cheer{display:flex;flex-direction:column;line-height:1.15;font-family:'Nanum Pen Script',cursive;min-width:0;padding-left:12px;border-left:2px solid var(--line,#e5e7eb);font-size:.78rem;color:var(--mute,#6b7280)}
-.cheer b{font-weight:400;font-size:1.1rem;color:#8a8f98;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cheer i{font-style:normal;font-size:.95rem;color:#a3a8b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cheer{display:flex;flex-direction:column;line-height:1.35;font-family:inherit;min-width:0;padding-left:12px;border-left:2px solid var(--line,#e5e7eb);font-size:.78rem;color:var(--mute,#6b7280)}
+.cheer b{font-weight:600;font-size:.86rem;color:#4b5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cheer i{font-style:normal;font-size:.78rem;color:#6b7280;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tdate{font-size:.84rem;color:var(--mute);font-weight:600;white-space:nowrap}
 .wldate{display:flex;align-items:center;gap:6px;margin-left:8px;flex-shrink:0}.wldate.hide{display:none}.wldate input{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:.88rem;background:#fff}.wlst{font-size:.75rem;font-weight:700;color:var(--pri);background:var(--pri-soft);border-radius:20px;padding:3px 9px;white-space:nowrap}.wlst:empty{display:none}@media(max-width:600px){.wlst{display:none}.wldate input{padding:4px 5px;font-size:.8rem;max-width:128px}}
 .wltabs{display:flex;gap:2px;background:#eef2f8;border-radius:10px;padding:3px;margin-left:10px;flex-shrink:0}.wltabs.hide{display:none}.wltabs button{border:0;background:transparent;border-radius:8px;padding:6px 12px;font-size:.88rem;font-weight:700;color:var(--mute);cursor:pointer;white-space:nowrap}.wltabs button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.08)}@media(max-width:600px){.wltabs button{padding:5px 8px;font-size:.8rem}}
@@ -460,7 +460,6 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
 <style>.gbtn2{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 11px;font-size:.9rem;font-weight:600;cursor:pointer;color:var(--text)}.gbtn2:hover{background:var(--pri-soft)}@media(max-width:600px){.gbtn2 .gtx{display:none}}</style>
 <script src="/guide.js?v=12"></script>
 <script src="/guide_detail.js?v=5"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
 <style id="nd-css">
 /* ── 새 디자인 (html.nd) : 컴퓨터 화면(861px 이상)에서만. 휴대폰 화면은 그대로 ── */
 .ndonly{display:none!important}
@@ -1537,6 +1536,26 @@ async function loadNotices(){
   }).join('');
   ntCount();
 }
+/* 공지 읽은 사람: 쓴 사람·사무국장·관리자에게만 '👁 읽음 n / m명' + 명단 */
+async function ntReads(id){
+  var box = $('ntread'); if (!box) return;
+  var r; try { r = await sb.rpc('notice_read_stats', { p_id: id }); } catch(e) { return; }
+  box = $('ntread'); if (!box || Number(box.getAttribute('data-id')) !== Number(id)) return;
+  if (r.error || !r.data) { box.remove(); return; }
+  var d = r.data, L = d.list || [], unread = L.filter(function(x){ return !x.read; }), read = L.filter(function(x){ return x.read; });
+  var multi = L.some(function(x, k){ return k && x.chapter !== L[0].chapter; });
+  var nm = function(x){ return esc(x.name) + (x.position ? ' <span class="mute">' + esc(x.position) + '</span>' : '') + (multi ? ' <span class="mute">· ' + esc(x.chapter) + '</span>' : ''); };
+  var pct = d.total ? Math.round(d.read / d.total * 100) : 0;
+  box.innerHTML = '<div style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px">'
+    + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>👁 읽음 ' + d.read + ' / ' + d.total + '명</b>'
+    + '<span style="flex:1;min-width:80px;height:6px;background:#e9edf5;border-radius:99px;overflow:hidden"><span style="display:block;height:100%;width:' + pct + '%;background:var(--pri)"></span></span>'
+    + '<span class="mute">' + pct + '%' + (d.mine_only ? ' · 우리 지회만' : '') + '</span>'
+    + (L.length ? '<button class="btn sm" type="button" onclick="var b=this.parentNode.nextElementSibling;b.classList.toggle(\'hide\');this.textContent=b.classList.contains(\'hide\')?\'명단 보기\':\'명단 닫기\'">명단 보기</button>' : '') + '</div>'
+    + '<div class="hide" style="margin-top:8px;max-height:220px;overflow:auto;line-height:1.8">'
+    + '<div><b style="color:#b91c1c">안 읽음 ' + unread.length + '명</b><br>' + (unread.map(nm).join(', ') || '<span class="mute">없음</span>') + '</div>'
+    + '<div style="margin-top:6px"><b style="color:#15803d">읽음 ' + read.length + '명</b><br>' + (read.map(nm).join(', ') || '<span class="mute">없음</span>') + '</div>'
+    + '</div></div>';
+}
 function toggleNotice(i){   // 공지를 누르면 화면 가운데 팝업으로 보여 줌
   var n = NOTICES[i]; if (!n) return;
   $('modal').innerHTML = '<div class="modal ntpop"><h3>' + (n.important ? '<span class="badge b-imp">중요</span> ' : '') + esc(n.title) + '</h3>'
@@ -1545,10 +1564,12 @@ function toggleNotice(i){   // 공지를 누르면 화면 가운데 팝업으로
     + '<span>' + esc(n.author) + ' · ' + fmtDate(n.created_at) + (n.start_on || n.end_on ? ' · 게시 ' + esc(n.start_on || '') + ' ~ ' + esc(n.end_on || '') : '') + '</span></div>'
     + '<div class="ntb">' + esc(n.body || ((n.files || []).length || POLLM[n.id] ? '' : '(내용 없음)')) + bfLinks(n.files) + '</div>'
     + (POLLM[n.id] ? '<div id="ntpoll" data-id="' + n.id + '"><div class="mute" style="font-size:13px">투표를 불러오는 중...</div></div>' : '')
+    + (n.can_edit || (ME && (ME.role === 'admin' || ME.role === 'lead')) ? '<div id="ntread" data-id="' + n.id + '" style="margin-top:10px"></div>' : '')
     + '<div class="mfoot">' + (n.can_edit ? '<button class="btn sm" onclick="openNotice(' + i + ')">수정</button><button class="btn sm red" onclick="closeModal();delNotice(' + n.id + ')">삭제</button>' : '')
     + '<button class="btn pri" onclick="closeModal()">닫기</button></div></div>';
   $('modal').classList.remove('hide');
   if (POLLM[n.id]) pollLoad(n.id);
+  if ($('ntread')) ntReads(n.id);
   if (ntIsNew(n)) { NREAD[n.id] = 1; var d = $('nn' + i); if (d) d.remove(); ntCount(); sb.rpc('notice_mark_read', { p_id: n.id }).then(function(){}, function(){}); }
 }
 function openNotice(i){

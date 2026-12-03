@@ -6826,47 +6826,62 @@ function saveTripReportForm() {
 
 // ----- 복명서 인쇄 -----
 function printTripReportFrom(arr, row) { var it = arr.filter(function(x) { return x.row === row; })[0]; if (it) printTripReport(it); }
-function printTripReport(it) {
-  var rep = it.rep; if (!rep) { alert('아직 복명서가 없습니다.'); return; }
-  var dmR = (APPROVAL_CONFIG || []).filter(function(c) { return c.dept === it.dept && c.addressee; })[0];
-  var org = (dmR ? withGwiha(dmR.addressee) : '') || window._orgName || '';   // 결과보고서도 수신처 먼저
-  var period = it.start === it.end ? tripKDate(it.start) + ' ( 1 일 )' : tripKDate(it.start) + ' ~ ' + tripKDate(it.end) + ' ( ' + it.days + ' 일 )';
-  var subD = rep.submitDate ? rep.submitDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, function(a, y, m, d) { return y + '년 ' + Number(m) + '월 ' + Number(d) + '일'; }) : '';
-  var rows = rep.rows.slice(); var minRows = Math.max(rows.length, 8);
-  while (rows.length < minRows) rows.push({});
+// 출장복명서 모양: 출장신청서와 같은 틀. 여비지급명세서 줄은 출장 인원(출장인 + 동행자)만큼만
+function tripRepHTML(it) {
+  var rep = it.rep || {}, cfg = getDeptConfig(it.dept);
+  var e = function(v) { return esc(v == null ? '' : String(v)); };
   var money = function(n) { return n ? Number(n).toLocaleString('ko-KR') : ''; };
+  var ymd = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : (v || ''); };
+  var period = it.start === it.end ? tripKDate(it.start) + ' ( 1 일 )' : tripKDate(it.start) + ' ~ ' + tripKDate(it.end) + ' ( ' + it.days + ' 일 )';
+  var pass = (it.passengers || []).map(function(x) { return typeof x === 'string' ? x : (x && x.name) || ''; }).filter(Boolean);
+  var people = 1 + pass.length;
+  var filled = (rep.rows || []).filter(function(r) { return r && (r.person || r.transport || r.transportAmt || r.meal || r.daily || r.lodging || r.memo); });
+  var rows = filled.slice(); while (rows.length < people) rows.push({});   // 인원 수만큼 (적은 줄이 더 많으면 그대로)
   var rowsHTML = rows.map(function(r) {
     var tot = (r.transportAmt || 0) + (r.meal || 0) + (r.daily || 0) + (r.lodging || 0);
-    return '<tr><td>' + esc(r.person || '') + '</td><td>' + esc(r.transport || '') + '</td><td class="r">' + money(r.transportAmt) + '</td><td class="r">' + money(r.meal) + '</td><td class="r">' + money(r.daily) + '</td><td class="r">' + money(r.lodging) + '</td><td class="r b">' + money(tot) + '</td><td>' + esc(r.memo || '') + '</td></tr>';
+    return '<tr><td>' + e(r.person) + '</td><td>' + e(r.transport) + '</td><td class="r">' + money(r.transportAmt) + '</td><td class="r">' + money(r.meal) + '</td><td class="r">' + money(r.daily) + '</td><td class="r">' + money(r.lodging) + '</td><td class="r b">' + money(tot) + '</td><td>' + e(r.memo) + '</td></tr>';
   }).join('');
+  var tAll = (rep.tTransport || 0) + (rep.tMeal || 0) + (rep.tDaily || 0) + (rep.tLodging || 0);
+  var css = '@page{size:A4 portrait;margin:16mm 16mm}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif;color:#000}'
+    + '.docno{font-size:10pt;color:#444}.top{display:flex;justify-content:space-between;align-items:center;margin:2mm 0 8mm}.title{flex:1;text-align:center;font-size:24pt;font-weight:800;letter-spacing:6px}'
+    + 'table.f{width:100%;border-collapse:collapse;table-layout:fixed}table.f td{border:1px solid #000;font-size:12pt;text-align:center;vertical-align:middle;height:12mm;padding:0 6px;word-break:keep-all}'
+    + 'table.f td.th{background:#d9d9d9;letter-spacing:4px}table.f td.l{text-align:left}table.f td.head{font-weight:800;letter-spacing:6px;height:11mm}table.f tr.gap td{height:4mm}'
+    + 'table.f td.rep{text-align:left;vertical-align:top;height:40mm;padding:6px 8px;white-space:pre-wrap;word-break:break-all;font-size:11.5pt}table.f td.big{height:20mm}'
+    + 'table.x{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:-1px}table.x th,table.x td{border:1px solid #000;font-size:10.5pt;text-align:center;vertical-align:middle;height:9mm;padding:0 4px}'
+    + 'table.x th{background:#d9d9d9;font-weight:400}table.x td.r{text-align:right}table.x td.b,table.x tr.sum td{font-weight:700}table.x tr.sum td{background:#f2f2f2}table.x td.cap{font-weight:800;letter-spacing:4px;height:10mm}'
+    + '.sig{font-size:8pt;color:#666;margin-left:6px}.to{text-align:right;font-size:17pt;font-weight:800;margin-top:9mm;letter-spacing:1px}';
+  return '<html><head><meta charset="UTF-8"><title>출장복명서 ' + e(it.docNo) + '</title><style>' + css + '</style></head><body>'
+    + '<div class="docno">NO. ' + e(it.docNo) + '</div>'
+    + '<div class="top"><div class="title">출 장 복 명 서</div>' + approvalBoxHTML(it.dept, '16mm') + '</div>'
+    + '<table class="f"><colgroup><col style="width:19%"><col style="width:31%"><col style="width:19%"><col style="width:31%"></colgroup><tbody>'
+    + '<tr><td colspan="4" class="head">보 고 내 역</td></tr>'
+    + '<tr><td class="th">성 명</td><td>' + e(it.name) + '</td><td class="th">직 위</td><td>' + e(it.position) + '</td></tr>'
+    + '<tr><td class="th">부 서</td><td>' + e(it.dept) + '</td><td class="th" style="letter-spacing:0">연락처</td><td>' + e(it.contact) + '</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">동행자</td><td colspan="3" class="l">' + e(pass.join(', ')) + '</td></tr>'
+    + '<tr class="gap"><td colspan="4"></td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">출장기간</td><td colspan="3">' + e(period) + '</td></tr>'
+    + '<tr><td class="th">출 장 지</td><td colspan="3" class="l">' + e(it.to) + '</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">출장보고</td><td colspan="3" class="rep">' + e(rep.result) + '</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">지급출처</td><td colspan="3" class="l">' + e(it.payment) + '</td></tr>'
+    + '</tbody></table>'
+    + '<table class="x"><colgroup><col style="width:15%"><col style="width:13%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:12%"><col style="width:13%"><col></colgroup>'
+    + '<tr><td colspan="8" class="cap">여비지급명세서 <span style="font-weight:400;letter-spacing:0;font-size:9.5pt">(단위: 원)</span></td></tr>'
+    + '<tr><th rowspan="2">성 명</th><th colspan="2">교 통 비</th><th rowspan="2">식 비</th><th rowspan="2">일 비</th><th rowspan="2">숙박비</th><th rowspan="2">합 계</th><th rowspan="2">비 고</th></tr>'
+    + '<tr><th>교통수단</th><th>금 액</th></tr>'
+    + rowsHTML
+    + '<tr class="sum"><td colspan="2">합 계</td><td class="r">' + money(rep.tTransport) + '</td><td class="r">' + money(rep.tMeal) + '</td><td class="r">' + money(rep.tDaily) + '</td><td class="r">' + money(rep.tLodging) + '</td><td class="r">' + money(tAll) + '</td><td></td></tr>'
+    + (rep.fare ? '<tr><td colspan="2" style="background:#d9d9d9">편도요금</td><td colspan="6" style="text-align:left">' + e(rep.fare) + '</td></tr>' : '')
+    + '</table>'
+    + '<table class="f" style="margin-top:-1px"><colgroup><col style="width:19%"><col style="width:31%"><col style="width:19%"><col style="width:31%"></colgroup><tbody>'
+    + '<tr><td colspan="4" class="big">위와 같이 출장결과를 보고합니다.</td></tr>'
+    + '<tr><td class="th" style="letter-spacing:0">작성일자</td><td>' + e(ymd(rep.submitDate)) + '</td><td class="th" style="letter-spacing:0">보고자</td><td>' + e(it.name) + '<span class="sig">(서명또는 인)</span></td></tr>'
+    + '</tbody></table><div class="to">' + e(cfg.addressee) + '</div></body></html>';
+}
+function printTripReport(it) {
+  if (!it.rep) { alert('아직 복명서가 없습니다.'); return; }
   var w = window.open('', '_blank', 'width=900,height=1100');
   if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
-  var css = '@page{size:A4 portrait;margin:14mm}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"맑은 고딕","Noto Sans KR",sans-serif;color:#000}'
-    + '.top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px}.docno{font-size:11pt;color:#444;margin-bottom:3px}'
-    + '.title{font-family:"Noto Serif KR","바탕",serif;font-size:26pt;font-weight:700;letter-spacing:8px}'
-    + 'table.main{width:100%;border-collapse:collapse;table-layout:fixed}table.main td{border:1px solid #444;font-size:11pt;padding:0 8px;vertical-align:middle;height:12mm;word-break:break-all}'
-    + 'td.th{background:#f0f0f0;font-weight:700;text-align:center;letter-spacing:1px;width:22mm}td.tall{height:auto;min-height:48mm;padding:6px 8px;white-space:pre-wrap;vertical-align:top}'
-    + 'table.exp{width:100%;border-collapse:collapse;margin-top:-1px;font-size:10pt}table.exp th{background:#f0f0f0;border:1px solid #444;padding:3px;text-align:center}table.exp td{border:1px solid #444;padding:2px 4px;height:8mm;text-align:center}'
-    + 'table.exp td.r{text-align:right}table.exp td.b,table.exp tfoot td{font-weight:700}table.exp tfoot td{background:#f0f0f0}'
-    + '.foot{border:1px solid #444;border-top:none}.foot div{display:flex;align-items:center;justify-content:center;font-size:11pt}'
-    + '.sys{margin-top:5mm;font-size:9pt;color:#777;text-align:right}';
-  var html = '<html><head><meta charset="UTF-8"><title>출장복명서 ' + esc(it.docNo) + '</title><style>' + css + '</style></head><body>'
-    + '<div class="top"><div><div class="docno">NO. ' + esc(it.docNo) + '</div><div class="title">출 장 복 명 서</div></div>' + approvalBoxHTML(it.dept, '13mm') + '</div>'
-    + '<table class="main"><colgroup><col style="width:22mm"><col style="width:30mm"><col style="width:16mm"><col style="width:24mm"><col style="width:20mm"><col></colgroup><tbody>'
-    + '<tr><td class="th">출 장 인</td><td>' + esc(it.name) + '</td><td class="th" style="width:16mm">직 위</td><td>' + esc(it.position) + '</td><td class="th" style="width:20mm">연락처</td><td>' + esc(it.contact) + '</td></tr>'
-    + '<tr><td class="th">동 행 자</td><td colspan="5">' + esc(it.passengers.join(', ')) + '</td></tr>'
-    + '<tr><td class="th">출장기간</td><td colspan="5" style="text-align:center">' + esc(period) + '</td></tr>'
-    + '<tr><td class="th">출 장 지</td><td colspan="5">' + esc(it.to) + '</td></tr>'
-    + '<tr><td class="th">출 장<br>보 고</td><td colspan="5" class="tall">' + esc(rep.result) + '</td></tr>'
-    + '<tr><td class="th">지급출처</td><td colspan="5">' + esc(it.payment) + '</td></tr></tbody></table>'
-    + '<table class="exp"><thead><tr><th colspan="8" style="font-weight:400;font-size:11pt;padding:4px">여비지급명세서 (단위: 원)</th></tr><tr><th rowspan="2" style="width:22mm">성명</th><th colspan="2">교통비</th><th rowspan="2" style="width:18mm">식비</th><th rowspan="2" style="width:18mm">일비</th><th rowspan="2" style="width:20mm">숙박비</th><th rowspan="2" style="width:22mm">합계</th><th rowspan="2">비 고</th></tr><tr><th style="width:22mm">교통수단</th><th style="width:20mm">금액</th></tr></thead>'
-    + '<tbody>' + rowsHTML + '</tbody><tfoot><tr><td colspan="2">합 계</td><td class="r" style="text-align:right">' + money(rep.tTransport) + '</td><td style="text-align:right">' + money(rep.tMeal) + '</td><td style="text-align:right">' + money(rep.tDaily) + '</td><td style="text-align:right">' + money(rep.tLodging) + '</td><td style="text-align:right;color:#c84b31">' + money(rep.total) + '</td><td></td></tr>'
-    + '<tr><td colspan="2">편도요금</td><td colspan="6" style="font-weight:400;background:#fff">' + esc(rep.fare) + '</td></tr></tfoot></table>'
-    + '<div class="foot"><div style="height:16mm">위와 같이 출장결과를 보고합니다.</div><div style="height:13mm">' + esc(subD) + '</div>'
-    + '<div style="height:15mm;justify-content:flex-end;padding-right:6mm">신청인 &nbsp;&nbsp; ' + esc(it.name) + ' &nbsp;&nbsp; <span style="font-size:9pt;color:#777">(서명 또는 인)</span></div>'
-    + '<div style="height:17mm;font-size:15pt;font-weight:700;letter-spacing:2px">' + esc(org) + '</div></div>'
-    + '<div class="sys">출장 신청 ' + esc(it.docNo) + '</div></body></html>';
-  w.document.write(html); w.document.close(); w.focus();
+  w.document.write(tripRepHTML(it)); w.document.close(); w.focus();
   setTimeout(function() { w.print(); }, 600);
 }
 

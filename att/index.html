@@ -580,6 +580,26 @@
   #trp-t1::before, #trp-t2::before, #trp-t3::before, #trp-t4::before, #trp-tall::before { font-weight: 400; color: var(--text-muted, #64748b); font-size: 0.8rem; }
 }
 </style>
+<style>
+/* 휴가(시수) 신청: 작성 칸 옆(좁으면 아래)에 그 종류의 내 신청내역 */
+.la-hist{margin-top:12px}
+.la-hist summary{cursor:pointer;font-weight:700;list-style:none;padding:2px 0}
+.la-hist summary::-webkit-details-marker{display:none}
+.la-hist summary:after{content:' ▼';font-size:.7rem;color:#888}
+.la-hist details[open] summary:after{content:' ▲'}
+.mh-item{border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:.84rem;line-height:1.5;background:#fff}
+.mh-item .mh-top{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.mh-item .mh-d{font-weight:700}
+.mh-item .mh-btns{margin-top:4px;display:flex;gap:4px;flex-wrap:wrap}
+.mh-item .mh-btns button{font-size:.75rem;padding:3px 8px;border:none;border-radius:5px;cursor:pointer}
+.mh-empty{color:#94a3b8;font-size:.84rem;padding:10px 2px}
+@media (min-width:1100px){
+  #view-leave-apply{max-width:1260px}   /* 오른쪽 내 신청내역 자리만큼 넓게 (작성 칸은 예전 너비 그대로) */
+  .la-grid{display:grid;grid-template-columns:minmax(0,852px) 340px;gap:16px;align-items:start;justify-content:center}
+  #lp-bar{max-width:1208px;margin-left:auto;margin-right:auto}
+  .la-hist{margin-top:0;position:sticky;top:56px;max-height:calc(100vh - 80px);overflow:auto}
+}
+</style>
 </head>
 <body>
 
@@ -1531,7 +1551,7 @@
       </div>
       <div id="la-hour-now" style="background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;padding:0.6rem 0.8rem;font-size:0.85rem;margin-bottom:0.8rem;line-height:1.6;">시수 현황 불러오는 중...</div>
       <div id="lh-quick">
-      <div class="hint" style="margin-bottom:0.5rem;">날짜·시간만 고르면 시수 문서의 <b>남은 빈 차시부터 이어서</b> 채워져요. 문서가 없거나 꽉 차면 새 문서가 저절로 만들어져요. 예) 9시~14시 → 9·10·11·13시 4차시 (점심 12~13시 제외). 아래 표에서 한 칸씩 직접 고쳐도 돼요.</div>
+      <div class="hint" style="margin-bottom:0.5rem;">날짜·시간만 고르면 시수 문서의 <b>남은 빈 차시부터 이어서</b> 채워져요. 문서가 없거나 꽉 차면 새 문서가 저절로 만들어져요. 예) 9시~14시 → 9·10·11·13시 4차시 (점심 12~13시 제외), 9:30~11:30 → 2차시. 아래 표에서 한 칸씩 직접 고쳐도 돼요.</div>
       <div class="form-grid fg3">
         <div class="form-group"><label>날짜</label><input type="date" id="lh-date" style="width:100%"></div>
         <div class="form-group"><label>시작</label><select id="lh-start" style="width:100%"></select></div>
@@ -2322,13 +2342,19 @@ function addresseeHTML(dept) {
   return '<div style="text-align:center;margin-top:10px;font-size:13pt;font-weight:700;letter-spacing:0.1em;border-top:2px solid black;padding-top:8px;">'+cfg.addressee+'</div>';
 }
 
+// 시수 시각: '9'(예전, 시) 또는 '9:30'(10분 단위) ↔ 분
+function tMin(v) { var t = String(v == null ? '' : v).trim(); if (/^\d{1,2}$/.test(t)) return Number(t) * 60; var m = t.match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; }
+function tStr(m) { var h = Math.floor(m / 60), mm = m % 60; return mm ? h + ':' + (mm < 10 ? '0' : '') + mm : String(h); }
+function tHM(m) { return (Math.floor(m / 60) < 10 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60); }
+function tDisp(v) { var m = tMin(v); if (isNaN(m)) return v ? String(v) : ''; return m % 60 ? tHM(m) : (m / 60) + '시'; }
+// 직원 근무시간 (분) — 관리자 직원 수정의 출근·퇴근 기준 / 유연근무, 없으면 9:00~18:00
 function getTimeRange(name) {
   const s = STAFF.find(x => x.name === name);
   if (s && s.timeRange) {
-    const parts = s.timeRange.split('-').map(Number);
-    if (parts.length === 2) return { min: parts[0], max: parts[1] };
+    const parts = String(s.timeRange).split('-').map(tMin);
+    if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && parts[1] > parts[0]) return { min: parts[0], max: parts[1] };
   }
-  return { min:9, max:18 };
+  return { min:540, max:1080 };
 }
 
 // ===== 예전 주소 파라미터(mode/senior/name)는 사용하지 않음 — 구글 로그인으로 통일 =====
@@ -2700,9 +2726,9 @@ function syncAltToForm() {
   renderAltTable();
 }
 
-function buildHourOptions(selected, minH, maxH) {
-  let html='<option value="">--</option>';
-  for (let h=minH;h<=maxH;h++) html+=`<option value="${h}" ${String(selected)===String(h)?'selected':''}>${h}시</option>`;
+function buildHourOptions(selected, minM, maxM) {   // 10분 단위 (값: '9' 또는 '9:30')
+  let html='<option value="">--</option>', sel=tMin(selected);
+  for (let m=minM;m<=maxM;m+=10) html+=`<option value="${tStr(m)}" ${sel===m?'selected':''}>${tHM(m)}</option>`;
   return html;
 }
 
@@ -2714,18 +2740,18 @@ function renderWriteTable() {
   const range=getTimeRange(reportData.name);
   reportData.rows.forEach((row,i)=>{
     const tr=document.createElement('tr');
-    const locked=row.confirmed;
+    const locked=row.confirmed&&row.month&&row.day;   // 빈 차시는 확인 표시 안 함
     if (locked) {
       tr.style.cssText='background:#f0f0f0;color:#888;';
       tr.innerHTML=`<td class="hour-num" style="color:#888">${i+1}</td>
         <td style="text-align:center;color:#555">${row.month||''}</td>
         <td style="text-align:center;color:#555">${row.day||''}</td>
-        <td style="text-align:center;color:#555">${row.timeStart?row.timeStart+'시':''} ${row.timeStart||row.timeEnd?'~':''} ${row.timeEnd?row.timeEnd+'시':''}</td>
+        <td style="text-align:center;color:#555">${tDisp(row.timeStart)} ${row.timeStart||row.timeEnd?'~':''} ${tDisp(row.timeEnd)}</td>
         <td style="text-align:center;color:#555">${row.note||''}</td>
         <td class="confirm-cell" style="text-align:center"><span style="font-size:0.7rem;color:#2d7a4f;font-weight:500;">✓확인</span></td>`;
     } else {
-      const startOpts=buildHourOptions(row.timeStart,range.min,range.max-1);
-      const endOpts=buildHourOptions(row.timeEnd,range.min+1,range.max);
+      const startOpts=buildHourOptions(row.timeStart,range.min,range.max-60);
+      const endOpts=buildHourOptions(row.timeEnd,range.min+60,range.max);
       const monthSel=MONTH_OPTIONS.map(o=>`<option value="${o}"${o==row.month?' selected':''}>${o||'월'}</option>`).join('');
       const daySel=DAY_OPTIONS.map(o=>`<option value="${o}"${o==row.day?' selected':''}>${o||'일'}</option>`).join('');
       tr.innerHTML=`<td class="hour-num">${i+1}</td>
@@ -2748,7 +2774,7 @@ function updateRow(i,field,val) { if(reportData.rows[i].confirmed) return; repor
 function onTimeStart(i,val) {
   if(reportData.rows[i].confirmed) return;
   reportData.rows[i].timeStart=val;
-  if (val){ const end=String(Number(val)+1); reportData.rows[i].timeEnd=end; const el=document.getElementById('te-'+i); if(el) el.value=end; }
+  if (val){ const end=tStr(tMin(val)+60); reportData.rows[i].timeEnd=end; const el=document.getElementById('te-'+i); if(el) el.value=end; }
   updateProgress();
 }
 function updateProgress() {
@@ -2942,6 +2968,13 @@ function addAltRow() {
 }
 
 // ===== 알림 함수들 =====
+// 화면 아래에 잠깐 뜨는 알림 (버튼 근처에서 저장 결과를 바로 보이게)
+function attToast(msg, bad) {
+  var t = document.getElementById('att-toast');
+  if (!t) { t = document.createElement('div'); t.id = 'att-toast'; t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:99999;padding:12px 20px;border-radius:12px;font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .25s;max-width:90vw;text-align:center'; document.body.appendChild(t); }
+  t.textContent = msg; t.style.background = bad ? '#fde8e8' : '#1f7a4c'; t.style.color = bad ? '#9b1c1c' : '#fff'; t.style.opacity = '1';
+  clearTimeout(attToast._t); attToast._t = setTimeout(function(){ t.style.opacity = '0'; }, 2200);
+}
 function showAlert(msg, type) {
   var areaId='alert-area';
   var area=document.getElementById(areaId);
@@ -3105,9 +3138,9 @@ function saveConfirm() {
   showAlert('저장 중...','info');
   gasRun('saveConfirmData', JSON.stringify(confirmData),
     function(r){
-      if (r.success){ showAlert('✅ 확인 저장되었습니다!','success'); gasRun('listAllData',undefined,function(res){if(res.success) renderDashboard(res.list);},function(){}); }
-      else showAlert('실패: '+r.message,'warn');
-    }, function(m){ showAlert('오류: '+m,'warn'); });
+      if (r.success){ showAlert('✅ 확인 저장되었습니다!','success'); attToast('✅ 저장되었습니다.'); gasRun('listAllData',undefined,function(res){if(res.success) renderDashboard(res.list);},function(){}); }
+      else { showAlert('실패: '+r.message,'warn'); attToast('저장하지 못했습니다: '+r.message, true); }
+    }, function(m){ showAlert('오류: '+m,'warn'); attToast('저장하지 못했습니다: '+m, true); });
 }
 
 // ===== 선임확인 저장 (대체시수 발생확인) =====
@@ -3119,7 +3152,7 @@ function saveAltOccConfirm() {
     calls++;
     gasRun('confirmAltOccRow', JSON.stringify({
       docNo:altConfirmData.docNo, name:altConfirmData.name, rowIdx:i, confirmed:!!row.occConfirmed
-    }), function(r){ done++; if(done+failed===calls){ if(!failed){ showAlert2('altconfirm','✅ 발생확인 저장되었습니다!','success'); loadAltDashboard(); } else showAlert2('altconfirm','일부 저장 실패','warn'); } },
+    }), function(r){ done++; if(done+failed===calls){ if(!failed){ showAlert2('altconfirm','✅ 발생확인 저장되었습니다!','success'); attToast('✅ 저장되었습니다.'); loadAltDashboard(); } else showAlert2('altconfirm','일부 저장 실패','warn'); } },
     function(m){ failed++; if(done+failed===calls) showAlert2('altconfirm','오류: '+m,'warn'); });
   });
   if (!calls) showAlert2('altconfirm','확인할 데이터가 없습니다.','warn');
@@ -3137,7 +3170,7 @@ function saveAltUseConfirm() {
     var i=rows.indexOf(row); // 원본 인덱스 사용
     gasRun('confirmAltUseRow', JSON.stringify({
       docNo:altConfirmData.docNo, name:altConfirmData.name, rowIdx:i, confirmed:!!row.useConfirmed
-    }), function(r){ done++; if(done+failed===calls){ if(!failed){ showAlert2('altconfirm','✅ 사용확인 저장되었습니다!','success'); loadAltDashboard(); } else showAlert2('altconfirm','일부 저장 실패','warn'); } },
+    }), function(r){ done++; if(done+failed===calls){ if(!failed){ showAlert2('altconfirm','✅ 사용확인 저장되었습니다!','success'); attToast('✅ 저장되었습니다.'); loadAltDashboard(); } else showAlert2('altconfirm','일부 저장 실패','warn'); } },
     function(m){ failed++; if(done+failed===calls) showAlert2('altconfirm','오류: '+m,'warn'); });
   });
 }
@@ -3273,7 +3306,7 @@ function renderConfirmTab() {
     if (!row.month&&!row.day) return;
     var tr=document.createElement('tr');
     tr.innerHTML='<td>'+row.seq+'차시</td><td>'+(row.month||'-')+'월</td><td>'+(row.day||'-')+'일</td>'
-      +'<td>'+(row.timeStart?row.timeStart+'시':'-')+' ~ '+(row.timeEnd?row.timeEnd+'시':'-')+'</td>'
+      +'<td>'+(row.timeStart?tDisp(row.timeStart):'-')+' ~ '+(row.timeEnd?tDisp(row.timeEnd):'-')+'</td>'
       +'<td style="text-align:left;padding-left:8px">'+(row.note||'')+'</td>'
       +'<td class="confirm-cell"><div class="confirm-check '+(row.confirmed?'checked':'')+'" id="cc2-'+i+'" onclick="toggleConfirm2('+i+')"></div></td>';
     tbody.appendChild(tr);
@@ -3460,7 +3493,7 @@ function renderPreview() {
     alertEl.innerHTML='⚠️ '+filled+'차시 작성됨 ('+(8-filled)+'차시 남음) — 보통은 8차시를 채운 뒤 인쇄합니다. <b>퇴사 등으로 정산할 때</b>는 지금 인쇄할 수 있어요.';
     printBtn.disabled=false;
   } else { alertEl.className='alert alert-warn no-print'; alertEl.innerHTML='⚠️ 입력된 차시가 없습니다. 먼저 데이터를 불러오세요.'; printBtn.disabled=true; }
-  const cfg=getDeptConfig(reportData.dept);
+  const cfg=getDeptConfig(lineDeptFor(reportData.name, reportData.dept));   // 본인 시수면 고른 결재라인
   const dateStr=getWriteDateStr();
   document.getElementById('preview-area').innerHTML=buildDocHTML(cfg,dateStr,false);
   document.getElementById('print-doc').innerHTML=buildDocHTML(cfg,dateStr,true);
@@ -3471,7 +3504,7 @@ function buildDocHTML(cfg, dateStr, forPrint) {
   const B='border:1px solid black;', TH=B+'background:#d9d9d9;text-align:center;padding:'+cellPad+';', TD=B+'text-align:center;padding:'+cellPad+';';
   const title=/^병가-/.test(reportData.docNo||'')?'병가(시간) 사용 보고서':'시수제 사용 보고서';
   const word=/^병가-/.test(reportData.docNo||'')?'병가(시간)':'휴가(시수제)';
-  const hm=t=>t===0||t?(String(t).indexOf(':')>=0?String(t):String(t).padStart(2,'0')+':00'):'';
+  const hm=t=>{ if(!(t===0||t)) return ''; const m=tMin(t); return isNaN(m)?String(t):tHM(m); };
   return `<div style="font-size:${fs};width:100%;font-family:'맑은 고딕','Malgun Gothic','Noto Sans KR',sans-serif">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${forPrint?'5mm':'10px'}">
       <div><div style="font-size:${forPrint?'10pt':'0.75rem'};font-weight:700;margin-bottom:${forPrint?'4mm':'6px'}">NO. ${esc(reportData.docNo||'')}</div>
@@ -3544,7 +3577,7 @@ function printAltOcc() {
     }).join('');
     return '<div class="alt-print-page">'+
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;">'+
-        '<div class="alt-pt-title">대체시수 발생 신청서</div>'+approvalBoxHTML(dept)+
+        '<div class="alt-pt-title">대체시수 발생 신청서</div>'+approvalBoxHTML(lineDeptFor(name, dept))+
       '</div>'+
       (totalPages>1?'<div class="alt-pt-page-info">'+(pi+1)+' / '+totalPages+' 페이지</div>':'')+
       '<table class="alt-pt-info">'+
@@ -3594,7 +3627,7 @@ function altUseHTML() {
   var rows = altUseData.rows || [];
   var name = altUseData.name || document.getElementById('altuse-name').value || '';
   var docNo = altUseData.docNo || document.getElementById('altuse-doc-no').value || '';
-  var dept = (leaveUser && leaveUser.name === name) ? (leaveUser.dept||'') : '';
+  var dept = (leaveUser && leaveUser.name === name) ? leaveLineDept() : '';   // 본인 신청서면 고른 결재라인
   var ROWS_PER_PAGE = 8;
   var pages = [];
   for (var p = 0; p < rows.length; p += ROWS_PER_PAGE) {
@@ -3763,7 +3796,7 @@ function renderMyRecord(data) {
     tr.innerHTML='<td style="text-align:center;border:1px solid var(--border);padding:6px">'+(row.seq||'')+'차시</td>'
       +'<td style="text-align:center;border:1px solid var(--border);padding:6px">'+(row.month||'-')+'월</td>'
       +'<td style="text-align:center;border:1px solid var(--border);padding:6px">'+(row.day||'-')+'일</td>'
-      +'<td style="text-align:center;border:1px solid var(--border);padding:6px">'+(row.timeStart?row.timeStart+'시':'-')+' ~ '+(row.timeEnd?row.timeEnd+'시':'-')+'</td>'
+      +'<td style="text-align:center;border:1px solid var(--border);padding:6px">'+(row.timeStart?tDisp(row.timeStart):'-')+' ~ '+(row.timeEnd?tDisp(row.timeEnd):'-')+'</td>'
       +'<td style="border:1px solid var(--border);padding:6px">'+(row.note||'')+'</td>'
       +'<td style="text-align:center;border:1px solid var(--border);padding:6px">'+(row.confirmed?'<span style="color:#27ae60;font-weight:bold">✅ 완료</span>':'<span style="color:#aaa">대기</span>')+'</td>';
     tbody.appendChild(tr);
@@ -4354,8 +4387,8 @@ function renderLeaveHistTable(list, tbodyId, isDash) {
   var html = '';
   list.forEach(function(h, idx) {
     var typeClass = h.type==='휴가'?'lb-leave':h.type==='시간외'?'lb-ot':'lb-sisu';
-    var statusClass = h.status==='확인'||h.status==='승인'||h.status==='확정'?'lb-ok':h.status==='반려'||h.status==='거절'?'lb-rej':'lb-wait';
-    var deleteBtn = (h.row && h.canDelete !== false) ? '<button onclick="deleteLeaveHistRow('+h.row+',\''+h.type+'\')" style="font-size:0.75rem;padding:3px 8px;background:#fee2e2;color:#991b1b;border:none;border-radius:4px;cursor:pointer;">삭제</button>' : '-';
+    var statusClass = h.status==='확인'||h.status==='승인'||h.status==='확정'||h.status==='수락'||h.status==='완료'?'lb-ok':h.status==='반려'||h.status==='거절'?'lb-rej':'lb-wait';
+    var deleteBtn = h.sub ? '<button onclick="goOtStatus()" style="font-size:0.75rem;padding:3px 8px;background:#eef2ff;color:#3730a3;border:none;border-radius:4px;cursor:pointer;">시간외 화면</button>' : (h.row && h.canDelete !== false) ? '<button onclick="deleteLeaveHistRow('+h.row+',\''+h.type+'\')" style="font-size:0.75rem;padding:3px 8px;background:#fee2e2;color:#991b1b;border:none;border-radius:4px;cursor:pointer;">삭제</button>' : '-';
     html += '<tr>';
     html += '<td style="text-align:center;padding:6px 8px;"><span class="leave-badge '+typeClass+'">'+h.type+'</span></td>';
     html += '<td style="text-align:center;padding:6px 8px;white-space:nowrap;font-size:0.82rem;">'+h.date+'</td>';
@@ -4382,7 +4415,7 @@ var histPrintItems = {};
 function printHistItem(type, row) {
   var h = histPrintItems[type+'_'+row]; if (!h || !h.pd || !leaveUser) return;
   var u = leaveUser, p = h.pd;
-  var base = { name:u.name, position:u.position||'', dept:u.dept||'', contact:u.contact||'' };
+  var base = { name:u.name, position:u.position||'', dept:(p.dept||u.dept||''), contact:u.contact||'' };   // 다시 출력: 신청 때 고른 결재라인(저장된 부서) 그대로
   if (type==='휴가') {
     printLeaveReq(Object.assign(base, { type:p.leaveType, start:p.start, end:p.end, days:p.days, reason:p.reason||'', delegate:p.delegate||'', remain:(p.remain === 0 || (p.remain !== '' && p.remain != null)) ? Number(p.remain) : '', date:h.date }, p.dept ? { dept:p.dept } : {}));
   } else if (type==='시간외') {
@@ -4393,6 +4426,8 @@ function printHistItem(type, row) {
   }
 }
 
+// 내 신청 내역의 시간외 사전신청 → 시간외 › 신청 현황(보고서 작성·취소는 거기서)
+function goOtStatus() { switchTab('overtime'); otTab('list'); }
 // 휴가(시수) 신청 화면에서 바로 '내 근태현황 › 내 신청 내역'으로
 function goMyHist() { switchTab('leave'); lvTab('hist'); try { loadLeaveHist(); } catch (e) {} }
 // ===== 내 신청 내역 로드 =====
@@ -4432,6 +4467,7 @@ function deleteLeaveHistRow(row, type) {
       if (calH && calH.pd && leaveUser) calCall({ action: 'calDelete', key: leaveCalKey(leaveUser.name, calH.pd.start, calH.pd.end) });
       showLeaveAlert('✅ 삭제되었습니다.', 'success', 'alert-area-leavehist');
       loadLeaveHist();
+      try { mhRender(laCur, true); } catch (e) {}
     } else {
       showLeaveAlert('삭제 실패: '+(res.msg||''), 'warn', 'alert-area-leavehist');
     }
@@ -4528,6 +4564,72 @@ function pickLeaveEtc(btn, gi, ii) {
   mv('view-comp-apply', 'lp-comp');     // 휴가(시수) 신청 › 🎁 대체휴무
   mv('view-leavehist', 'ld-hist');      // 내 근태현황 아래 › 내 신청 내역
 })();
+// ===== 휴가(시수) 신청 화면: 탭마다 그 종류의 내 신청내역 (PC는 오른쪽, 좁은 화면은 아래 접는 칸) =====
+var MH = { hist: null, kind: '' };
+(function laHistSetup() {
+  var v = document.getElementById('view-leave-apply'), bar = document.getElementById('lp-bar'); if (!v || !bar) return;
+  var grid = document.createElement('div'); grid.className = 'la-grid';
+  var main = document.createElement('div'); main.className = 'la-main';
+  var n = bar.nextSibling; while (n) { var nx = n.nextSibling; main.appendChild(n); n = nx; }
+  var aside = document.createElement('div'); aside.className = 'card la-hist no-print'; aside.id = 'la-hist';
+  aside.innerHTML = '<details id="la-hist-d"><summary id="la-hist-t">📋 내 신청내역</summary><div id="la-hist-body"><div class="mh-empty">불러오는 중…</div></div></details>';
+  grid.appendChild(main); grid.appendChild(aside); v.appendChild(grid);
+  if (window.matchMedia('(min-width:1100px)').matches) document.getElementById('la-hist-d').open = true;
+})();
+function mhBadge(st) { var ok = /확인 끝|확인|승인|확정|완료/.test(st) && !/대기|\d+\/\d+/.test(st), no = /반려|거절|취소/.test(st); return '<span class="leave-badge ' + (ok ? 'lb-ok' : no ? 'lb-rej' : 'lb-wait') + '">' + esc(st || '') + '</span>'; }
+function mhRender(kind, reload) {
+  kind = kind || laCur; MH.kind = kind;
+  var t = document.getElementById('la-hist-t'), body = document.getElementById('la-hist-body'); if (!t || !body || !leaveUser) return;
+  var names = { leave: '휴가', sisu: sisuKind === '병가' ? '병가(시간)' : '시수', alt: '대체시수', comp: '대체휴무' };
+  t.textContent = '📋 내 ' + (names[kind] || '') + ' 신청내역';
+  var put = function(html) { if (MH.kind === kind) body.innerHTML = html; };
+  var loading = function() { body.innerHTML = '<div class="mh-empty">불러오는 중…</div>'; };
+  var fail = function() { put('<div class="mh-empty">불러오지 못했어요.</div>'); };
+  if (kind === 'leave' || kind === 'comp') {
+    var draw = function() {
+      var type = kind === 'leave' ? '휴가' : '대체휴무';
+      var list = (MH.hist || []).filter(function(h){ return h.type === type; });
+      if (!list.length) return put('<div class="mh-empty">' + type + ' 신청이 아직 없어요.</div>');
+      put(list.slice(0, 30).map(function(h) {
+        var btns = '';
+        if (h.pd && /승인|확인|확정/.test(h.status)) { histPrintItems[h.type + '_' + h.row] = h; btns += '<button style="background:#e0f2fe;color:#075985" onclick="printHistItem(\'' + h.type + '\',' + h.row + ')">🖨️ 다시 출력</button>'; }
+        if (type === '휴가' && h.row && h.pd && h.canDelete !== false && String(h.pd.start) >= localDateStr()) { histPrintItems['휴가_' + h.row] = h; btns += '<button style="background:#fef3c7;color:#92400e" onclick="editLeaveStart(' + h.row + ')">수정</button>'; }
+        if (h.row && h.canDelete !== false) btns += '<button style="background:#fee2e2;color:#991b1b" onclick="deleteLeaveHistRow(' + h.row + ',\'' + h.type + '\')">삭제</button>';
+        return '<div class="mh-item"><div class="mh-top"><span class="mh-d">' + esc(h.detail || '') + '</span>' + mhBadge(h.status) + '</div><div style="color:#64748b;font-size:.76rem">신청 ' + esc(h.date || '') + '</div>' + (btns ? '<div class="mh-btns">' + btns + '</div>' : '') + '</div>';
+      }).join(''));
+    };
+    if (MH.hist && !reload) { draw(); return; }
+    loading();
+    gasRunLeave('getMyHistory', JSON.stringify({ name: leaveUser.name }), function(r) { MH.hist = Array.isArray(r) ? r : []; draw(); }, fail);
+    return;
+  }
+  if (kind === 'sisu') {
+    loading();
+    gasRun('getMySisuNow', JSON.stringify({ year: new Date().getFullYear(), kind: sisuKind }), function(r) {
+      var docs = (r && r.docs) || [], unit = sisuKind === '병가' ? '시간' : '차시';
+      if (!docs.length) return put('<div class="mh-empty">올해 ' + (sisuKind === '병가' ? '병가(시간)' : '시수') + ' 기록이 없어요.</div>');
+      put(docs.map(function(d) {
+        var st = d.filled && d.confirmed >= d.filled ? '선임 확인 끝' : '선임 확인 ' + d.confirmed + '/' + d.filled;
+        return '<div class="mh-item"><div class="mh-top"><span class="mh-d">' + esc(d.docNo) + '</span>' + mhBadge(st) + '</div><div style="color:#64748b;font-size:.76rem">' + d.filled + '/8' + unit + ' 작성</div>'
+          + '<div class="mh-btns"><button style="background:#eef2ff;color:#3730a3" onclick="openSisuDoc(\'' + esc(d.docNo) + '\')">열기</button><button style="background:#e0f2fe;color:#075985" onclick="printSisuDoc(\'' + esc(d.docNo) + '\')">🖨️ 출력</button></div></div>';
+      }).join(''));
+    }, fail);
+    return;
+  }
+  if (kind === 'alt') {
+    loading();
+    gasRun('getAltRecordList', leaveUser.name, function(r) {
+      if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) {} }
+      var list = (r && r.list) || [];
+      if (!list.length) return put('<div class="mh-empty">저장된 대체시수가 없어요.</div>');
+      put(list.slice(0, 30).map(function(it) {
+        var occT = it.totalRows || 0, occC = it.occConfirmed || 0, useT = it.useTotal || 0, useC = it.useConfirmed || 0;
+        var done = occT > 0 && occC >= occT && (useT === 0 || useC >= useT);
+        return '<div class="mh-item"><div class="mh-top"><span class="mh-d">' + esc(it.docNo) + '</span>' + mhBadge(done ? '완료' : '확인 대기') + '</div><div style="color:#64748b;font-size:.76rem">' + esc(it.dateRange || '-') + ' · 발생 확인 ' + occC + '/' + occT + (useT ? ' · 사용 확인 ' + useC + '/' + useT : '') + '</div></div>';
+      }).join(''));
+    }, fail);
+  }
+}
 // 휴가(시수) 신청 화면 위쪽 버튼: 고른 칸만 보여 줌
 var laCur = 'leave';
 function laPanel(name, sub) {
@@ -4538,6 +4640,7 @@ function laPanel(name, sub) {
   if (name === 'sisu') { if (sub === '연차' || sub === '병가') setSisuKind(sub, true); openSisuAcc(); }
   if (name === 'alt') openAltAcc(sub || laAltTab);
   if (name === 'comp') { loadCompApply(); compPreview(); }
+  try { mhRender(name); } catch (e) {}
 }
 // ===== 내 근태현황: 연차는 위에 작게 고정, 아래는 탭 (시수 현황 · 내 신청 내역 · 월별 근태현황) =====
 (function moveAttendIntoLeave() {
@@ -4584,6 +4687,7 @@ function setSisuKind(k, noLoad) {
   sisuKind = k === '병가' ? '병가' : '연차';
   document.querySelectorAll('.sk-b').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-k') === sisuKind); });
   if (!noLoad) openSisuAcc();
+  if (laCur === 'sisu') try { mhRender('sisu'); } catch (e) {}
 }
 function openSisuAcc() {
   if (!leaveUser) return;
@@ -4619,25 +4723,43 @@ function sisuPreview() {
   var show = !!reportData.docNo && laCur === 'sisu';
   card.style.display = show ? '' : 'none';
   if (!show) return;   // 보이지 않을 때 그리면 크기 계산이 틀어짐
-  try { pvDraw('sisu-pv', '<!DOCTYPE html><html><head><meta charset="utf-8"><style></style></head><body>' + buildDocHTML(getDeptConfig(reportData.dept), getWriteDateStr(), true) + '</body></html>'); } catch (e) {}
+  try { pvDraw('sisu-pv', '<!DOCTYPE html><html><head><meta charset="utf-8"><style></style></head><body>' + buildDocHTML(getDeptConfig(lineDeptFor(reportData.name, reportData.dept)), getWriteDateStr(), true) + '</body></html>'); } catch (e) {}
 }
 function sisuCanPrint(c) {   // 출력할 차례: 8차시가 찼거나, 연말(12월)·지난 해 문서 (그 밖에도 퇴사 정산은 인쇄 화면에서 확인 후 가능)
   var now = new Date();
   return c && c.filled > 0 && (c.filled >= 8 || now.getMonth() === 11 || (c.year && Number(c.year) < now.getFullYear()));
 }
 function openSisuHours() {
-  var rg = getTimeRange(leaveUser.name);
   var d = document.getElementById('lh-date'); if (!d.value) d.value = localDateStr();
-  var st = document.getElementById('lh-start'), en = document.getElementById('lh-end');
-  if (!st.options.length) { st.innerHTML = buildHourOptions('', rg.min, rg.max - 1); en.innerHTML = buildHourOptions('', rg.min + 1, rg.max); }
+  var st = document.getElementById('lh-start');
+  if (!st.options.length) lhFillTimes(getTimeRange(leaveUser.name), null);
+  if (!d.dataset.bound) { d.dataset.bound = '1'; d.addEventListener('change', lhLoadRange); st.addEventListener('change', function(){   // 시작을 고르면 종료는 1시간 뒤로
+    var en = document.getElementById('lh-end'), m = tMin(st.value); if (isNaN(m)) return; var v = tStr(m + 60); if ([].some.call(en.options, function(o){ return o.value === v; })) en.value = v; }); }
+  lhLoadRange();
   document.getElementById('lh-print').innerHTML = '';
   loadSisuNow();
+}
+// 날짜를 고르면 그날 내 근무시간(유연근무 포함)으로 시작·종료 목록을 10분 단위로
+function lhFillTimes(rg, info) {
+  var st = document.getElementById('lh-start'), en = document.getElementById('lh-end'), sv = st.value, ev = en.value;
+  st.innerHTML = buildHourOptions(sv, rg.min, rg.max - 60); en.innerHTML = buildHourOptions(ev, rg.min + 60, rg.max);
+  var h = document.getElementById('lh-range');
+  if (!h) { h = document.createElement('div'); h.id = 'lh-range'; h.className = 'hint'; h.style.margin = '0.3rem 0 0'; var g = st.closest('.form-grid'); if (g) g.after(h); }
+  h.innerHTML = '이날 근무시간 <b>' + tHM(rg.min) + '~' + tHM(rg.max) + '</b>' + (info && info.flex ? ' (유연근무)' : '') + (info && info.lunch ? ' · 점심 ' + info.lunch[0] + '~' + info.lunch[1] + ' 제외' : '') + ' · 10분 단위로 고르고, 1시간 = 1차시예요. 예) 9:30~11:30 → 2차시';
+}
+function lhLoadRange() {
+  var date = document.getElementById('lh-date').value; if (!date) return;
+  gasRun('getSisuRange', JSON.stringify({ date: date }), function(r) {
+    if (!r || !r.ok) return;
+    lhFillTimes({ min: tMin(r.start), max: tMin(r.end) }, r);
+  }, function(){});
 }
 function loadSisuNow() {
   var box = document.getElementById('la-hour-now');
   gasRun('getMySisuNow', JSON.stringify({ year: new Date().getFullYear(), kind: sisuKind }), function(r) {
     var c = r && r.ok && r.current;
     setTimeout(function(){ selfConfirmBtn(c); }, 0);
+    setTimeout(function(){ sisuDocList(r && r.docs, c); }, 0);
     if (sisuKind === '병가') {
       box.innerHTML = '🤒 <b>병가 (1시간 단위)</b> · <b>선임 확인</b>을 받고, <b>8시간</b>이 차면 병가 1일로 묶어 출력해서 수기 결재해요. <b>연차에서는 빠지지 않아요.</b>'
         + (c ? '<br>지금 병가 문서 <b>' + esc(c.docNo) + '</b>: ' + c.filled + '/8시간 · 선임 확인 ' + c.confirmed + '시간' + (c.filled >= 8 ? ' — <b>출력할 차례예요</b>' : ' · ' + (8 - c.filled) + '시간 남음') : '<br>올해 병가(시간) 기록이 아직 없어요.');
@@ -4652,6 +4774,29 @@ function loadSisuNow() {
     if (sisuCanPrint(c)) document.getElementById('lh-print').innerHTML = '<button class="btn btn-accent" onclick="printSisuDoc(\'' + esc(c.docNo) + '\')">🖨️ ' + esc(c.docNo) + ' 출력</button>';
   }, function(){ box.textContent = '시수 현황을 불러오지 못했습니다.'; });
 }
+// 올해 다른 시수 문서(예: 8차시가 차서 2장으로 넘어간 1장)도 열어 보고 출력할 수 있게
+function sisuDocList(docs, cur) {
+  var box = document.getElementById('la-hour-now'); if (!box) return;
+  var old = document.getElementById('lh-docs'); if (old) old.remove();
+  var others = (docs || []).filter(function(d){ return d.filled > 0 && (!cur || d.docNo !== cur.docNo); });
+  if (!others.length) return;
+  var unit = sisuKind === '병가' ? '시간' : '차시';
+  box.insertAdjacentHTML('beforeend', '<div id="lh-docs" style="margin-top:8px">📄 다른 문서: ' + others.slice(0, 8).map(function(d){
+    var st = d.confirmed >= d.filled ? '확인 끝' : '선임 확인 ' + d.confirmed + '/' + d.filled;
+    return '<button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:0.8rem;margin:2px" onclick="openSisuDoc(\'' + esc(d.docNo) + '\')">' + esc(d.docNo) + ' · ' + d.filled + '/8' + unit + ' · ' + st + '</button>';
+  }).join('') + '</div>');
+}
+function openSisuDoc(docNo) {
+  gasRun('loadData', JSON.stringify({ docNo: docNo, name: leaveUser.name }), function(r) {
+    if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) {} }
+    if (!r || !r.success || !r.data) { showLeaveAlert('문서를 불러오지 못했습니다.','warn','alert-area-leave-apply'); return; }
+    reportData = r.data; syncToForm(); sisuTableToggle();
+    var filled = (reportData.rows || []).filter(function(x){ return x.month && x.day; }).length;
+    showLeaveAlert('📄 ' + esc(docNo) + ' 문서를 열었어요 (' + filled + '/8). 아래 표에서 보고, 출력할 때는 오른쪽 [출력] 단추를 누르세요.','info','alert-area-leave-apply');
+    document.getElementById('lh-print').innerHTML = '<button class="btn btn-accent" onclick="printSisuDoc(\'' + esc(docNo) + '\')">🖨️ ' + esc(docNo) + ' 출력</button>';
+  }, function(m){ showLeaveAlert('오류: ' + esc(m),'warn','alert-area-leave-apply'); });
+}
+
 // 최종결재자(담당 선임이 없는 사람)는 본인 시수를 본인이 확인
 function isFinalApprover() {
   if (!leaveUser) return false;
@@ -4681,12 +4826,12 @@ function selfConfirmSisu(docNo) {
 function submitSisuHours() {
   var date = document.getElementById('lh-date').value, s = document.getElementById('lh-start').value, e = document.getElementById('lh-end').value;
   if (!date || s === '' || e === '') { showLeaveAlert('날짜와 시작·종료 시각을 고르세요.','warn','alert-area-leave-apply'); return; }
-  if (Number(e) <= Number(s)) { showLeaveAlert('종료 시각이 시작보다 늦어야 해요.','warn','alert-area-leave-apply'); return; }
+  if (tMin(e) <= tMin(s)) { showLeaveAlert('종료 시각이 시작보다 늦어야 해요.','warn','alert-area-leave-apply'); return; }
   var btn = document.getElementById('lh-btn'); btn.disabled = true;
-  gasRun('addSisuHours', JSON.stringify({ date: date, start: Number(s), end: Number(e), note: '개인사유', kind: sisuKind }), function(r) {
+  gasRun('addSisuHours', JSON.stringify({ date: date, start: s, end: e, note: '개인사유', kind: sisuKind }), function(r) {
     btn.disabled = false;
     if (!r || !r.ok) { showLeaveAlert('기록하지 못했습니다: ' + esc(r && r.msg || ''),'warn','alert-area-leave-apply'); return; }
-    showLeaveAlert('✅ ' + (r.kind === '병가' ? '[병가] ' : '') + (r.list || []).join(', ') + ' → ' + r.hours + (r.kind === '병가' ? '시간' : '차시') + (r.lunch ? ' (점심 ' + r.lunch[0] + '~' + r.lunch[1] + '시 제외)' : '') + '를 시수 ' + r.docs.map(function(d){ return esc(d.docNo) + '(' + d.filled + '/8)'; }).join(', ') + '에 기록했습니다. 선임 확인을 기다려요.'
+    showLeaveAlert('✅ ' + (r.kind === '병가' ? '[병가] ' : '') + (r.list || []).join(', ') + ' → ' + r.hours + (r.kind === '병가' ? '시간' : '차시') + (r.lunch ? ' (점심 ' + r.lunch[0] + '~' + r.lunch[1] + ' 제외)' : '') + '를 시수 ' + r.docs.map(function(d){ return esc(d.docNo) + '(' + d.filled + '/8)'; }).join(', ') + '에 기록했습니다. 선임 확인을 기다려요.'
       + (r.full.length ? ' <b>' + r.full.map(esc).join(', ') + ' 문서가 8차시가 됐어요 — 출력해서 수기 결재받으세요.</b>' : ''),'success','alert-area-leave-apply');
     document.getElementById('lh-start').value = ''; document.getElementById('lh-end').value = '';
     loadSisuNow(); loadLeaveApplyInfo(); openSisuAcc();
@@ -4747,6 +4892,7 @@ function delegateChanged() {
 }
 function loadLeaveApplyInfo() {
   if (!leaveUser) return;
+  setTimeout(function(){ try { mhRender(laCur, true); } catch (e) {} }, 300);   // 오른쪽 내 신청내역도 새로
   loadSisuNow();
   ensureHolidays(function(){ calcLeaveDaysLeave(); });
   loadDelegates();
@@ -4765,8 +4911,13 @@ function fillLeaveLine() {
   var cur = [saved, laBal && laBal.lastDept, leaveUser.dept].filter(function(x) { return x && depts.indexOf(x) >= 0; })[0] || depts[0];
   sel.innerHTML = depts.map(function(d) { var c = getDeptConfig(d); return '<option value="' + esc(d) + '"' + (d === cur ? ' selected' : '') + '>' + esc(d) + ' — ' + esc((c.approvers || []).join(' → ')) + '</option>'; }).join('');
   box.style.display = '';
+  leaveLineChanged();   // 칸을 채운 뒤 미리보기도 고른 라인으로 다시 그림 (먼저 그려진 미리보기는 직원 본래 부서 라인이었음)
 }
-function leaveLineChanged() { try { localStorage.setItem(leaveLineKey(), document.getElementById('leave-line').value); } catch (e) {} }
+function leaveLineChanged() { try { localStorage.setItem(leaveLineKey(), document.getElementById('leave-line').value); } catch (e) {}
+  // 고르자마자 미리보기에 반영 (휴가·시수·대체시수·대체휴무 모두 같은 결재라인)
+  try { leavePreview(); } catch (e) {} try { sisuPreview(); } catch (e) {} try { compPreview(); } catch (e) {} try { altUsePreview(); } catch (e) {} }
+// 결재란에 쓸 부서: 본인 문서면 위에서 고른 결재라인, 남의 문서(선임이 보는 것 등)면 그 문서의 부서
+function lineDeptFor(name, dept) { return leaveUser && name && name === leaveUser.name ? leaveLineDept() : (dept || ''); }
 function leaveLineDept() { var b = document.getElementById('leave-line-box'), s = document.getElementById('leave-line'); return b && b.style.display !== 'none' && s && s.value ? s.value : (leaveUser && leaveUser.dept || ''); }
 function renderLeaveApplyBalance() {
   var box = document.getElementById('la-balance'); if (!box) return;
@@ -5833,7 +5984,7 @@ function renderAdminDetail(d) {
     return item('<b>'+esc(x.type)+'</b> '+esc(x.start)+(x.end && x.end!==x.start ? ' ~ '+esc(x.end) : ''), esc(x.reason), fmtDays(x.days)+' '+statusBadge(x.status));
   });
   var sisu = d.sisuje.list.map(function(x){
-    return item(x.month+'월 '+x.day+'일 '+esc(x.start)+'시~'+esc(x.end)+'시', esc(x.docNo)+(x.note?' · '+esc(x.note):''), statusBadge(x.confirmed?'확인':'대기'));
+    return item(x.month+'월 '+x.day+'일 '+esc(tDisp(x.start))+'~'+esc(tDisp(x.end)), esc(x.docNo)+(x.note?' · '+esc(x.note):''), statusBadge(x.confirmed?'확인':'대기'));
   });
   var ot = d.overtime.list.map(function(x){
     return item('<b>'+esc(x.workDate)+'</b> '+esc(x.start)+'~'+esc(x.end)+' ('+fmtNum(x.hours)+'h)', esc(x.content), fmtNum(x.pay)+'원 '+statusBadge(x.status));
@@ -6138,7 +6289,7 @@ function submitCompLeaveApply() {
   if (!date) { showLeaveAlert('사용 날짜를 선택하세요.','warn','alert-area-comp-apply'); return; }
   showLeaveAlert('신청 중...','info','alert-area-comp-apply');
   lastCompReqData = {
-    name: leaveUser.name, position: leaveUser.position||'', dept: leaveUser.dept||'', contact: leaveUser.contact||'',
+    name: leaveUser.name, position: leaveUser.position||'', dept: leaveLineDept(), contact: leaveUser.contact||'',
     days: days, date: date, reason: reason, deputy: compDeputy(), submitDate: new Date().toISOString().split('T')[0],
     remain: compBal === null ? '' : Math.round((compBal - (parseFloat(days) || 0)) * 1000) / 1000
   };
@@ -6147,7 +6298,7 @@ function submitCompLeaveApply() {
       showLeaveAlert('✅ 대체휴무 신청이 완료되었습니다. 관리자 승인 후 사용 처리됩니다.','success','alert-area-comp-apply');
       document.getElementById('comp-submit-btn').style.display = 'none';
       document.getElementById('comp-after-submit').style.display = 'flex';
-      loadCompApply(); compPreview();
+      loadCompApply(); compPreview(); try { mhRender('comp', true); } catch (e) {}
     } else {
       showLeaveAlert('오류: '+(res.msg||''),'warn','alert-area-comp-apply');
     }
@@ -6186,7 +6337,7 @@ function compPreview() {
   card.style.display = laCur === 'comp' ? '' : 'none';
   if (laCur !== 'comp') return;
   var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
-  var d = lastCompReqData || { name: leaveUser.name, position: leaveUser.position || '', dept: leaveUser.dept || '', contact: leaveUser.contact || '',
+  var d = lastCompReqData || { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept(), contact: leaveUser.contact || '',
     remain: compBal === null ? '' : Math.round((compBal - (parseFloat(g('comp-apply-days')) || 0)) * 1000) / 1000, days: g('comp-apply-days'), date: g('comp-apply-date'), reason: g('comp-apply-reason'),
     deputy: (function(){ try { return compDeputy(); } catch (e) { return ''; } })(), submitDate: new Date().toISOString().split('T')[0] };
   try { pvDraw('comp-pv', compReqHTML(d)); } catch (e) {}

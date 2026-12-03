@@ -349,6 +349,7 @@ function comboInit() {
     const dl = document.createElement('datalist'); dl.id = 'cb_' + id; dl.innerHTML = opts.map((o) => `<option value="${esc(o)}">`).join('');
     const inp = document.createElement('input'); inp.id = id; inp.className = 'combo'; inp.dataset.list = dl.id; inp.autocomplete = 'off';
     inp.value = cur; inp.dataset.last = cur; inp.dataset.req = '1'; inp.placeholder = '고르거나 입력';
+    if (matchMedia('(pointer: coarse)').matches) { inp.readOnly = true; inp.setAttribute('inputmode', 'none'); inp.placeholder = '눌러서 고르기'; }   // 휴대폰: 자판 없이 목록에서만 고름
     inp.addEventListener('focus', () => inp.select());
     inp.addEventListener('change', () => comboFix(inp));
     inp.addEventListener('blur', () => comboFix(inp));

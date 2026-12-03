@@ -17,12 +17,21 @@ header p { margin:2px 0 0; font-size:13px; opacity:.85; }
 .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
 dl { margin:0; display:grid; grid-template-columns:78px 1fr; gap:6px 10px; font-size:15px; }
 dt { color:var(--muted); } dd { margin:0; }
-label.f { display:block; font-weight:700; font-size:14px; margin:14px 0 4px; }
+label.f, div.f { display:block; font-weight:700; font-size:14px; margin:14px 0 4px; }
 input[type=text], input[type=tel] { width:100%; padding:12px; border:1.5px solid var(--line); border-radius:10px; font:inherit; background:#fff; }
 .btn { width:100%; margin-top:16px; border:0; background:var(--pine); color:#fff; padding:14px; border-radius:10px; font:inherit; font-weight:700; font-size:17px; cursor:pointer; }
 .btn:disabled { opacity:.5; }
 .agree { display:flex; gap:10px; align-items:flex-start; margin-top:16px; font-size:14px; background:var(--bg); padding:12px; border-radius:10px; }
 .agree input { width:22px; height:22px; flex:none; margin-top:2px; }
+.multi { display:flex; flex-direction:column; gap:6px; }
+.multi label { display:flex; gap:10px; align-items:center; border:1.5px solid var(--line); border-radius:10px; padding:10px 12px; background:#fff; cursor:pointer; }
+.multi input { width:20px; height:20px; flex:none; margin:0; }
+input.etc { margin-top:8px; }
+.notice-box { border:1px solid var(--line); border-radius:14px; padding:16px; margin-top:16px; background:#fff; }
+.notice-box .nb-t { display:block; font-size:17px; margin-bottom:8px; }
+.notice-box .nb-c { white-space:pre-wrap; font-size:14px; line-height:1.7; color:#444; max-height:320px; overflow:auto; }
+.notice-box .nb-ok { display:flex; gap:10px; align-items:center; border-top:1px solid var(--line); margin-top:14px; padding-top:12px; font-size:15px; cursor:pointer; }
+.notice-box .nb-ok input { width:22px; height:22px; flex:none; margin:0; }
 .hint { color:var(--muted); font-size:13px; }
 .err { background:var(--red-soft); color:var(--red); border-radius:10px; padding:10px 12px; margin-top:12px; font-size:14px; }
 .center { text-align:center; padding:56px 20px; }
@@ -203,11 +212,16 @@ function minorForm(c) {
 function boot(c) {
   const period = c.시작일 && c.종료일 ? `${c.시작일} ~ ${c.종료일}` : '';
   const fd = c.항목 || { 주소: true, 전달할말: true, 추가: [] }, memoLab = fd.전달할말라벨 || '전달할 말';
-  const extraHtml = (fd.추가 || []).map(x => `<label class="f" for="${x.id}">${esc(x.라벨)}${x.필수 ? '' : ' (선택)'}</label>` + (x.유형 === '선택'
-    ? `<select id="${x.id}" ${x.필수 ? 'required' : ''}><option value="">선택해 주세요</option>${x.선택지.map(o => `<option>${esc(o)}</option>`).join('')}</select>`
+  const etcBox = x => x.기타 ? `<input type="text" id="${x.id}_etc" class="etc" maxlength="100" placeholder="기타 내용을 적어 주세요" style="display:none">` : '';
+  const extraHtml = (fd.추가 || []).map(x => x.유형 === '안내'
+    ? `<div class="notice-box"><b class="nb-t">${esc(x.라벨)}</b><div class="nb-c">${esc(x.내용 || '')}</div><label class="nb-ok"><input type="checkbox" id="${x.id}"><span>위 내용을 모두 확인하였습니다. (필수)</span></label></div>`
+    : (x.유형 === '여러선택' ? `<div class="f" id="${x.id}_l">${esc(x.라벨)}${x.필수 ? '' : ' (선택)'} <span class="hint" style="font-weight:400">· 여러 개 고를 수 있어요</span></div>`
+      : `<label class="f" for="${x.id}">${esc(x.라벨)}${x.필수 ? '' : ' (선택)'}</label>`) + (x.유형 === '선택'
+    ? `<select id="${x.id}" ${x.필수 ? 'required' : ''}><option value="">선택해 주세요</option>${x.선택지.map(o => `<option>${esc(o)}</option>`).join('')}${x.기타 ? '<option value="기타">기타 (직접 입력)</option>' : ''}</select>${etcBox(x)}`
+    : x.유형 === '여러선택' ? `<div class="multi" id="${x.id}" role="group" aria-labelledby="${x.id}_l">${x.선택지.map(o => `<label><input type="checkbox" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('')}${x.기타 ? '<label><input type="checkbox" value="기타"><span>기타 (직접 입력)</span></label>' : ''}</div>${etcBox(x)}`
     : x.유형 === '날짜' ? `<input type="date" id="${x.id}" ${x.필수 ? 'required' : ''}>`
     : `<input type="text" id="${x.id}" maxlength="200" ${x.필수 ? 'required' : ''}>`)).join('');
-  const items = ['이름', '연락처'].concat(fd.주소 ? ['주소(선택)'] : [], fd.전달할말 ? [memoLab + '(선택)'] : [], (fd.추가 || []).map(x => x.라벨));
+  const items = ['이름', '연락처'].concat(fd.주소 ? ['주소(선택)'] : [], fd.전달할말 ? [memoLab + '(선택)'] : [], (fd.추가 || []).filter(x => x.유형 !== '안내').map(x => x.라벨));
   $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>${esc(c.강좌명)}</h1><p>${esc(fullOrg(c.지회명))} 수강 신청</p></div></header>
   <div class="wrap">
     <p class="hint noprint" style="text-align:right;margin:10px 0 0"><a href="#sf" onclick="document.getElementById('sf').scrollIntoView({behavior:'smooth'});return false">이미 신청하셨나요? 내 접수 결과 확인 ↓</a></p>
@@ -241,6 +255,17 @@ function boot(c) {
     ${statusBox()}
   </div>`;
   bindStatus();
+  // 추가 항목 값 읽기 / '기타' 고르면 직접 입력 칸 보이기
+  const isEtc = x => x.유형 === '여러선택' ? !!$('#' + x.id + ' input[value="기타"]:checked') : $('#' + x.id).value === '기타';
+  (fd.추가 || []).filter(x => x.기타).forEach(x => { const sync = () => { const on = isEtc(x), t = $('#' + x.id + '_etc'); t.style.display = on ? 'block' : 'none'; if (on && document.activeElement !== t) t.focus(); };
+    $('#' + x.id).addEventListener('change', sync); });
+  const exVal = x => x.유형 === '안내' ? $('#' + x.id).checked : x.유형 === '여러선택' ? [...document.querySelectorAll('#' + x.id + ' input:checked')].map(i => i.value) : $('#' + x.id).value;
+  const exShow = x => { const v = exVal(x), etc = x.기타 && isEtc(x) ? '기타(' + $('#' + x.id + '_etc').value.trim() + ')' : '';
+    if (x.유형 === '안내') return v ? '확인함' : ''; if (x.유형 === '여러선택') return v.map(o => o === '기타' ? etc : o).join(', '); return v === '기타' && etc ? etc : String(v).trim(); };
+  const exCheck = () => { for (const x of (fd.추가 || [])) { const v = exVal(x);
+    if (x.유형 === '안내' && !v) return `'${x.라벨}' 내용을 읽고 '위 내용을 모두 확인하였습니다'에 체크해 주세요.`;
+    if (x.유형 === '여러선택' && x.필수 && !v.length) return `'${x.라벨}' 항목을 하나 이상 골라 주세요.`;
+    if (x.기타 && isEtc(x) && !$('#' + x.id + '_etc').value.trim()) return `'${x.라벨}' 항목의 기타 내용을 적어 주세요.`; } return ''; };
   const minor = fd.미성년 ? minorForm(c) : null;
   if (location.hash === '#status' && $('#sf')) setTimeout(() => { $('#sf').scrollIntoView({ behavior: 'smooth' }); $('#sn').focus(); }, 200);
   const addrText = () => { if (!$('#z')) return ''; const z = $('#z').value.trim(), a = $('#a1').value.trim(), b = $('#a2').value.trim(); return a || b ? ((z ? '(' + z + ') ' : '') + a + (b ? ' ' + b : '')).trim() : ''; };
@@ -258,12 +283,13 @@ function boot(c) {
     ev.preventDefault();
     if (PREVIEW) { $('#e').innerHTML = '<div class="err">미리보기 화면이라 실제로 접수되지 않습니다.</div>'; return; }
     const b = $('#b'); $('#e').innerHTML = '';
+    { const msg = exCheck(); if (msg) { $('#e').innerHTML = `<div class="err">${esc(msg)}</div>`; return; } }
     if (minor) { const msg = minor.check(); if (msg) { $('#e').innerHTML = `<div class="err">${esc(msg)}</div>`; return; } }
     b.disabled = true;
     try {
-      const r = await api('applySubmit', { 이름: $('#n').value, 연락처: $('#p').value, 비고: $('#m') ? $('#m').value : '', 주소: addrText(), 답변: Object.fromEntries((fd.추가 || []).map(x => [x.id, $('#' + x.id).value])), 동의: $('#a').checked, website: $('#w').value, 미성년: minor ? minor.value() : undefined });
+      const r = await api('applySubmit', { 이름: $('#n').value, 연락처: $('#p').value, 비고: $('#m') ? $('#m').value : '', 주소: addrText(), 답변: Object.fromEntries((fd.추가 || []).flatMap(x => [[x.id, exVal(x)]].concat(x.기타 ? [[x.id + '_기타', $('#' + x.id + '_etc').value]] : []))), 동의: $('#a').checked, website: $('#w').value, 미성년: minor ? minor.value() : undefined });
       const nm = $('#n').value.trim(), ph = $('#p').value.trim(), ad = addrText(), mm = $('#m') ? $('#m').value.trim() : '';
-      const ex = (fd.추가 || []).map(x => [x.라벨, $('#' + x.id).value.trim()]).filter(x => x[1]);
+      const ex = (fd.추가 || []).map(x => [x.라벨, exShow(x)]).filter(x => x[1]);
       const mv = minor ? minor.value() : null;
       if (mv) { ex.unshift(['수강 대상', mv.대상]); if (mv.대상 !== '성인') ex.push(['보호자', `${mv.보호자성명} (${mv.관계}) ${mv.보호자연락처}`], ['보호자 동의', '동의함 · 서명 완료']); }
       const now = new Date(), pad = x => String(x).padStart(2, '0'), at = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;

@@ -3318,12 +3318,16 @@ function applyContext_(linkToken) {
 }
 // ---- 접수 항목 (담당자가 켜고 끄거나 새로 추가) ----
 const APPLY_EXTRA_MAX = 10;
+const APPLY_TYPES = ['글', '선택', '여러선택', '안내'];   // 글로 쓰기 / 하나 고르기 / 여러 개 고르기 / 긴 안내문 + 확인 체크
+const APPLY_NOTE_MAX = 2000;
 function applyFields_(row) {
   let o = {};
   try { o = JSON.parse(String(row && row.항목 || '')) || {}; } catch (e) { o = {}; }
-  const extra = (Array.isArray(o.추가) ? o.추가 : []).slice(0, APPLY_EXTRA_MAX).map((x, i) => ({
-    id: 'x' + (i + 1), 라벨: String(x.라벨 || '').trim().slice(0, 30), 유형: x.유형 === '선택' ? '선택' : '글', 필수: x.필수 === true,
-    선택지: x.유형 === '선택' ? (Array.isArray(x.선택지) ? x.선택지 : []).map(v => String(v).trim().slice(0, 30)).filter(v => v).slice(0, 8) : [] })).filter(x => x.라벨);
+  const extra = (Array.isArray(o.추가) ? o.추가 : []).slice(0, APPLY_EXTRA_MAX).map((x, i) => {
+    const T = APPLY_TYPES.indexOf(x.유형) !== -1 ? x.유형 : '글', opt = T === '선택' || T === '여러선택';
+    return { id: 'x' + (i + 1), 라벨: String(x.라벨 || '').trim().slice(0, 30), 유형: T, 필수: T === '안내' ? true : x.필수 === true,
+      선택지: opt ? (Array.isArray(x.선택지) ? x.선택지 : []).map(v => String(v).trim().slice(0, 30)).filter(v => v).slice(0, 8) : [],
+      기타: opt && x.기타 === true, 내용: T === '안내' ? String(x.내용 || '').slice(0, APPLY_NOTE_MAX) : '' }; }).filter(x => x.라벨);
   return { 주소: o.주소 !== false, 전달할말: o.전달할말 !== false, 전달할말라벨: String(o.전달할말라벨 || '').trim().slice(0, 30), 추가: extra,
     미성년: o.미성년 === true, 동의서링크: /^https:\/\/\S+$/.test(String(o.동의서링크 || '')) ? String(o.동의서링크).slice(0, 500) : '' };
 }
@@ -3340,11 +3344,18 @@ function cleanApplyFields_(v) {
   const out = extra.map(x => {
     const lab = String(x.라벨).trim();
     if (lab.length > 30) fail_('항목 이름은 30자까지 쓸 수 있습니다.');
-    const sel = x.유형 === '선택';
-    const opts = sel ? (Array.isArray(x.선택지) ? x.선택지 : String(x.선택지 || '').split(',')).map(o => String(o).trim()).filter(o => o) : [];
-    if (sel && opts.length < 2) fail_(`'${lab}' 항목은 선택지를 2개 이상 적어 주세요. (쉼표로 구분)`);
+    const T = APPLY_TYPES.indexOf(x.유형) !== -1 ? x.유형 : '글', sel = T === '선택' || T === '여러선택', etc = sel && x.기타 === true;
+    if (T === '안내') {
+      const body = String(x.내용 || '').replace(/\r\n/g, '\n').trim();
+      if (!body) fail_(`'${lab}' 안내문 내용을 적어 주세요.`);
+      if (body.length > APPLY_NOTE_MAX) fail_(`'${lab}' 안내문은 ${APPLY_NOTE_MAX}자까지 쓸 수 있습니다.`);
+      return { 라벨: lab, 유형: '안내', 필수: true, 선택지: [], 기타: false, 내용: body };
+    }
+    let opts = sel ? (Array.isArray(x.선택지) ? x.선택지 : String(x.선택지 || '').split(',')).map(o => String(o).trim()).filter(o => o) : [];
+    if (etc) opts = opts.filter(o => o !== '기타');   // '기타'는 따로 붙임
+    if (sel && opts.length + (etc ? 1 : 0) < 2) fail_(`'${lab}' 항목은 선택지를 2개 이상 적어 주세요. (쉼표로 구분)`);
     if (opts.some(o => o.length > 30) || opts.length > 8) fail_(`'${lab}' 항목의 선택지는 8개 이내, 각 30자 이내로 적어 주세요.`);
-    return { 라벨: lab, 유형: sel ? '선택' : '글', 필수: x.필수 === true, 선택지: opts };
+    return { 라벨: lab, 유형: T, 필수: x.필수 === true, 선택지: opts, 기타: etc, 내용: '' };
   });
   const link = String(v.동의서링크 || '').trim();
   if (link && (!/^https:\/\/\S+$/.test(link) || link.length > 500)) fail_('동의서 양식 링크는 https:// 로 시작하는 주소(500자 이내)로 넣어 주세요.');
@@ -3388,9 +3399,26 @@ function withOrgFields_(fields, chapter) {   // 접수 신청서 = 기관 공통
 function applyAnswers_(fields, form) {   // 추가 항목 답변 → [{라벨, 값}] (빈 필수 항목이면 오류)
   const src = form && typeof form.답변 === 'object' && form.답변 ? form.답변 : {}, out = [];
   fields.추가.forEach(x => {
-    const val = String(src[x.id] == null ? '' : src[x.id]).trim().slice(0, 200);
+    const raw = src[x.id];
+    if (x.유형 === '안내') {   // 긴 안내문: 꼭 '확인'에 체크해야 함
+      if (raw !== true && raw !== '확인') fail_(`'${x.라벨}' 내용을 읽고 '위 내용을 모두 확인하였습니다'에 체크해 주세요.`);
+      out.push({ 라벨: x.라벨, 값: '확인함' }); return;
+    }
+    const etcTxt = () => { const t = String(src[x.id + '_기타'] == null ? '' : src[x.id + '_기타']).trim().slice(0, 100); if (!t) fail_(`'${x.라벨}' 항목의 기타 내용을 적어 주세요.`); return '기타(' + t + ')'; };
+    if (x.유형 === '여러선택') {
+      const vals = [];
+      (Array.isArray(raw) ? raw : String(raw == null ? '' : raw).split(',')).map(v => String(v).trim()).filter(v => v).forEach(v => {
+        if (v === '기타' && x.기타) { vals.push(etcTxt()); return; }
+        if (x.선택지.indexOf(v) === -1) fail_(`'${x.라벨}' 항목은 목록에서 골라 주세요.`);
+        if (vals.indexOf(v) === -1) vals.push(v);
+      });
+      if (!vals.length) { if (x.필수) fail_(`'${x.라벨}' 항목을 하나 이상 골라 주세요.`); return; }
+      out.push({ 라벨: x.라벨, 값: vals.join(', ').slice(0, 300) }); return;
+    }
+    let val = String(raw == null ? '' : raw).trim().slice(0, 200);
     if (!val) { if (x.필수) fail_(`'${x.라벨}' 항목을 입력해 주세요.`); return; }
-    if (x.유형 === '선택' && x.선택지.indexOf(val) === -1) fail_(`'${x.라벨}' 항목은 목록에서 골라 주세요.`);
+    if (x.유형 === '선택' && val === '기타' && x.기타) val = etcTxt();
+    else if (x.유형 === '선택' && x.선택지.indexOf(val) === -1) fail_(`'${x.라벨}' 항목은 목록에서 골라 주세요.`);
     if (x.유형 === '날짜' && !/^\d{4}-\d{2}-\d{2}$/.test(val)) fail_(`'${x.라벨}' 항목은 날짜로 입력해 주세요.`);
     out.push({ 라벨: x.라벨, 값: val });
   });

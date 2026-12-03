@@ -794,7 +794,8 @@ function kidHtml(kind, adm, tab, label){
 function topHtml(id, ic, label, call){ return '<a class="top" data-id="' + id + '" data-lb="' + esc(label) + '" onclick="' + call + '"><span class="ic">' + ic + '</span>' + esc(label) + '</a>'; }
 function grpHtml(ic, label){ return '<div class="grp"><span class="ic">' + ic + '</span>' + esc(label) + '</div>'; }
 function renderNav(){
-  var h = topHtml('inq:s:', '💬', '문의함', "go('inq')").replace('</a>', '<span class="nbadge hide" id="inq-badge"></span></a>');
+  var h = topHtml('notice:s:', '📢', '공지사항', 'goNotice()').replace('</a>', '<span class="nbadge hide" id="nt-badge"></span></a>');   // 홈 공지사항으로 바로
+  h += topHtml('inq:s:', '💬', '문의함', "go('inq')").replace('</a>', '<span class="nbadge hide" id="inq-badge"></span></a>');
   h += grpHtml('🏖', '근태 / 휴가 관리');
   [['leave-apply','휴가(시수) 신청'],['overtime','시간외 신청'],['leave','내 근태현황']].forEach(function(k){ h += kidHtml('att', false, k[0], k[1]); });   // 월별 근태현황은 내 근태현황 안의 탭
   if (ATT && ATT.staff && ATT.staff.role === '선임')   // 선임만 보임 (기존 '선임 확인' 권한 그대로)
@@ -1321,6 +1322,19 @@ function render(){
 }
 
 /* ── 공지사항 ── */
+/* ── 왼쪽 메뉴 '📢 공지사항': 홈으로 가서 공지사항 칸을 바로 보여 줌 (휴대폰은 공지 창을 크게 열기) ── */
+function goNotice(){
+  go('home');
+  setTimeout(function(){
+    var c = $('card-notice'); if (!c) return;
+    c.classList.remove('hide');
+    if (window.innerWidth <= 860 && typeof mhOpen === 'function') { mhOpen('card-notice'); return; }
+    c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    c.style.transition = 'box-shadow .3s'; c.style.boxShadow = '0 0 0 3px #f5b301';
+    setTimeout(function(){ c.style.boxShadow = ''; }, 1600);
+  }, 80);
+}
+
 /* ── 자주 쓰는 메뉴 · 마이페이지 ── */
 var PREFS = null;
 var QUICK_DEFAULT = ['att:s:leave-apply', 'att:s:leave', 'att:s:trip-apply', 'att:s:write', 'car:s:', 'edu:s:courses', 'doc:s:write', 'interp:s:log', 'worklog:s:write', 'acct:s:prop', 'member:s:'];
@@ -1514,6 +1528,7 @@ function ntUnread(){ return (NOTICES || []).filter(ntIsNew).length; }
 function ntCount(){
   var n = ntUnread(), t = document.querySelector('#card-notice .ctitle span');
   if (t) { var b = t.querySelector('.nbadge'); if (!b) { b = document.createElement('span'); b.className = 'nbadge'; b.style.marginLeft = '6px'; t.appendChild(b); } b.textContent = n; b.classList.toggle('hide', !n); }
+  var nb = $('nt-badge'); if (nb) { nb.textContent = n; nb.classList.toggle('hide', !n); }   // 왼쪽 메뉴 '공지사항' 옆 새 글 수
   if (typeof mhRender === 'function') mhRender();
 }
 async function loadNotices(){

@@ -161,6 +161,7 @@ body.noea .ea{display:none!important}
         <div class="narrow"><label>문서 종류</label>
           <select id="fKind"><option>공문</option><option>업무협조전</option><option>내부결재</option></select></div>
         <div class="narrow"><label>시행일자</label><input type="date" id="fDate"></div>
+        <div class="narrow"><label>문서번호 <span class="muted" style="font-weight:400">(비우면 기안할 때 자동)</span></label><input id="fNumber" placeholder="기안하면 자동" autocomplete="off"></div>
         <div class="narrow"><label>직인 (인쇄 시)</label><select id="fSeal"><option value="지회">지회 직인</option><option value="센터">센터 직인</option><option value="">없음</option></select></div>
         <div class="narrow"><label>공개 구분</label><select id="fOpen"><option>공개</option><option>부분공개</option><option>비공개</option></select></div>
       </div>
@@ -369,7 +370,8 @@ body.noea .ea{display:none!important}
     <div class="card">
       <div class="hint">우리 지회 문서 번호의 모양입니다. 이미 부여된 번호는 바뀌지 않고, 앞으로 기안하는 문서부터 적용됩니다. 직원 등록은 "직원·권한 관리"에서 합니다.</div>
       <div class="row">
-        <div><label>번호 앞 이름</label><input id="seName"></div>
+        <div><label>문서 발송 번호 앞 이름 <span class="muted" style="font-weight:400">(부서명과 달라도 됨)</span></label><input id="seName"></div>
+        <div><label>접수 번호 앞 이름 <span class="muted" style="font-weight:400">(받은 문서 접수할 때)</span></label><input id="seRecvName" placeholder="비우면: 접수 + 발송 번호 앞 이름"></div>
         <div><label>업무협조전 번호 앞 이름</label><input id="seCoopName" placeholder="비우면: 번호 앞 이름 + 협조전"></div>
         <div class="narrow"><label>종류 표기</label><select id="seStyle"><option>표기 안 함</option><option>짧은 이름</option></select></div>
         <div class="narrow"><label>구분 기호</label><select id="seSep"><option>하이픈</option><option>공백</option><option>없음</option></select></div>
@@ -677,10 +679,11 @@ function fillForm(d) {
   $('fOpen').value = f.open || '공개';
   $('fCoop').value = f.coop || '';
   $('fTitle').value = f.title || '';
+  $('fNumber').value = d.number || '';
   $('fBody').value = srcOf(f);
   $('fAttach').value = (f.attachments || []).join('\n');
   $('fChain').value = f.chain || ''; $('fChief').value = f.chief || ''; $('fPages').value = f.pages || '1';
-  coopToggle();
+  coopToggle(); noHint();
 }
 function coopToggle() { $('coopBox').style.display = $('fKind').value === '업무협조전' ? '' : 'none'; if ($('fKind').value === '업무협조전') coopFill(); }
 // 업무협조전: 공문 설정의 결재라인·단체장을 미리 채움 (결재선이 비어 있으면 결재라인으로 채움)
@@ -711,7 +714,7 @@ let PV_ASSETS = null, pvTimer = null;
 async function renderPreview() {
   if (!$('screenWrite').classList.contains('on')) return;
   if (!PV_ASSETS) { try { const r = await sb.rpc('doc_print_assets', { p_id: null }); PV_ASSETS = r.data || {}; } catch (e) { PV_ASSETS = {}; } }
-  const d = { kind: $('fKind').value, number: current && current.number || '(기안하면 번호)', recipient: $('fRecipient').value.trim(), title: $('fTitle').value.trim() };
+  const d = { kind: $('fKind').value, number: $('fNumber').value.trim() || (current && current.number) || '(기안하면 번호)', recipient: $('fRecipient').value.trim(), title: $('fTitle').value.trim() };
   $('pvPage').innerHTML = buildDocHtml(d, readForm(), readSteps(), PV_ASSETS, '1011px');
   const w = $('pvWrap').clientWidth - 20, sc = Math.min(1, w / 794);
   $('pvPage').style.transform = 'scale(' + sc + ')';
@@ -755,10 +758,11 @@ async function openWrite(id) {
     current = null;
     $('writeTitle').textContent = '문서 작성';
     $('fKind').value = KIND || '공문'; $('fDate').value = new Date().toISOString().slice(0, 10); $('fSeal').value = $('fSeal').querySelector('option[value="부서"]') ? '부서' : '지회';
-    $('fRecipient').value = ''; $('fTitle').value = ''; $('fBody').value = ''; $('fAttach').value = '';
+    $('fRecipient').value = ''; $('fTitle').value = ''; $('fBody').value = ''; $('fAttach').value = ''; $('fNumber').value = '';
     $('fVia').value = ''; $('fCoop').value = ''; $('fOpen').value = '공개'; $('fChain').value = ''; $('fChief').value = ''; $('fPages').value = '1';
     addStepRow({});
     kindChanged();
+    noHint();
     // 내 부서 결재라인(기관 설정 → 결재라인)으로 결재선 미리 채우기 — 여기서 추가·삭제·수정 가능
     try {
       const { data } = await sb.rpc('doc_default_steps');
@@ -839,6 +843,13 @@ async function saveDraft() {
   const { data, error } = await sb.rpc('doc_save_draft', { p_id: current ? current.id : null, p_year: year, p_kind: kind, p_form: f });
   if (error) throw error;
   current = { id: data, kind, year, number: current ? current.number : null, status: current ? current.status : '작성중' };
+  // 문서번호 칸을 고쳤으면 서버에 반영 (비우면 기안할 때 자동 번호)
+  const wantNo = $('fNumber').value.trim();
+  if (wantNo !== (current.number || '')) {
+    const r = await sb.rpc('doc_set_number', { p_id: data, p_number: wantNo });
+    if (r.error) throw r.error;
+    current.number = wantNo || null;
+  }
   ldClear(data);   // 서버에 저장했으니 임시 보관은 지움
   return data;
 }
@@ -954,7 +965,8 @@ async function autoAppendDoc(d) {
 }
 // 기안: 번호 부여 → (전자결재 도입 전) 바로 확정해서 공문 대장에 올림. 결재 완료 표시 없음
 async function submitAndConfirm() {
-  const first = !current.number;   // 회수 후 다시 기안하면 대장 시트에 또 쌓지 않음
+  let first = !current.number;   // 회수 후 다시 기안하면 대장 시트에 또 쌓지 않음
+  if (!first) { try { const w = await sb.rpc('doc_was_submitted', { p_id: current.id }); first = w.error ? false : !w.data; } catch (e) {} }   // 번호를 직접 넣고 처음 기안하는 경우
   const { data, error } = await sb.rpc('doc_submit', { p_id: current.id });
   if (error) throw error;
   if (!E_APPROVAL) {
@@ -1298,7 +1310,7 @@ async function rledgerRows() {
   const y = yearSel('rlYear');
   const [a, b] = await Promise.all([sb.rpc('doc_recv_list', { p_year: y }), sb.rpc('doc_ledger_list', { p_book: 'recv', p_year: y })]);
   if (a.error || b.error) { msg('rledgerMsg', errText(a.error || b.error)); return null; }
-  const rows = (a.data || []).filter((r) => r.recv_no || !r.cancelled).map((r) => ({ id: r.id, no: r.recv_no || '(접수 전)', date: r.recv_at ? new Date(r.recv_at).toLocaleDateString('sv-SE') : '', from: r.from_full || r.from, ref: r.number, title: r.title, by: r.recv_by || '', kind: r.cancelled ? '받은 문서(취소됨)' : '받은 문서' }))
+  const rows = (a.data || []).filter((r) => r.recv_no || (!r.cancelled && !(r.recv_depts || []).length)).map((r) => ({ id: r.id, no: r.recv_no || '(접수 전)', date: r.recv_at ? new Date(r.recv_at).toLocaleDateString('sv-SE') : '', from: r.from_full || r.from, ref: r.number, title: r.title, by: r.recv_by || '', kind: r.cancelled ? '받은 문서(취소됨)' : '받은 문서' }))
     .concat((b.data || []).map((x) => ({ extra: true, id: x.id, no: x.number, date: x.doc_date || '', from: x.counterpart, ref: x.note, title: x.title, by: x.writer_name, kind: '직접 기록', etc: x.kind === '기타' })));
   return rows.filter((r) => (RLK === '기타') === !!r.etc).sort((p, q) => String(p.date).localeCompare(String(q.date)) || String(p.no).localeCompare(String(q.no), 'ko', { numeric: true }));
 }
@@ -1327,6 +1339,7 @@ async function openSettings() {
   const { data, error } = await sb.rpc('doc_get_settings');
   if (error) return msg('settingsMsg', errText(error));
   Object.keys(SE_IDS).forEach((k) => { $(SE_IDS[k]).value = data[k] || ''; $(SE_IDS[k]).onchange = $(SE_IDS[k]).oninput = previewNumber; });
+  $('seRecvName').value = data['접수 번호 앞 이름'] || ''; $('seRecvName').oninput = previewNumber;   // 접수 번호 앞 이름은 따로 저장
   // 법인 표기: 저장된 기관명 앞의 '사단법인' 등을 떼어 선택 칸에 보여 줌
   const cm = String(data['머리 기관명'] || data['발신명의'] || '').match(CORP_RE);
   $('fmCorp').value = cm ? cm[1] : '';
@@ -1340,7 +1353,8 @@ function previewNumber() {
   const head = $('seStyle').value === '짧은 이름' ? ($('seName').value + ' 공문').trim() : $('seName').value;
   const num = y + sep + '1'.padStart(Number($('seWidth').value), '0');
   const coopHead = $('seStyle').value === '짧은 이름' ? ($('seName').value + ' 업무협조전').trim() : ($('seCoopName').value.trim() || ($('seName').value + ' 협조전').trim());
-  $('sePreview').textContent = '번호 예시: 공문 ' + (head + ' ' + num).trim() + '  ·  업무협조전 ' + (coopHead + ' ' + num).trim() + '  (번호는 종류마다 따로 1번부터)';
+  const recvHead = $('seRecvName').value.trim() || ($('seStyle').value === '짧은 이름' ? ($('seName').value + ' 접수').trim() : ('접수 ' + $('seName').value).trim());
+  $('sePreview').textContent = '번호 예시: 공문 ' + (head + ' ' + num).trim() + '  ·  업무협조전 ' + (coopHead + ' ' + num).trim() + '  ·  접수 ' + (recvHead + ' ' + num).trim() + '  (번호는 종류마다 따로 1번부터)';
 }
 const CORP_RE = /^(사단법인|사회복지법인|재단법인)\s*(.*)$/;
 function pvCorp() { const c = $('fmCorp').value; $('fmCorpHint').textContent = c ? `인쇄 모양: ${c}(작은 글씨) ${$('fmHead').value.trim() || fullOrg(me.chapter_name)}` : '고르면 머리 기관명과 발신명의 앞에 작은 글씨로 들어갑니다.'; }
@@ -1353,7 +1367,8 @@ async function saveSettingsClick() {
     p['머리 기관명'] = corp + ' ' + head;
     p['발신명의'] = corp + ' ' + (p['발신명의'] || dc['발신명의'] || head + '장').replace(CORP_RE, '$2');
   } else { p['머리 기관명'] = p['머리 기관명'].replace(CORP_RE, '$2'); p['발신명의'] = p['발신명의'].replace(CORP_RE, '$2'); }
-  const { error } = await sb.rpc('doc_save_settings', { p_settings: p });
+  let { error } = await sb.rpc('doc_save_settings', { p_settings: p });
+  if (!error) ({ error } = await sb.rpc('doc_save_recv_head', { p_value: $('seRecvName').value.trim() }));   // 접수 번호 앞 이름
   msg('settingsMsg', error ? errText(error) : '저장했습니다.', !error);
   if (!error) PV_ASSETS = null;
 }
@@ -1424,15 +1439,18 @@ async function loadSentForDoc(d) {
     ${day(x.created_at)} · ${x.cancelled ? '<b>발송 취소</b> · ' : ''}${toSummary(x.to)}</div>`).join('');
 }
 // 받은 문서함
+// 접수한 부서들 (예: 수어문화원 · 법인)
+function rdNames(list) { return (list || []).map((z) => z.dept || '부서 없음').join(' · '); }
 async function openRecv() { showScreen('screenRecv'); subTell('recv'); loadRecv(); }
 async function loadRecv() {
   msg('recvMsg', '');
   const { data, error } = await sb.rpc('doc_recv_list', { p_year: yearSel('rYear') });
   if (error) return msg('recvMsg', errText(error));
   $('recvBody').innerHTML = (data || []).length ? data.map((x) => {
-    const st = x.cancelled ? '<span class="badge">발송 취소</span>' : x.recv_no ? '<span class="badge done">접수 완료</span>' : x.read_at ? '<span class="badge run">열람 · 접수 전</span>' : '<span class="badge wait">새 문서</span>';
+    const rd = x.recv_depts || [];   // 우리 부서 접수 = recv_no, 다른 부서 접수 = recv_depts
+    const st = x.cancelled ? '<span class="badge">발송 취소</span>' : x.recv_no ? '<span class="badge done">우리 부서 접수</span>' : rd.length ? '<span class="badge run">다른 부서 접수 · 우리 부서 접수 전</span>' : x.read_at ? '<span class="badge run">열람 · 접수 전</span>' : '<span class="badge wait">새 문서</span>';
     return `<tr class="click" onclick="openSendView('${x.id}')"><td>${st}</td><td>${esc(x.from)}</td><td>${esc(x.number)}</td><td>${esc(x.title)}</td><td>${day(x.created_at)}</td>
-      <td>${esc(x.recv_no)}${x.recv_by ? `<div class="muted">${esc(x.recv_by)}</div>` : ''}</td></tr>`;
+      <td>${esc(x.recv_no)}${x.recv_by ? `<div class="muted">${esc(x.recv_by)}</div>` : ''}${rd.length ? `<div class="muted">접수 부서: ${esc(rdNames(rd))}</div>` : ''}</td></tr>`;
   }).join('') : '<tr><td colspan="6" class="muted">받은 문서가 없습니다.</td></tr>';
   recvBadge();
 }
@@ -1453,18 +1471,21 @@ async function openSendView(id) {
   const { data: x, error } = await sb.rpc('doc_send_get', { p_id: id });
   if (error) return msg('svMsg', errText(error));
   SV = x;
+  let RD = { mine: null, list: [], my_dept: '' };
+  if (!x.mine) { try { const r = await sb.rpc('doc_recv_depts_get', { p_id: id }); if (!r.error && r.data) RD = r.data; } catch (e) {} }
+  const rdHtml = (RD.list || []).length ? `<div class="msg ok">✅ 접수한 부서: ${RD.list.map((z) => `<b>${esc(z.dept || '부서 없음')}</b> ${esc(z.recv_no)} · ${esc(z.recv_by)} · ${ko(z.recv_at)}`).join('<br>')}</div>` : '';
   $('svHead').innerHTML = `<div class="muted">${x.mine ? '보낸 문서' : '받은 문서'} · ${esc(x.number)}</div>
     <h2 style="margin:4px 0">${esc(x.title)}</h2>
     <div class="muted">보낸 곳: ${esc(x.from_full)} · 보낸 사람: ${esc(x.sender_name)} · ${ko(x.created_at)}</div>
     ${x.cancelled ? '<div class="msg err">보낸 곳에서 발송을 취소한 문서입니다.</div>' : ''}
     ${x.note ? `<div class="hint">${esc(x.note).replace(/\n/g, '<br>')}</div>` : ''}
-    ${!x.mine ? (x.recv_no ? `<div class="msg ok">✅ 접수 완료 · ${esc(x.recv_no)} · ${esc(x.recv_by)} · ${ko(x.recv_at)}</div>` : x.cancelled ? '' : '<div class="msg">아직 접수하지 않았어요. 우리 지회 직원 중 한 명이 접수하면 모두에게 접수 완료로 보여요.</div>') : ''}`;
+    ${!x.mine ? rdHtml + (RD.mine || x.cancelled ? '' : `<div class="msg">우리 부서${RD.my_dept ? '(' + esc(RD.my_dept) + ')' : ''}는 아직 접수하지 않았어요. 여러 부서가 각각 접수할 수 있고, 접수하면 우리 부서 수신 대장에 들어가요.</div>`) : ''}`;
   $('svFiles').innerHTML = (x.files || []).length ? '<b>파일</b>' + x.files.map((f, i) => `<div style="padding:4px 0">${f.main ? '📄 <b>공문</b>' : '📎 붙임'} ${esc(f.name)} <span class="muted">${f.size ? Math.ceil(f.size / 1024) + 'KB' : ''}</span>
       <button onclick="openFile(${i}, false)">열기</button><button onclick="openFile(${i}, true)">내려받기</button></div>`).join('') : '';
   $('svTo').innerHTML = x.mine ? `<b>받은 곳</b><table><thead><tr><th>받은 곳</th><th>열람</th><th>접수</th></tr></thead><tbody>${(x.to || []).map((t) =>
       `<tr><td>${esc(t.name)}</td><td>${t.read_at ? ko(t.read_at) + ' · ' + esc(t.read_by) : '<span class="muted">안 봄</span>'}</td><td>${t.recv_no ? esc(t.recv_no) + ' · ' + ko(t.recv_at) : '<span class="muted">접수 전</span>'}</td></tr>`).join('')}</tbody></table>` : '';
   const b = [];
-  if (!x.mine && !x.recv_no && !x.cancelled) b.push('<button class="main" onclick="acceptRecv()">📥 접수하기</button>');
+  if (!x.mine && !RD.mine && !x.cancelled) b.push(`<button class="main" onclick="acceptRecv()">📥 ${RD.my_dept ? esc(RD.my_dept) + '에서 ' : ''}접수하기</button>`);
   if (x.mine && x.doc_id) b.push(`<button onclick="openDoc('${x.doc_id}')">원래 문서 보기</button>`);
   if (x.mine && !x.cancelled) b.push('<button class="danger" onclick="cancelSend()">발송 취소</button>');
   b.push(`<button onclick="${x.mine ? 'openSent()' : 'openRecv()'}">← 목록으로</button>`);
@@ -1564,6 +1585,14 @@ document.addEventListener('paste', (e) => {   // 엑셀·한글 표 붙여넣기
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('tblModal').hidden) tblClose(); });
 // 커서가 표 안이면 단추 이름을 '표 고치기'로
 ['keyup', 'click', 'select'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.target && e.target.id === 'fBody') $('tblBtn').textContent = tblFind(e.target) ? '▦ 표 고치기' : '▦ 표 넣기'; }));
+
+// 문서번호 칸 안내: 우리 부서 번호 앞 이름으로 예시 (예: 수어문화원 2026-001)
+let NO_HEAD = null;
+async function noHint() {
+  try { if (NO_HEAD === null) { const r = await sb.rpc('doc_get_settings'); NO_HEAD = (r.data && r.data['번호 앞 이름']) || ''; } } catch (e) { NO_HEAD = ''; }
+  const y = ($('fDate').value || '').slice(0, 4) || TODAY_YEAR;
+  $('fNumber').placeholder = NO_HEAD ? `자동 (예: ${NO_HEAD} ${y}-001)` : '기안하면 자동';
+}
 </script>
 <div id="tblModal" class="tblm" hidden><div class="tblm-box">
   <div class="tblm-hd"><b id="tblTitle">표 넣기</b><button type="button" onclick="tblClose()" class="tblm-x">✕</button></div>

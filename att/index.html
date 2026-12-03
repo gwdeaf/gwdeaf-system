@@ -1225,7 +1225,7 @@
     </div>
     <div class="form-grid tq2" style="margin-top:0.8rem;">
       <div class="form-group"><label>출장 목적</label><input type="text" id="trq-purpose" placeholder="예) 수어통역 지원, 간담회 참석" style="width:100%"></div>
-      <div class="form-group"><label>출장 시작일</label><input type="date" id="trq-start" onchange="tripCalcDays()" style="width:100%"></div>
+      <div class="form-group"><label>출장 시작일</label><input type="date" id="trq-start" onchange="tripStartChanged()" style="width:100%"></div>
       <div class="form-group"><label>출장 종료일 <span class="hint" id="trq-days"></span></label><input type="date" id="trq-end" onchange="tripCalcDays()" style="width:100%"></div>
     </div>
     <div class="form-grid tq3" style="margin-top:0.8rem;">
@@ -6578,7 +6578,19 @@ function tripAlsoValue() {
 function closeTripForm() { var c = document.getElementById('trip-form-card'); if (c) c.style.display = 'none'; tripEditRow = 0; tripPreview(); }
 function editTrip(row) { var it = tripMine.filter(function(x) { return x.row === row; })[0]; if (it) { tripApplyMode('apply'); openTripForm(it); } }
 function tripPayChanged() { document.getElementById('trq-pay-etc').style.display = document.getElementById('trq-pay').value === '__etc' ? '' : 'none'; }
+// 시작일을 바꾸면 종료일도 따라감: 기간(며칠간)은 그대로, 종료일이 비었거나 시작일보다 빠르면 시작일과 같게
+function tripStartChanged() {
+  var sEl = document.getElementById('trq-start'), eEl = document.getElementById('trq-end'), s = sEl.value, e = eEl.value, prev = sEl.getAttribute('data-prev') || '';
+  if (s) {
+    var D = function(v) { return new Date(v + 'T00:00:00'); }, iso = function(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    if (prev && e && e >= prev) { var n = Math.round((D(e) - D(prev)) / 86400000), d = D(s); d.setDate(d.getDate() + n); eEl.value = iso(d); }
+    else if (!e || e < s) eEl.value = s;
+  }
+  sEl.setAttribute('data-prev', s);
+  tripCalcDays();
+}
 function tripCalcDays() {
+  var _s = document.getElementById('trq-start'); if (_s) _s.setAttribute('data-prev', _s.value);   // 고칠 때 불러온 시작일 기억
   var s = document.getElementById('trq-start').value, e = document.getElementById('trq-end').value, el = document.getElementById('trq-days');
   if (!s || !e) { el.textContent = ''; return; }
   var n = Math.round((new Date(e + 'T00:00:00') - new Date(s + 'T00:00:00')) / 86400000) + 1;

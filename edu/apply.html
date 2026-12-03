@@ -77,12 +77,19 @@ document.addEventListener('input', ev => {
   const atEnd = el.selectionStart === el.value.length, nv = fmtPhone(el.value);
   if (nv !== el.value) { el.value = nv; if (atEnd) try { el.setSelectionRange(nv.length, nv.length); } catch (e) {} }
 }, true);
-// 기관 전체 이름: 지회는 '강원특별자치도농아인협회○○지회'(띄어쓰기 없이), 도협회는 협회 이름, 센터 등은 그 이름 그대로
-function fullOrg(n) { n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회'; return /지회$/.test(n) && n.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + n : n; }
+// 기관 전체 이름: 지회 주관 = '강원특별자치도농아인협회○○시(군)지회', 센터 주관 = '○○시(군)수어통역센터' (지회 이름이 '원주'처럼 짧아도 알아봄)
+const SIGUN = { 춘천: '시', 원주: '시', 강릉: '시', 동해: '시', 태백: '시', 속초: '시', 삼척: '시', 홍천: '군', 횡성: '군', 영월: '군', 평창: '군', 정선: '군', 철원: '군', 화천: '군', 양구: '군', 인제: '군', 고성: '군', 양양: '군' };
+function fullOrg(n, who) {
+  n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회';
+  if (n.indexOf('농아인협회') >= 0 || /센터$/.test(n)) return n;
+  const b = n.replace(/지회$/, '').replace(/(시|군)$/, ''), sg = SIGUN[b] ? b + SIGUN[b] : '';
+  if (who === '센터') return (sg || n.replace(/지회$/, '')) + '수어통역센터';
+  return '강원특별자치도농아인협회' + (sg ? sg + '지회' : /지회$/.test(n) ? n : n + '지회');
+}
 
 // 미성년자 수강 동의서 (원주 양식 기준). v가 비어 있으면 빈 양식(내려받기용), 있으면 채운 양식
 function consentHTML(c, v) {
-  v = v || {}; const e = esc, org = fullOrg(c.지회명), blank = s => s ? e(s) : '&nbsp;';
+  v = v || {}; const e = esc, org = fullOrg(c.지회명, c.주관), blank = s => s ? e(s) : '&nbsp;';
   const period = c.시작일 && c.종료일 ? `${e(c.시작일)} ~ ${e(c.종료일)}${c.총회차 ? ` (총 ${c.총회차}회기)` : ''}` : '20&nbsp;&nbsp;&nbsp;&nbsp;년&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;일 ~&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;일';
   const ck = on => on ? '■' : '□', d = String(v.날짜 || '').slice(0, 10).split('-');
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>미성년자 수강 동의서</title><style>
@@ -103,7 +110,7 @@ function consentHTML(c, v) {
   <table><tr><th>강좌명</th><td>${e(c.강좌명 || '')}</td></tr><tr><th>교육기간</th><td>${period}</td></tr>
   <tr><th>교육시간</th><td>${c.요일시간 ? e(c.요일시간) : '매주 (&nbsp;&nbsp;&nbsp;&nbsp;)요일 / (&nbsp;&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;) ~ (&nbsp;&nbsp;&nbsp;:&nbsp;&nbsp;&nbsp;)'}</td></tr></table>
   <h2>&lt;개인정보 수집·이용 동의&gt;</h2>
-  <div class="txt">사)${e(org)}는 위 교육 서비스를 제공하기 위한 개인정보 수집·이용을 위하여 개인정보보호법 제15조 및 제22조에 따라 귀하의 동의를 받고자 합니다.<br><br>
+  <div class="txt">${c.주관 === '센터' ? '' : '사)'}${e(org)}는 위 교육 서비스를 제공하기 위한 개인정보 수집·이용을 위하여 개인정보보호법 제15조 및 제22조에 따라 귀하의 동의를 받고자 합니다.<br><br>
   · 수집 항목: 수강생 및 보호자의 성명, 연락처, 생년월일, 소속 학교 등<br>· 수집 목적: 수강생 등록 및 출석 관리, 교육 관련 안내(SMS), 비상시 긴급 연락 등<br>· 보유 기간: 교육신청일로부터 삭제 요청 시까지<br>
   · 귀하는 동의를 거부할 권리가 있으나, 거부 시 교육 참가가 제한될 수 있음<br><br>
   <div class="c">개인정보 수집 및 이용에 동의하십니까? &nbsp;( ${ck(v.개인정보 === '동의함')} 동의함 &nbsp;/&nbsp; ${ck(v.개인정보 === '동의하지 않음')} 동의하지 않음 )</div></div>
@@ -113,7 +120,7 @@ function consentHTML(c, v) {
   <tr><td colspan="4" class="txt" style="border:1px solid #000"><p style="margin:6px 0 14px">본인은 위 수강생(미성년자)의 보호자(법정대리인)로서 수강생이 본 수어교육 과정에 참여하는 것에 동의합니다.</p>
   <p class="c">${d.length === 3 ? `${d[0]}년 ${Number(d[1])}월 ${Number(d[2])}일` : '202&nbsp;&nbsp;&nbsp;년&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;일'}</p>
   <p class="r">보호자 성명 : <span class="sg">${v.보호자성명 ? e(v.보호자성명) : ''}</span> ${v.서명 ? `<span class="sg"><img src="${e(v.서명)}" alt="보호자 서명"></span>` : '(서명 또는 인)'}</p></td></tr></table>
-  <p style="font-size:17px;font-weight:700;margin:12px 0 0">사단법인 ${e(org)}장 귀하</p></div></body></html>`;
+  <p style="font-size:17px;font-weight:700;margin:12px 0 0">${c.주관 === '센터' ? '' : '사단법인 '}${e(org)}장 귀하</p></div></body></html>`;
 }
 function openConsent(c, v) {
   const w = window.open('', '_blank');
@@ -163,7 +170,7 @@ function minorForm(c) {
     const who = sel.value; drawn = false; cv = null; $('#b').disabled = false;
     if (!who || who === '성인') { box.innerHTML = ''; return; }
     if (who === '미취학 아동') { box.innerHTML = '<div class="err">미취학 아동은 수강할 수 없습니다.</div>'; $('#b').disabled = true; return; }
-    const org = fullOrg(c.지회명);
+    const org = fullOrg(c.지회명, c.주관);
     box.innerHTML = `<div class="mbox">
       <div class="mnote">${who === '초등학생' ? '초등학생은 <b>보호자와 함께 수강</b>해야 합니다. 이 신청을 마친 뒤 <b>보호자도 같은 링크로 따로 신청</b>해 주세요.' : '중·고등학생은 <b>보호자(법정대리인)의 동의</b>가 필요합니다.'} 아래는 보호자가 직접 확인하고 서명해 주세요.</div>
       <h4>수강생 정보</h4>
@@ -175,7 +182,7 @@ function minorForm(c) {
       <label class="f" for="mp">보호자 연락처</label><input type="tel" id="mp" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
       ${who === '초등학생' ? '<label class="agree"><input type="checkbox" id="mw"><span><b>보호자가 함께 수강합니다.</b> (보호자도 따로 신청)</span></label>' : ''}
       <h4>개인정보 수집·이용 동의</h4>
-      <div class="ptxt">사)${esc(org)}는 교육 서비스 제공을 위해 개인정보보호법 제15조 및 제22조에 따라 동의를 받습니다.<br>· 수집 항목: 수강생 및 보호자의 성명, 연락처, 생년월일, 소속 학교 등<br>· 목적: 수강생 등록 및 출석 관리, 교육 관련 안내(SMS), 비상시 긴급 연락 등<br>· 보유 기간: 교육신청일로부터 삭제 요청 시까지<br>· 동의를 거부할 수 있으나, 거부하면 교육 참가가 제한될 수 있습니다.</div>
+      <div class="ptxt">${c.주관 === '센터' ? '' : '사)'}${esc(org)}는 교육 서비스 제공을 위해 개인정보보호법 제15조 및 제22조에 따라 동의를 받습니다.<br>· 수집 항목: 수강생 및 보호자의 성명, 연락처, 생년월일, 소속 학교 등<br>· 목적: 수강생 등록 및 출석 관리, 교육 관련 안내(SMS), 비상시 긴급 연락 등<br>· 보유 기간: 교육신청일로부터 삭제 요청 시까지<br>· 동의를 거부할 수 있으나, 거부하면 교육 참가가 제한될 수 있습니다.</div>
       <div class="radio" role="radiogroup" aria-label="개인정보 수집·이용 동의"><label><input type="radio" name="mpi" value="동의함"> 동의함</label><label><input type="radio" name="mpi" value="동의하지 않음"> 동의하지 않음</label></div>
       <h4>보호자 동의</h4>
       <label class="agree"><input type="checkbox" id="mok"><span>본인은 위 수강생(미성년자)의 보호자(법정대리인)로서 수강생이 본 수어교육 과정에 참여하는 것에 동의합니다.</span></label>
@@ -222,7 +229,7 @@ function boot(c) {
     : x.유형 === '날짜' ? `<input type="date" id="${x.id}" ${x.필수 ? 'required' : ''}>`
     : `<input type="text" id="${x.id}" maxlength="200" ${x.필수 ? 'required' : ''}>`)).join('');
   const items = ['이름', '연락처'].concat(fd.주소 ? ['주소(선택)'] : [], fd.전달할말 ? [memoLab + '(선택)'] : [], (fd.추가 || []).filter(x => x.유형 !== '안내').map(x => x.라벨));
-  $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>${esc(c.강좌명)}</h1><p>${esc(fullOrg(c.지회명))} 수강 신청</p></div></header>
+  $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>${esc(c.강좌명)}</h1><p>${esc(fullOrg(c.지회명, c.주관))} 수강 신청</p></div></header>
   <div class="wrap">
     <p class="hint noprint" style="text-align:right;margin:10px 0 0"><a href="#sf" onclick="document.getElementById('sf').scrollIntoView({behavior:'smooth'});return false">이미 신청하셨나요? 내 접수 결과 확인 ↓</a></p>
     ${c.포스터 ? `<img src="${esc(c.포스터)}" alt="${esc(c.강좌명)} 홍보 포스터" style="width:100%;display:block;border-radius:12px;margin-top:8px;border:1px solid var(--line)">` : ''}
@@ -295,7 +302,7 @@ function boot(c) {
       const now = new Date(), pad = x => String(x).padStart(2, '0'), at = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
       $('#app').innerHTML = `<div class="wrap"><div class="center noprint" style="padding:32px 0 8px"><div class="ok">✅</div><h2 style="margin:6px 0">${r.이미접수 ? '이미 접수되어 있습니다' : '신청이 접수되었습니다'}</h2><p style="margin:0">담당자가 확인한 뒤 연락드립니다.</p>${mv && mv.대상 === '초등학생' ? '<p class="mnote" style="text-align:left">초등학생은 보호자와 함께 수강합니다. <b>보호자도 같은 링크에서 따로 신청</b>해 주세요.</p>' : ''}</div>
         <div class="card" id="rcpt"><h3 style="margin:0 0 10px;text-align:center">수강 신청 접수증</h3><dl>
-          <dt>강좌</dt><dd>${esc(c.강좌명)}</dd><dt>기관</dt><dd>${esc(fullOrg(c.지회명))}</dd>
+          <dt>강좌</dt><dd>${esc(c.강좌명)}</dd><dt>기관</dt><dd>${esc(fullOrg(c.지회명, c.주관))}</dd>
           ${period ? `<dt>교육 기간</dt><dd>${esc(period)}</dd>` : ''}${c.기관명 ? `<dt>장소·기관</dt><dd>${esc(c.기관명)}</dd>` : ''}
           <dt>이름</dt><dd>${esc(nm)}</dd><dt>연락처</dt><dd>${esc(ph)}</dd>${ad ? `<dt>주소</dt><dd>${esc(ad)}</dd>` : ''}${ex.map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}${mm ? `<dt>${esc(memoLab)}</dt><dd>${esc(mm)}</dd>` : ''}
           <dt>접수 일시</dt><dd>${at}</dd></dl>

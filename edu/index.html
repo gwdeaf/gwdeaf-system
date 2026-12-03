@@ -265,6 +265,14 @@ textarea { min-height: 120px; resize: vertical; }
 /* 지회별 비교 그래프 */
 .cmp-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 14px; }
 .chip { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 6px 14px; min-height: 36px; font-weight: 500; font-size: 14px; }
+.dcal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; max-width:420px; }
+.dcal .h { text-align:center; font-size:12px; color:var(--muted); padding:2px 0; }
+.dcal button { border:1px solid var(--line); background:var(--paper); border-radius:8px; min-height:40px; font-size:14px; padding:0; cursor:pointer; }
+.dcal button.su { color:#c62828; } .dcal button.sa { color:#1565c0; } .dcal button.td { border-color:var(--pine); }
+.dcal button[aria-pressed="true"] { background:var(--pine); border-color:var(--pine); color:#fff; font-weight:700; }
+.dsrow { display:flex; gap:6px; align-items:center; flex-wrap:wrap; padding:6px 0; border-bottom:1px dashed var(--line); }
+.dsrow input[type=time] { width:auto; }
+.dsrow.diff { background:#fff8e1; }
 .chip[aria-pressed="true"] { background: var(--pine); border-color: var(--pine); color: #fff; }
 .cmp-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 10px; min-height: 34px; border-radius: 6px; padding: 0 4px; }
 .cmp-row:hover, .cmp-row:focus-visible { background: #f2f7f4; }
@@ -512,7 +520,7 @@ function tagsHtml(c) {
   const o = orgText(c); if (o) t.push(`<span class="tag">${esc(o)}</span>`);
   t.push(`<span class="tag k">${esc(kindText(c))}</span>`, `<span class="tag k">${esc(levelText(c))}</span>`);
   if (c.기관명) t.push(`<span class="tag p">기관 ${esc(c.기관명)}</span>`);
-  if (String(c.확인서필요 || '').toUpperCase() === 'Y') t.push(`<span class="tag ${String(c.확인서수령 || '').toUpperCase() === 'Y' ? 'k' : 'p'}">${String(c.확인서수령 || '').toUpperCase() === 'Y' ? '확인서 받음' : '확인서 미수령'}</span>`);
+  if (String(c.확인서필요 || '').toUpperCase() === 'Y' || String(c.파견ID || '')) t.push(`<span class="tag ${String(c.확인서수령 || '').toUpperCase() === 'Y' ? 'k' : 'p'}">${String(c.확인서수령 || '').toUpperCase() === 'Y' ? '확인서 받음' : '확인서 미수령'}</span>`);
   return `<div class="tags">${t.join('')}</div>`;
 }
 function kvHtml(pairs) {
@@ -1020,33 +1028,42 @@ function drawReply(x, upd) {
   box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 /* ---------- 파견 요청 여러 건 한꺼번에 ---------- */
-function parseDatesText(txt) {
-  const out = [], bad = [], now = new Date(), y0 = now.getFullYear();
-  String(txt || '').split(/[,;\n\s]+/).filter(Boolean).forEach(tok => {
+function parseDatesText(txt) {   // 날짜(여러 개) + 날짜별 시간: '12/4 10:00~11:00, 12/11 14:00~15:30' 또는 '12/4, 12/11'
+  const out = [], bad = [], now = new Date(), y0 = now.getFullYear(), seen = {};
+  const isTime = t => /^[~\-–]$/.test(t) || /^\d{1,2}:\d{2}([~\-–]\d{1,2}:\d{2})?[~\-–]?$/.test(t) || /^[~\-–]\d{1,2}:\d{2}$/.test(t);
+  let last = null;
+  String(txt || '').split(/[,;\n]+/).forEach(part => part.split(/\s+/).filter(Boolean).forEach(tok => {
+    if (isTime(tok)) { if (last) last.시간 += tok; else bad.push(tok); return; }
     let m = tok.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/), y, mo, d;
     if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
     else if ((m = tok.match(/^(\d{1,2})[-./](\d{1,2})$/))) { mo = +m[1]; d = +m[2]; y = y0; const t = new Date(y, mo - 1, d); if (now - t > 60 * 86400000) y = y0 + 1; }
-    else { bad.push(tok); return; }
+    else { bad.push(tok); last = null; return; }
     const dt = new Date(y, mo - 1, d);
-    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) { bad.push(tok); return; }
-    out.push(`${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
-  });
-  return { dates: [...new Set(out)].sort(), bad };
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) { bad.push(tok); last = null; return; }
+    const k = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (seen[k]) { last = seen[k]; return; }
+    last = seen[k] = { 일자: k, 시간: '' }; out.push(last);
+  }));
+  out.forEach(x => { x.시간 = x.시간.replace(/[–-]/g, '~').replace(/~+/g, '~'); });
+  out.sort((a, b) => a.일자 < b.일자 ? -1 : 1);
+  return { dates: out.map(x => x.일자), items: out, bad };
 }
+function schedPreview(pd, def) { return pd.items.map(x => x.일자.slice(5).replace('-', '/') + ((x.시간 || def) ? ' ' + (x.시간 || def) : '')).join(', ') + ' (' + pd.items.length + '회)'; }
 function newBulkRow(from) { return { 학교명: '', 지회명: from ? from.지회명 : '', 담당교사: '', 연락처: '', 장소: '', 날짜: from ? from.날짜 : '', 시간대: from ? from.시간대 : '', 수준: from ? from.수준 : '특강', 출석방식: from ? from.출석방식 : '인원', 비고: from ? from.비고 : '' }; }
 /* 파견 요청 여러 건: 예시 엑셀 / 채운 엑셀 읽기 */
-const BULK_XLS_HEAD = ['학교명', '담당 지회', '담당 선생님', '연락처', '장소', '교육 날짜 (여러 날은 쉼표)', '시간대', '수준 (초급/특강)', '출석 방식 (이름/인원)', '비고'];
+const BULK_XLS_HEAD = ['학교명', '담당 지회', '담당 선생님', '연락처', '장소', '교육 날짜 (여러 날은 쉼표 · 날짜별 시간은 날짜 뒤에)', '시간대 (모든 날짜 공통)', '수준 (초급/특강)', '출석 방식 (이름/인원)', '비고'];
 function BULK_XLS_TPL() {
   const chs = (S.init && S.init.chapters) || [];
   return [{ name: '입력', freeze: 1, rows: [BULK_XLS_HEAD,
       ['예시) ○○초등학교', chs[0] || '춘천시지회', '홍길동', '010-1234-5678', '3층 시청각실', '12/4, 12/11, 12/18', '10:00~11:00', '특강', '인원', '실제 수업 40분'],
-      ['예시) △△중학교', chs[1] || chs[0] || '원주시지회', '김수어', '033-123-4567', '도서관', '2027-01-08, 2027-01-15', '14:00~15:30', '초급', '이름', '']] },
+      ['예시) △△중학교', chs[1] || chs[0] || '원주시지회', '김수어', '033-123-4567', '도서관', '2027-01-08 14:00~15:30, 2027-01-15 10:00~11:30, 2027-01-22', '13:00~14:30', '초급', '이름', '1/22은 시간대 칸의 13:00~14:30']] },
     { name: '작성 방법', rows: [['칸', '적는 방법'],
       ['예시 줄', '“예시)”로 시작하는 줄은 올릴 때 자동으로 빠집니다. 지우고 써도 됩니다.'],
       ['학교명', '학교(기관) 이름. 한 줄에 한 곳.'],
       ['담당 지회', '지회 이름 그대로 (예: ' + (chs.slice(0, 3).join(', ') || '춘천시지회') + '). 틀리면 올린 뒤 화면에서 고르세요.'],
       ['교육 날짜', '여러 날은 쉼표로: 12/4, 12/11 또는 2027-01-08. 엑셀 날짜 칸이어도 괜찮습니다.'],
-      ['시간대', '예: 10:00~11:00'],
+      ['날짜별 시간', '날짜마다 시간이 다르면 날짜 뒤에 한 칸 띄고 시간을 적으세요: 12/4 10:00~11:00, 12/11 14:00~15:30'],
+      ['시간대', '모든 날짜에 같은 시간 (예: 10:00~11:00). 날짜 뒤에 시간을 적은 날은 그 시간이 우선입니다. 비워도 됩니다.'],
       ['수준', '초급 또는 특강 (비우면 특강)'],
       ['출석 방식', '이름(이름 출석·수료증) 또는 인원(인원수만, 비우면 인원)'],
       ['회당 시간·강사비', '엑셀에는 없습니다. 화면 위쪽 “공통 내용”에 한 번만 적으세요.'],
@@ -1081,6 +1098,7 @@ function drawDispatchBulk() {
   const fld = (cls, label, inner) => `<div class="${cls}"><label class="f">${label}</label>${inner}</div>`;
   const rowHtml = (r, i) => {
     const pd = parseDatesText(r.날짜);
+    const pvTxt = pd.bad.length ? '날짜를 읽을 수 없습니다: ' + esc(pd.bad.join(', ')) : pd.items.length ? '→ ' + esc(schedPreview(pd, r.시간대.trim())) : '';
     return `<div class="panel bk" data-br="${i}">
       <div class="bk-h"><span class="bk-n">${i + 1}</span><span class="spacer"></span><button type="button" class="btn small" data-bcp="${i}" title="이 줄을 복사해 아래에 추가">복사</button><button type="button" class="btn small danger" data-bdel="${i}" ${B.rows.length < 2 ? 'disabled' : ''}>삭제</button></div>
       <div class="bk-g">
@@ -1088,9 +1106,9 @@ function drawDispatchBulk() {
         ${fld('c3', '담당 지회', `<select data-bf="지회명"><option value="">선택</option>${(S.init.chapters || []).map(c => `<option ${r.지회명 === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`)}
         ${fld('c2', '담당 선생님', `<input type="text" data-bf="담당교사" value="${esc(r.담당교사)}" maxlength="30">`)}
         ${fld('c3', '연락처', `<input type="tel" data-bf="연락처" value="${esc(r.연락처)}" maxlength="20">`)}
-        ${fld('c12', '교육 날짜 <span class="hint" style="margin:0">(여러 날은 쉼표로 · 예: 12/4, 12/11, 12/18)</span>', `<input type="text" data-bf="날짜" value="${esc(r.날짜)}" placeholder="12/4, 12/11, 12/18, 12/25, 1/8, 1/15, 1/22, 1/29, 2/5, 2/12"><div class="hint" data-bpv="${i}" style="margin:4px 0 0;${pd.bad.length ? 'color:#d93025' : ''}">${pd.bad.length ? '날짜를 읽을 수 없습니다: ' + esc(pd.bad.join(', ')) : pd.dates.length ? '→ ' + pd.dates.join(', ') + ' (' + pd.dates.length + '회)' : ''}</div>`)}
+        ${fld('c12', '교육 날짜 <span class="hint" style="margin:0">(여러 날은 쉼표로 · 날짜마다 시간이 다르면 날짜 뒤에: 12/4 10:00~11:00, 12/11 14:00~15:30)</span>', `<input type="text" data-bf="날짜" value="${esc(r.날짜)}" placeholder="12/4, 12/11, 12/18  또는  12/4 10:00~11:00, 12/11 14:00~15:30"><div class="hint" data-bpv="${i}" style="margin:4px 0 0;${pd.bad.length ? 'color:#d93025' : ''}">${pvTxt}</div>`)}
         ${fld('c4', '장소', `<input type="text" data-bf="장소" value="${esc(r.장소)}" maxlength="100">`)}
-        ${fld('c3', '시간대', `<input type="text" data-bf="시간대" value="${esc(r.시간대)}" placeholder="10:00~11:00" maxlength="30">`)}
+        ${fld('c3', '시간대 <span class="hint" style="margin:0">(공통)</span>', `<input type="text" data-bf="시간대" value="${esc(r.시간대)}" placeholder="10:00~11:00" maxlength="30" title="모든 날짜에 같은 시간. 날짜 뒤에 시간을 적은 날은 그 시간이 우선">`)}
         ${fld('c2', '수준', `<select data-bf="수준">${['특강', '초급'].map(v => `<option ${r.수준 === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}
         ${fld('c3', '출석 방식', `<select data-bf="출석방식"><option value="인원" ${r.출석방식 !== '이름' ? 'selected' : ''}>인원수만</option><option value="이름" ${r.출석방식 === '이름' ? 'selected' : ''}>이름 출석(수료증)</option></select>`)}
         ${fld('c12', '비고 (선택, 지회에 보이는 안내)', `<input type="text" data-bf="비고" value="${esc(r.비고)}" maxlength="500" placeholder="예: 실제 수업 40분">`)}
@@ -1105,7 +1123,7 @@ function drawDispatchBulk() {
       <div class="c3"><label class="f" for="bcW">보조강사 단가 (원, 선택)</label><input id="bcW" type="text" inputmode="numeric" value="${esc(C.보조강사단가)}"></div>
     </div></div>
     <details class="panel"><summary style="cursor:pointer"><b>엑셀에서 복사해 붙여넣기</b> <span class="hint" style="margin:0">(여러 줄을 한 번에 채우기)</span></summary>
-      <p class="hint">엑셀·한글 표에서 아래 순서의 칸을 드래그해 복사한 뒤 여기에 붙여넣고 <b>줄로 만들기</b>를 누르세요: 학교명 · 담당 지회 · 담당 선생님 · 연락처 · 장소 · 교육 날짜(여러 날은 쉼표) · 시간대 · 수준(“초급” 또는 “특강”) · 출석 방식(“이름” 또는 “인원”) · 비고 (뒤쪽 칸은 비워도 됨, 비우면 특강·인원수만)</p>
+      <p class="hint">엑셀·한글 표에서 아래 순서의 칸을 드래그해 복사한 뒤 여기에 붙여넣고 <b>줄로 만들기</b>를 누르세요: 학교명 · 담당 지회 · 담당 선생님 · 연락처 · 장소 · 교육 날짜(여러 날은 쉼표, 날짜별 시간은 날짜 뒤에) · 시간대(공통) · 수준(“초급” 또는 “특강”) · 출석 방식(“이름” 또는 “인원”) · 비고 (뒤쪽 칸은 비워도 됨, 비우면 특강·인원수만)</p>
       <textarea id="bPaste" rows="4" style="width:100%" placeholder="붙여넣기"></textarea><div class="row" style="margin-top:6px"><span class="spacer"></span><button type="button" class="btn small" id="bPasteGo">줄로 만들기</button></div></details>
     <div class="panel"><b>엑셀 파일로 한꺼번에 넣기</b> <span class="hint" style="margin:0">(예시 파일을 받아 채운 뒤 올리면 줄이 만들어집니다)</span>
       <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" id="bXlsTpl">⬇ 예시 엑셀 받기</button><button type="button" class="btn small" id="bXlsUp">⬆ 채운 엑셀 올리기</button><input type="file" id="bXlsFile" accept=".xlsx,.xls,.csv" style="display:none"><span class="hint" style="margin:0">첫 줄(제목 줄)은 그대로 두고 2번째 줄부터 학교 한 곳에 한 줄씩 적으세요.</span></div></div>
@@ -1118,7 +1136,7 @@ function drawDispatchBulk() {
   };
   const count = () => { const n = B.rows.filter(r => r.학교명.trim()).length; $('#bCnt').textContent = `학교 이름이 있는 ${n}건`; return n; };
   document.querySelectorAll('[data-br] [data-bf]').forEach(i => i.oninput = () => {
-    if (i.dataset.bf === '날짜') { const el = i.closest('[data-br]'), pd = parseDatesText(i.value), pv = el.querySelector('[data-bpv]'); pv.style.color = pd.bad.length ? '#d93025' : ''; pv.textContent = pd.bad.length ? '날짜를 읽을 수 없습니다: ' + pd.bad.join(', ') : pd.dates.length ? '→ ' + pd.dates.join(', ') + ' (' + pd.dates.length + '회)' : ''; }
+    if (i.dataset.bf === '날짜' || i.dataset.bf === '시간대') { const el = i.closest('[data-br]'), pd = parseDatesText(el.querySelector('[data-bf=날짜]').value), pv = el.querySelector('[data-bpv]'); pv.style.color = pd.bad.length ? '#d93025' : ''; pv.textContent = pd.bad.length ? '날짜를 읽을 수 없습니다: ' + pd.bad.join(', ') : pd.items.length ? '→ ' + schedPreview(pd, el.querySelector('[data-bf=시간대]').value.trim()) : ''; }
     grab(); count();
   });
   count();
@@ -1159,7 +1177,7 @@ function drawDispatchBulk() {
       const miss = [!r.학교명.trim() && '학교명', !r.지회명 && '담당 지회', !r.담당교사.trim() && '담당 선생님', !r.연락처.trim() && '연락처', !r.장소.trim() && '장소', !pd.dates.length && '교육 날짜'].filter(Boolean);
       if (pd.bad.length) { toast(`${i + 1}번째 줄: 날짜를 읽을 수 없습니다 (${pd.bad.join(', ')})`, true); document.querySelector(`[data-br="${i}"]`).scrollIntoView({ block: 'center' }); return; }
       if (miss.length) { toast(`${i + 1}번째 줄(${name}): ${miss.join(', ')}을(를) 입력해 주세요.`, true); document.querySelector(`[data-br="${i}"]`).scrollIntoView({ block: 'center' }); return; }
-      list.push({ 학교명: r.학교명, 지회명: r.지회명, 담당교사: r.담당교사, 담당교사연락처: r.연락처, 장소: r.장소, 일정: pd.dates.map(d => ({ 일자: d, 시간: r.시간대.trim() })), 회당시간: C.회당시간, 수준: r.수준, 출석방식: r.출석방식, 강사비기준: C.강사비기준, 강사단가: C.강사단가, 보조강사단가: C.보조강사단가, 비고: r.비고.trim() });
+      list.push({ 학교명: r.학교명, 지회명: r.지회명, 담당교사: r.담당교사, 담당교사연락처: r.연락처, 장소: r.장소, 일정: pd.items.map(x => ({ 일자: x.일자, 시간: x.시간 || r.시간대.trim() })), 회당시간: C.회당시간, 수준: r.수준, 출석방식: r.출석방식, 강사비기준: C.강사비기준, 강사단가: C.강사단가, 보조강사단가: C.보조강사단가, 비고: r.비고.trim() });
     }
     if (!(await ask(`${list.length}건을 각 지회에 한꺼번에 요청할까요?`, { ok: '요청 보내기' }))) return;
     act($('#bSend'), async () => { const d = await call('saveDispatchBatch', list); P.list = d.목록; P.bulk = null; toast(`${d.등록건수}건을 요청했습니다.`); drawDispatch(); window.scrollTo(0, 0); });
@@ -1176,10 +1194,15 @@ function drawDispatchForm() {
       <div><label class="f" for="dsT">학교 담당 선생님</label><input id="dsT" maxlength="30" required value="${esc(e.담당교사)}"></div>
       <div><label class="f" for="dsP">담당 선생님 연락처</label><input id="dsP" type="tel" maxlength="20" required value="${esc(e.담당교사연락처)}" inputmode="tel"></div>
       <div class="full"><label class="f" for="dsL">장소</label><input id="dsL" maxlength="100" required value="${esc(e.장소)}" placeholder="예: ○○초등학교 3층 강당"></div>
-      <div class="full"><label class="f">교육 일정 (날짜별)</label><div id="dsS"></div><button type="button" class="btn small" id="dsAdd">+ 날짜 추가</button>
-        <p class="hint">날짜마다 시간대(예: 10:00~11:30)를 적을 수 있습니다. 비워도 됩니다.</p></div>
+      <div class="full"><label class="f">교육 일정</label>
+        <p class="hint" style="margin:0 0 6px">① 달력에서 교육 날짜를 모두 누르고 → ② 기본 시간을 넣고 → ③ 시간이 다른 날만 아래 목록에서 고치세요.</p>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+          <div><div class="row" style="gap:6px;margin-bottom:6px"><button type="button" class="btn small" id="dcPrev" aria-label="이전 달">◀</button><b id="dcTitle" style="min-width:110px;text-align:center"></b><button type="button" class="btn small" id="dcNext" aria-label="다음 달">▶</button></div><div class="dcal" id="dcGrid"></div></div>
+          <div style="flex:1;min-width:260px">
+            <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:14px">기본 시간</b><input type="time" id="dcS" step="600" style="width:auto"> ~ <input type="time" id="dcE" step="600" style="width:auto"><button type="button" class="btn small" id="dcAll">모든 날짜에 적용</button></div>
+            <div class="hint" id="dcCnt" style="margin:6px 0 2px"></div><div id="dsS"></div></div></div></div>
       <div><label class="f" for="dsH">회당 시간 (시간)</label><input id="dsH" type="number" step="0.5" min="0.5" required value="${esc(e.회당시간)}"></div>
-      <div class="full"><label class="f" for="dsK">출석 입력 방식</label><select id="dsK" ${isNew ? '' : (re || e.상태 === '요청' ? '' : 'disabled')}><option value="인원" ${e.출석방식 !== '이름' ? 'selected' : ''}>인원수만 입력 (수료증 없음, 회차마다 인원수 입력)</option><option value="이름" ${e.출석방식 === '이름' ? 'selected' : ''}>이름으로 출석 체크 (수료증 발급, 수료인원에 포함)</option></select>
+      <div class="full"><label class="f" for="dsK">출석 입력 방식</label><select id="dsK" ${isNew ? '' : (re || e.상태 === '요청' ? '' : 'disabled')}><option value="인원" ${e.출석방식 !== '이름' ? 'selected' : ''}>인원수만 입력 (수료증 없음, 회차마다 인원수 입력)</option><option value="이름" ${e.출석방식 === '이름' ? 'selected' : ''}>이름으로 출석 체크 (수료증 발급, 수료인원에 포함)</option></select><p class="hint" style="margin:4px 0 0">📄 파견 교육은 <b>강의확인서가 무조건 필요</b>합니다. (강사가 회차별 내용을 쓰고 서명 → 학교 담당자 서명)</p>
         <p class="hint">확정된 뒤에는 바꿀 수 없습니다. 인원수만 입력하는 경우 처음 정한 인원보다 줄어도 회차마다 실제 인원을 입력하면 됩니다.</p></div>
       <div><label class="f" for="dsV">수준</label><select id="dsV">${['특강', '초급'].map(v => `<option ${e.수준 === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div><label class="f" for="dsB">강사비 기준</label><select id="dsB"><option value="회" ${e.강사비기준 === '회' ? 'selected' : ''}>회당</option><option value="시간" ${e.강사비기준 === '시간' ? 'selected' : ''}>시간당</option></select></div>
@@ -1188,14 +1211,50 @@ function drawDispatchForm() {
       <div class="full"><label class="f" for="dsM">비고 (선택)</label><input id="dsM" maxlength="500" value="${esc(e.비고)}"></div></div>
       <div class="row" style="margin-top:12px"><button type="button" class="btn" id="dsX">취소</button><span class="spacer"></span><button class="btn primary" id="dsSave">${isNew ? '요청 보내기' : re ? '다시 요청' : '저장'}</button></div></form>`;
   bindCrsSwitch('dispatch');
-  const rows = () => { $('#dsS').innerHTML = e.일정.map((s, i) => `<div class="row" style="margin-bottom:6px"><input type="date" data-sd="${i}" value="${esc(s.일자)}" required style="width:auto" aria-label="${i + 1}번째 날짜"><input type="text" data-st="${i}" value="${esc(s.시간 || '')}" maxlength="30" placeholder="시간 (예: 10:00~11:30)" style="flex:1;min-width:120px"><button type="button" class="btn small" data-sx="${i}" aria-label="이 날짜 빼기" ${e.일정.length < 2 ? 'disabled' : ''}>✕</button></div>`).join(''); bindRows(); };
-  const grab = () => { document.querySelectorAll('[data-sd]').forEach(i => { e.일정[Number(i.dataset.sd)].일자 = i.value; }); document.querySelectorAll('[data-st]').forEach(i => { e.일정[Number(i.dataset.st)].시간 = i.value; }); };
-  const bindRows = () => document.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { grab(); e.일정.splice(Number(b.dataset.sx), 1); rows(); });
-  $('#dsAdd').onclick = () => { grab(); const l = e.일정[e.일정.length - 1]; e.일정.push({ 일자: '', 시간: l ? l.시간 : '' }); rows(); };
-  rows();
+  // 일정: 달력에서 날짜 고르기 + 기본 시간 + 날짜별 시간 고치기
+  const tp = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})\s*[~\-–]\s*(\d{1,2}):(\d{2})/); return m ? [m[1].padStart(2, '0') + ':' + m[2], m[3].padStart(2, '0') + ':' + m[4]] : ['', '']; };
+  const tj = (a, b) => a && b ? a + '~' + b : a || b ? (a || '') + '~' + (b || '') : '';
+  e.일정 = (e.일정 || []).filter(x => x && x.일자);
+  const D = e.__dc = e.__dc || {};   // 달력 상태 (이 요청서에만, 서버로 안 보냄)
+  if (!D.def) { const f = e.일정.find(x => tp(x.시간)[0]); D.def = f ? tp(f.시간) : ['', '']; }
+  if (!D.ym) { const f = e.일정[0] ? e.일정[0].일자 : todayStr(); D.ym = f.slice(0, 7); }
+  const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const sortS = () => e.일정.sort((a, b) => a.일자 < b.일자 ? -1 : 1);
+  const defT = () => tj(D.def[0], D.def[1]);
+  const cal = () => {
+    const [y, m] = D.ym.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), last = new Date(y, m, 0).getDate(), on = {}, td = todayStr();
+    e.일정.forEach(x => { on[x.일자] = 1; });
+    $('#dcTitle').textContent = `${y}년 ${m}월`;
+    $('#dcGrid').innerHTML = ['일', '월', '화', '수', '목', '금', '토'].map(w => `<div class="h">${w}</div>`).join('') + '<div></div>'.repeat(first)
+      + Array.from({ length: last }, (_, i) => { const k = ymd(y, m, i + 1), wd = (first + i) % 7; return `<button type="button" data-dc="${k}" class="${wd === 0 ? 'su' : wd === 6 ? 'sa' : ''} ${k === td ? 'td' : ''}" aria-pressed="${!!on[k]}" aria-label="${m}월 ${i + 1}일">${i + 1}</button>`; }).join('');
+    document.querySelectorAll('[data-dc]').forEach(b => b.onclick = () => { grab(); const k = b.dataset.dc, i = e.일정.findIndex(x => x.일자 === k);
+      if (i >= 0) e.일정.splice(i, 1); else { e.일정.push({ 일자: k, 시간: defT() }); sortS(); } cal(); rows(); });
+  };
+  const rows = () => {
+    const dflt = defT();
+    $('#dcCnt').innerHTML = e.일정.length ? `선택한 날짜 <b>${e.일정.length}일</b> (${e.일정.length}회) · <span style="background:#fff8e1;padding:0 4px">노란 줄</span> = 기본 시간과 다른 날` : '달력에서 교육 날짜를 눌러 주세요.';
+    $('#dsS').innerHTML = e.일정.map((x, i) => { const [a, b] = tp(x.시간), d = new Date(x.일자 + 'T00:00:00'); return `<div class="dsrow ${dflt && x.시간 && x.시간 !== dflt ? 'diff' : ''}"><b style="min-width:118px">${i + 1}. ${x.일자.slice(5).replace('-', '/')} (${'일월화수목금토'[d.getDay()]})</b>
+      <input type="time" step="600" data-ts="${i}" value="${a}" aria-label="${x.일자} 시작"> ~ <input type="time" step="600" data-te="${i}" value="${b}" aria-label="${x.일자} 끝">
+      <button type="button" class="btn small" data-sx="${i}" aria-label="${x.일자} 빼기">✕</button></div>`; }).join('');
+    document.querySelectorAll('[data-sx]').forEach(b => b.onclick = () => { grab(); e.일정.splice(Number(b.dataset.sx), 1); cal(); rows(); });
+    document.querySelectorAll('[data-ts],[data-te]').forEach(inp => inp.onchange = () => { grab(); rows(); });
+  };
+  const grab = () => {
+    document.querySelectorAll('[data-ts]').forEach(inp => { const i = Number(inp.dataset.ts), te = document.querySelector(`[data-te="${i}"]`); if (e.일정[i]) e.일정[i].시간 = tj(inp.value, te ? te.value : ''); });
+    D.def = [$('#dcS').value, $('#dcE').value];
+  };
+  $('#dcS').value = D.def[0]; $('#dcE').value = D.def[1];
+  $('#dcS').onchange = $('#dcE').onchange = () => { const old = defT(); grab(); const nw = defT(); e.일정.forEach(x => { if (!x.시간 || x.시간 === old) x.시간 = nw; }); rows(); };   // 기본 시간을 바꾸면 기본 시간이던 날짜도 같이
+  $('#dcAll').onclick = () => { grab(); const nw = defT(); if (!nw) return toast('기본 시간을 먼저 넣어 주세요.', true); e.일정.forEach(x => { x.시간 = nw; }); rows(); toast('모든 날짜에 기본 시간을 넣었습니다.'); };
+  const mv = k => { grab(); const [y, m] = D.ym.split('-').map(Number), d = new Date(y, m - 1 + k, 1); D.ym = ymd(d.getFullYear(), d.getMonth() + 1, 1).slice(0, 7); cal(); };
+  $('#dcPrev').onclick = () => mv(-1); $('#dcNext').onclick = () => mv(1);
+  cal(); rows();
   $('#dsX').onclick = () => { P.edit = null; drawDispatch(); window.scrollTo(0, 0); };
   $('#dsBack').onclick = async () => { grab(); if (($('#dsN').value.trim() || $('#dsT').value.trim()) && !(await ask('입력한 내용이 저장되지 않습니다. 목록으로 갈까요?', { ok: '목록으로', danger: true }))) return; $('#dsX').click(); };
   $('#dpF').onsubmit = ev => { ev.preventDefault(); grab();
+    if (!e.일정.length) return toast('달력에서 교육 날짜를 한 개 이상 골라 주세요.', true);
+    const half = e.일정.find(x => /^~|~$/.test(x.시간 || ''));
+    if (half) return toast(`${half.일자} 시간의 시작·끝을 모두 넣어 주세요.`, true);
     const body = { 파견ID: e.파견ID || undefined, 학교명: $('#dsN').value, 지회명: isNew ? $('#dsC').value : e.지회명, 담당교사: $('#dsT').value, 담당교사연락처: $('#dsP').value, 장소: $('#dsL').value, 일정: e.일정, 회당시간: $('#dsH').value, 수준: $('#dsV').value, 출석방식: $('#dsK').value, 강사비기준: $('#dsB').value, 강사단가: $('#dsU').value, 보조강사단가: $('#dsW').value, 비고: $('#dsM').value, 재요청: re ? true : undefined };
     act($('#dsSave'), async () => { const d = await call('saveDispatch', body); P.list = d.목록; P.edit = null; toast(isNew ? '요청을 보냈습니다.' : re ? '다시 요청했습니다.' : '저장했습니다.'); drawDispatch(); window.scrollTo(0, 0); }); };
 }
@@ -1911,7 +1970,7 @@ function showDetail(d, tab) {
       <button class="btn small" id="xlsCourse">⬇ ${d.명단숨김 ? '회차 현황' : '출석부'} 엑셀</button>
       ${!d.명단숨김 && !head ? '<button class="btn small" id="prtSign">✍ 서명용 출석부 인쇄</button>' : ''}
       <button class="btn small" id="prtCourse">🖨 ${d.명단숨김 ? '회차 현황' : '출석부'} 인쇄 / PDF</button></div>
-    ${String(c.확인서필요 || '').toUpperCase() === 'Y' ? confirmBoxHtml(c) : ''}
+    ${String(c.확인서필요 || '').toUpperCase() === 'Y' || String(c.파견ID || '') ? confirmBoxHtml(c) : ''}
     ${d.locked ? `<div class="notice warn">${esc(d.lockedBy)} 보고가 제출되어 이 강좌는 수정할 수 없습니다. 고쳐야 하면 도협회에 보완 요청을 부탁하세요.</div>` : ''}
     <div class="stats num" ${head ? 'style="grid-template-columns:repeat(4,1fr)"' : ''}>
       <div class="stat"><b>${n(r.진행회차)}<small style="font-size:15px;color:var(--muted)">/${n(c.총회차)}</small></b><span>진행 회차</span></div>
@@ -2605,10 +2664,19 @@ function printFee(c, org) {
   w.document.close();
 }
 
+/* 기관 전체 이름: 지회 주관 = '강원특별자치도농아인협회○○시(군)지회', 센터 주관 = '○○시(군)수어통역센터' (지회 이름이 '원주'처럼 짧아도 알아봄) */
+const SIGUN = { 춘천: '시', 원주: '시', 강릉: '시', 동해: '시', 태백: '시', 속초: '시', 삼척: '시', 홍천: '군', 횡성: '군', 영월: '군', 평창: '군', 정선: '군', 철원: '군', 화천: '군', 양구: '군', 인제: '군', 고성: '군', 양양: '군' };
+function orgFull(n, who) {
+  n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회';
+  if (n.indexOf('농아인협회') >= 0 || /센터$/.test(n)) return n;
+  const b = n.replace(/지회$/, '').replace(/(시|군)$/, ''), sg = SIGUN[b] ? b + SIGUN[b] : '';
+  if (who === '센터') return (sg || n.replace(/지회$/, '')) + '수어통역센터';
+  return '강원특별자치도농아인협회' + (sg ? sg + '지회' : /지회$/.test(n) ? n : n + '지회');
+}
 /* ---------- 미성년자 수강 동의서 출력 (원주 양식 기준, 접수 화면 apply.html 과 같은 모양) ---------- */
 function minorConsentPrint(c, v) {
   const e = esc, nm = String(c.지회명 || '').trim();
-  const org = !nm || nm === '도협회' ? '강원특별자치도농아인협회' : (/지회$/.test(nm) && nm.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + nm : nm);
+  const org = orgFull(nm, c.주관), corp = c.주관 !== '센터';
   const blank = s => s ? e(s) : '&nbsp;', ck = on => on ? '■' : '□', d = String(v.날짜 || '').slice(0, 10).split('-');
   const period = c.시작일 && c.종료일 ? `${e(c.시작일)} ~ ${e(c.종료일)}${Number(c.총회차) ? ` (총 ${Number(c.총회차)}회기)` : ''}` : '';
   const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>미성년자 수강 동의서 - ${e(v.이름 || '')}</title><style>
@@ -2626,7 +2694,7 @@ function minorConsentPrint(c, v) {
   <h2>&lt;수강 내용&gt;</h2>
   <table><tr><th>강좌명</th><td>${e(c.강좌명 || '')}</td></tr><tr><th>교육기간</th><td>${period}</td></tr><tr><th>교육시간</th><td>${e(c.요일시간 || '')}</td></tr></table>
   <h2>&lt;개인정보 수집·이용 동의&gt;</h2>
-  <div class="txt">사)${e(org)}는 위 교육 서비스를 제공하기 위한 개인정보 수집·이용을 위하여 개인정보보호법 제15조 및 제22조에 따라 귀하의 동의를 받고자 합니다.<br><br>
+  <div class="txt">${corp ? '사)' : ''}${e(org)}는 위 교육 서비스를 제공하기 위한 개인정보 수집·이용을 위하여 개인정보보호법 제15조 및 제22조에 따라 귀하의 동의를 받고자 합니다.<br><br>
   · 수집 항목: 수강생 및 보호자의 성명, 연락처, 생년월일, 소속 학교 등<br>· 수집 목적: 수강생 등록 및 출석 관리, 교육 관련 안내(SMS), 비상시 긴급 연락 등<br>· 보유 기간: 교육신청일로부터 삭제 요청 시까지<br>· 귀하는 동의를 거부할 권리가 있으나, 거부 시 교육 참가가 제한될 수 있음<br><br>
   <div class="c">개인정보 수집 및 이용에 동의하십니까? &nbsp;( ${ck(v.개인정보 === '동의함')} 동의함 &nbsp;/&nbsp; ${ck(v.개인정보 === '동의하지 않음')} 동의하지 않음 )</div></div>
   <h2>&lt;보호자(법정대리인) 확인 및 동의&gt;</h2>
@@ -2634,7 +2702,7 @@ function minorConsentPrint(c, v) {
   <tr><td colspan="4"><p style="margin:6px 0 14px">본인은 위 수강생(미성년자)의 보호자(법정대리인)로서 수강생이 본 수어교육 과정에 참여하는 것에 동의합니다.</p>
   <p class="c">${d.length === 3 ? `${d[0]}년 ${Number(d[1])}월 ${Number(d[2])}일` : ''}</p>
   <p class="r">보호자 성명 : ${blank(v.보호자성명)} &nbsp; ${/^data:image\/png;base64,/.test(v.서명 || '') ? `<span class="sg"><img src="${e(v.서명)}" alt="보호자 서명"></span>` : '(서명 또는 인)'}</p></td></tr></table>
-  <p style="font-size:17px;font-weight:700;margin:12px 0 0">사단법인 ${e(org)}장 귀하</p></div></body></html>`;
+  <p style="font-size:17px;font-weight:700;margin:12px 0 0">${corp ? '사단법인 ' : ''}${e(org)}장 귀하</p></div></body></html>`;
   const w = window.open('', '_blank');
   if (!w) return toast('새 창이 막혀 있습니다. 브라우저에서 팝업을 허용해 주세요.', true);
   w.document.open(); w.document.write(html); w.document.close();
@@ -2743,7 +2811,7 @@ function drawApply(A) {
     $('#fdPrev').onclick = async () => {   // 저장 전 지금 고친 그대로 수강생 화면 보기 (접수 안 됨)
       let poster = '';
       if (A.포스터.있음) { try { poster = (await call('getPosterImg', c.강좌ID)).이미지 || ''; } catch (e) {} }
-      applyPreview({ 강좌명: c.강좌명, 지회명: c.지회명, 시작일: c.시작일, 종료일: c.종료일, 총회차: Number(c.총회차) || 0, 회당시간: Number(c.회당시간) || 0,
+      applyPreview({ 강좌명: c.강좌명, 지회명: c.지회명, 주관: c.주관 || '', 시작일: c.시작일, 종료일: c.종료일, 총회차: Number(c.총회차) || 0, 회당시간: Number(c.회당시간) || 0,
         기관명: c.기관명 || '', 수준: c.수준 || '', 요일시간: c.요일시간 || '', 장소: c.장소 || '', 모집인원: String(c.모집인원 || ''),
         마감일: $('#apDl').value || L.실제마감 || '', 안내: $('#apNote').value, 포스터: poster,
         항목: Object.assign({}, fd, { 추가: fd.추가.filter(x => String(x.라벨 || '').trim()).map((x, i) => Object.assign({}, x, { id: 'pv' + i, 선택지: x.선택지 || [] })) }) });
@@ -3107,7 +3175,7 @@ async function printConfirm(d) {
   let doc = null;
   if (webMode()) { try { doc = await call('getConfirm', c.강좌ID); } catch (e) { if (e.code === 'AUTH') return; } }
   const rows = confirmRows(d, doc);
-  const org = (c.지회명 === '도협회' || c.파견ID) ? '강원특별자치도농아인협회' : (c.주관 === '센터' ? c.지회명.replace(/지회$/, '센터') : '강원특별자치도농아인협회' + c.지회명);   // 띄어쓰기 없이
+  const org = (c.지회명 === '도협회' || c.파견ID) ? '강원특별자치도농아인협회' : orgFull(c.지회명, c.주관);   // 띄어쓰기 없이
   const line = (k, v) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`;
   const day = x => String(x || '').slice(0, 10).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1년 $2월 $3일');
   const sigBox = (title, who, img) => `<td class="cf-sg"><div class="cf-sgt">${title}</div><div class="cf-sgn">${esc(who)}</div><div class="cf-sgi">${img ? `<img src="${esc(img)}" alt="">` : '<span>(서명)</span>'}</div></td>`;
@@ -3372,7 +3440,8 @@ function drawQr(Q) {
   const c = S.detail.course, L = Q.link, body = $('#qrBody'); if (!body) return;
   const url = L.active ? location.origin + '/q/' + L.token : '';
   const save = (extra, msg) => act(null, async () => { drawQr(await call('saveQr', c.강좌ID, Object.assign({ 사용: true }, extra))); toast(msg); });
-  body.innerHTML = `<p style="margin-top:0">수업 시간에 이 QR을 화면에 띄우거나 출력해 붙이면, 수강생이 휴대폰으로 찍고 <b>이름과 연락처 뒤 4자리</b>를 넣어 직접 출석합니다. <b>한 휴대폰으로는 한 사람</b>만 출석할 수 있고, 폰이 없는 분은 아래 이름을 눌러 직접 체크하세요.</p>
+  body.innerHTML = `<p style="margin-top:0">수업 시간에 이 QR을 화면에 띄우거나 출력해 붙이면, 수강생이 휴대폰으로 찍고 <b>이름과 연락처 뒤 4자리</b>를 넣어 직접 출석합니다. <b>한 휴대폰으로는 하루에 한 사람</b>만 출석할 수 있고, 폰이 없는 분은 아래 이름을 눌러 직접 체크하세요.</p>
+    <div class="row" style="gap:8px;margin:0 0 8px;flex-wrap:wrap"><label class="f" for="qrWho" style="margin:0">수강생 구분</label><select id="qrWho" style="max-width:380px"><option value="성인" ${Q.대상 !== '학생' ? 'selected' : ''}>대학생·성인 — 출석할 때마다 자필 서명</option><option value="학생" ${Q.대상 === '학생' ? 'selected' : ''}>초·중·고 — 서명 없이 출석, 마지막에 담임교사 서명</option></select></div>
     ${L.active ? `${qrBox(url, c.강좌명 + ' 출석')}
       <p class="hint" style="margin:8px 0 0">지금 받는 회차: <b>${Q.지금회차 ? Q.지금회차 + '회차' : '없음 (수업 기간이 아니거나 모두 끝남)'}</b>${Q.지금회차 ? ` · QR로 출석한 사람 <b id="qrCnt">${Q.지금회차QR수}</b>명` : ''}</p>
       <div class="row" style="margin-top:8px"><button class="btn primary" id="qrRef">출석 현황 새로 불러오기</button><button class="btn" id="qrCopy">링크 복사</button><button class="btn" id="qrNew">새 QR로 교체</button><button class="btn danger" id="qrOff">QR 출석 닫기</button></div>`
@@ -3382,7 +3451,8 @@ function drawQr(Q) {
       <li>사진으로 찍어 가 수업 밖에서 출석하는 일을 막으려면, 수업이 끝나면 <b>QR 출석 닫기</b>를 눌러 두세요.</li>
       <li>이름·연락처가 명단과 5번 틀리면 그 휴대폰은 오늘 쓸 수 없습니다. 이름이 같은 분은 뒤 4자리로 구분합니다.</li></ul>`;
   fillQr(body);
-  if ($('#qrOn')) $('#qrOn').onclick = () => save({}, 'QR 출석을 열었습니다.');
+  if ($('#qrOn')) $('#qrOn').onclick = () => save({ 대상: $('#qrWho').value }, 'QR 출석을 열었습니다.');
+  $('#qrWho').onchange = e => { if (L.active || L.있음) save({ 대상: e.target.value, 사용: L.active }, '수강생 구분을 바꿨습니다.'); };
   if ($('#qrCopy')) $('#qrCopy').onclick = async () => toast(await copyText(url) ? '링크를 복사했습니다.' : '복사하지 못했습니다.', false);
   if ($('#qrNew')) $('#qrNew').onclick = async () => { if (await ask('새 QR로 교체하면 이전에 출력한 QR로는 출석할 수 없습니다. 계속할까요?', { ok: '교체' })) save({ 새토큰: true }, '새 QR로 교체했습니다.'); };
   if ($('#qrOff')) $('#qrOff').onclick = async () => { if (await ask('QR 출석을 닫으면 수강생이 QR로 출석할 수 없습니다. 이미 출석한 기록은 그대로입니다.', { ok: '닫기', danger: true })) save({ 사용: false }, 'QR 출석을 닫았습니다.'); };

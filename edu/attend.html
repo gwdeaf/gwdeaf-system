@@ -37,8 +37,15 @@ input { width:100%; padding:14px; border:1.5px solid var(--line); border-radius:
 <body>
 <div id="app"><div class="center hint">불러오는 중…</div></div>
 <script>
-// 기관 전체 이름: 지회는 '강원특별자치도농아인협회○○지회'(띄어쓰기 없이), 도협회는 협회 이름, 센터 등은 그 이름 그대로
-function fullOrg(n) { n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회'; return /지회$/.test(n) && n.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + n : n; }
+// 기관 전체 이름: 지회 주관 = '강원특별자치도농아인협회○○시(군)지회', 센터 주관 = '○○시(군)수어통역센터' (지회 이름이 '원주'처럼 짧아도 알아봄)
+const SIGUN = { 춘천: '시', 원주: '시', 강릉: '시', 동해: '시', 태백: '시', 속초: '시', 삼척: '시', 홍천: '군', 횡성: '군', 영월: '군', 평창: '군', 정선: '군', 철원: '군', 화천: '군', 양구: '군', 인제: '군', 고성: '군', 양양: '군' };
+function fullOrg(n, who) {
+  n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회';
+  if (n.indexOf('농아인협회') >= 0 || /센터$/.test(n)) return n;
+  const b = n.replace(/지회$/, '').replace(/(시|군)$/, ''), sg = SIGUN[b] ? b + SIGUN[b] : '';
+  if (who === '센터') return (sg || n.replace(/지회$/, '')) + '수어통역센터';
+  return '강원특별자치도농아인협회' + (sg ? sg + '지회' : /지회$/.test(n) ? n : n + '지회');
+}
 
 const TOKEN = location.pathname.split('/').filter(Boolean).pop() || '';
 const $ = s => document.querySelector(s);
@@ -67,50 +74,58 @@ function dead(msg) { $('#app').innerHTML = `<div class="center"><h2>출석할 �
 (async () => {
   let c;
   try { c = await api('attendInfo'); } catch (e) { return dead(e.message); }
-  const head = `<header><div class="wrap" style="padding:0"><h1>${esc(c.강좌명)}</h1><p>${esc(fullOrg(c.지회명))} · 출석 체크</p></div></header>`;
+  const head = `<header><div class="wrap" style="padding:0"><h1>${esc(c.강좌명)}</h1><p>${esc(fullOrg(c.지회명, c.주관))} · 출석 체크</p></div></header>`;
   if (!c.열림) { $('#app').innerHTML = head + '<div class="wrap"><div class="card center" style="padding:32px 16px"><h2 style="margin-top:0">지금은 출석을 받지 않습니다</h2><p class="hint">수업 기간이 아니거나 모든 회차가 끝났습니다. 강사에게 문의해 주세요.</p></div></div>'; return; }
   $('#app').innerHTML = head + `<div class="wrap">
     <div class="card"><div class="sess">${c.회차}회차 출석<small>${esc(c.수업일)}</small></div>
     <form id="f" autocomplete="off">
-      <label class="f" for="nq">내 이름을 눌러 주세요</label>
+      ${(c.명단 || []).length || !c.직접입력 ? '<label class="f" for="nq">내 이름을 눌러 주세요</label>' : ''}
       ${(c.명단 || []).length > 12 ? '<input type="search" id="nq" placeholder="이름 찾기 (예: 김)" autocomplete="off">' : ''}
-      <div class="nlist" id="nl">${(c.명단 || []).map((x, i) => `<button type="button" class="nb" data-i="${i}" ${x.출석 ? 'disabled' : ''}>${esc(x.이름)}${x.출석 ? '<small>출석 완료</small>' : ''}</button>`).join('') || '<p class="hint">등록된 명단이 없습니다. 강사에게 말씀해 주세요.</p>'}</div>
+      <div class="nlist" id="nl">${(c.명단 || []).map((x, i) => `<button type="button" class="nb" data-i="${i}" ${x.출석 ? 'disabled' : ''}>${esc(x.이름)}${x.출석 ? '<small>출석 완료</small>' : ''}</button>`).join('') || (c.직접입력 ? '' : '<p class="hint">등록된 명단이 없습니다. 강사에게 말씀해 주세요.</p>')}</div>
       <input type="hidden" id="n"><div class="pick" id="pk"></div>
-      <p class="hint" style="margin:6px 0 0">명단에 내 이름이 없으면 강사에게 말씀해 주세요.</p>
-      <label class="f" for="p">연락처 뒤 4자리</label><input type="tel" id="p" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="예: 5678" autocomplete="off">
-      <p class="hint" style="margin:4px 0 0">명단에 연락처가 없는 분은 비워 두세요.</p>
-      <label class="f">자필 서명 <span class="hint" style="margin:0">(손가락으로 이름을 써 주세요)</span></label>
+      ${c.직접입력 ? `<div id="nwBox" style="margin-top:8px;${(c.명단 || []).length ? '' : 'display:block'}">${(c.명단 || []).length ? '<button type="button" id="nwBtn" style="border:0;background:none;color:var(--pine);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline;padding:0">명단에 내 이름이 없어요 (이름 직접 쓰기)</button>' : ''}
+        <div id="nwIn" style="${(c.명단 || []).length ? 'display:none' : ''}"><label class="f" for="nw">이름 직접 쓰기</label><input type="text" id="nw" maxlength="30" placeholder="이름 (예: 홍길동)" autocomplete="off"></div></div>`
+      : '<p class="hint" style="margin:6px 0 0">명단에 내 이름이 없으면 강사에게 말씀해 주세요.</p>'}
+      <div id="p4"><label class="f" for="p">연락처 뒤 4자리</label><input type="tel" id="p" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="예: 5678" autocomplete="off">
+      <p class="hint" style="margin:4px 0 0">명단에 연락처가 없는 분은 비워 두세요.</p></div>
+      ${c.서명 !== false ? `<label class="f">자필 서명 <span class="hint" style="margin:0">(손가락으로 이름을 써 주세요)</span></label>
       <canvas id="sg" width="600" height="220" style="width:100%;height:110px;border:1.5px solid var(--line);border-radius:10px;background:#fff;touch-action:none"></canvas>
-      <div style="text-align:right"><button type="button" id="sgc" style="border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline">서명 지우기</button></div>
+      <div style="text-align:right"><button type="button" id="sgc" style="border:0;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline">서명 지우기</button></div>` : ''}
       <div class="hp" aria-hidden="true"><label>웹사이트<input type="text" id="w" tabindex="-1" autocomplete="off"></label></div>
       <div id="e"></div>
       <button class="btn" id="b">출석하기</button>
     </form></div>
-    <p class="hint" style="text-align:center">한 휴대폰으로는 한 사람만 출석할 수 있습니다.<br>휴대폰이 없는 분은 강사에게 말씀해 주세요.</p></div>`;
+    <p class="hint" style="text-align:center">한 휴대폰으로는 하루에 한 사람만 출석할 수 있습니다.<br>휴대폰이 없는 분은 강사에게 말씀해 주세요.</p></div>`;
   const L = c.명단 || [];
   document.querySelectorAll('#nl .nb').forEach(b => b.onclick = () => {
     document.querySelectorAll('#nl .nb').forEach(x => x.setAttribute('aria-pressed', 'false'));
     b.setAttribute('aria-pressed', 'true');
-    const x = L[+b.dataset.i]; $('#n').value = x.이름;
+    const x = L[+b.dataset.i]; $('#n').value = x.이름; newMode(false);
     $('#pk').style.display = 'block'; $('#pk').textContent = '✔ ' + x.이름 + ' 님' + (x.같은이름 ? ' (같은 이름이 있어요. 연락처 뒤 4자리를 꼭 넣어 주세요)' : '');
     $('#p').focus();
   });
   if ($('#nq')) $('#nq').oninput = () => { const q = $('#nq').value.replace(/\s+/g, ''); document.querySelectorAll('#nl .nb').forEach(b => { b.style.display = !q || L[+b.dataset.i].이름.replace(/\s+/g, '').includes(q) ? '' : 'none'; }); };
-  const cv = $('#sg'), g = cv.getContext('2d'); let ink = 0, down = false;
+  // 명단에 없는 이름 직접 쓰기 (파견 교육)
+  let NEW = !!c.직접입력 && !L.length;
+  function newMode(on) { NEW = on; if (!$('#nwIn')) return; $('#nwIn').style.display = on ? '' : 'none'; $('#p4').style.display = on ? 'none' : ''; if (on) { $('#n').value = ''; $('#pk').style.display = 'none'; document.querySelectorAll('#nl .nb').forEach(x => x.setAttribute('aria-pressed', 'false')); $('#nw').focus(); } }
+  if (NEW) $('#p4').style.display = 'none';
+  if ($('#nwBtn')) $('#nwBtn').onclick = () => newMode(true);
+  const cv = $('#sg') || document.createElement('canvas'), g = cv.getContext('2d'); let ink = 0, down = false;
   g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111';
   const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
   cv.onpointerdown = e => { down = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + .1, y + .1); g.stroke(); ink++; e.preventDefault(); };
   cv.onpointermove = e => { if (!down) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); ink++; e.preventDefault(); };
   cv.onpointerup = cv.onpointercancel = () => { down = false; };
-  $('#sgc').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); ink = 0; };
+  if ($('#sgc')) $('#sgc').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); ink = 0; };
   $('#f').onsubmit = async ev => {
     ev.preventDefault();
     const b = $('#b'); b.disabled = true; $('#e').innerHTML = '';
-    if (!$('#n').value) { $('#e').innerHTML = '<div class="err">위 명단에서 내 이름을 눌러 주세요.</div>'; b.disabled = false; return; }
-    if (ink < 8) { $('#e').innerHTML = '<div class="err">자필 서명을 해 주세요.</div>'; b.disabled = false; return; }
+    const nm = NEW ? ($('#nw').value || '').trim() : $('#n').value;
+    if (!nm) { $('#e').innerHTML = `<div class="err">${NEW ? '이름을 써 주세요.' : '위 명단에서 내 이름을 눌러 주세요.'}</div>`; b.disabled = false; return; }
+    if (c.서명 !== false && ink < 8) { $('#e').innerHTML = '<div class="err">자필 서명을 해 주세요.</div>'; b.disabled = false; return; }
     const sm = document.createElement('canvas'); sm.width = 300; sm.height = 110; sm.getContext('2d').drawImage(cv, 0, 0, 300, 110);
     try {
-      const r = await api('attendSubmit', { 이름: $('#n').value, 뒤4자리: $('#p').value, 기기: deviceId(), 서명: sm.toDataURL('image/png'), website: $('#w').value });
+      const r = await api('attendSubmit', { 이름: nm, 뒤4자리: NEW ? '' : $('#p').value, 새이름: NEW, 기기: deviceId(), 서명: c.서명 !== false ? sm.toDataURL('image/png') : '', website: $('#w').value });
       if (!r.done) { $('#e').innerHTML = `<div class="err">${esc(r.사유)}${r.남은횟수 != null ? `<br>(다시 시도할 수 있는 횟수: ${r.남은횟수}번)` : ''}</div>`; b.disabled = false; return; }
       $('#app').innerHTML = head + `<div class="wrap"><div class="card center" style="padding:36px 16px"><div class="ok">✅</div><h2 style="margin:8px 0">${esc(r.이름)}님<br>${r.회차}회차 ${r.이미 ? '출석이 이미 되어 있습니다' : '출석되었습니다'}</h2><p class="hint">${esc(r.수업일)} · ${esc(r.강좌명)}</p></div></div>`;
     } catch (e) {

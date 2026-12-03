@@ -90,7 +90,7 @@ const SHEETS = {
   APPLYLINKS: { name: '접수링크', headers: ['강좌ID', '토큰해시', '토큰', '사용', '마감일', '안내', '만든일시', '항목'] },
   POSTERS: { name: '접수포스터', headers: ['강좌ID', '이미지', '올린일시'] },
   ATTENDSIGN: { name: '출석서명', headers: ['강좌ID', '회차', '참여자ID', '서명', '일시'] },
-  STULINKS: { name: '수강생링크', headers: ['강좌ID', '종류', '토큰해시', '토큰', '사용', '만든일시'] },
+  STULINKS: { name: '수강생링크', headers: ['강좌ID', '종류', '토큰해시', '토큰', '사용', '만든일시', '대상'] },   // 대상(QR 출석): 성인 = 매회 자필 서명 / 학생 = 초·중·고, 서명 없이 마지막에 담임 서명
   QRLOG: { name: 'QR출석기록', headers: ['강좌ID', '회차', '기기', '참여자ID', '결과', '일시'] },
   PAYMENTS: { name: '수납', headers: ['수납ID', '강좌ID', '지회명', '참여자ID', '금액', '납부일', '방법', '상태', '영수번호', '영수일', '영수상태', '환불요청일시', '환불사유', '환불은행', '환불계좌', '환불예금주', '환불일', '환불토큰해시', '환불토큰', '만든일시', '수정일시'] },
   APPLYGROUPS: { name: '접수묶음', headers: ['묶음ID', '지회명', '제목', '강좌IDs', '토큰해시', '토큰', '사용', '마감일', '안내', '만든일시'] },
@@ -576,6 +576,7 @@ function parsePeriod_(year, half) {
 
 function halfOf_(dateStr) { return Number(dateStr.slice(5, 7)) <= 6 ? '상반기' : '하반기'; }
 
+function confirmNeed_(c) { return !!c && (!!String(c.파견ID || '') || String(c.확인서필요 || '').trim().toUpperCase() === 'Y'); }   // 강의확인서 필요: 파견 교육은 무조건
 function isHeadcount_(c) { return String(c.인원만입력 == null ? '' : c.인원만입력).trim().toUpperCase() === 'Y'; }
 
 // 강사가 직접 정한 수료 여부: 'Y'(수료) / 'N'(미수료) / ''(출석률로 자동 판정)
@@ -817,7 +818,7 @@ function saveCourse_(user, data) {
   const poster = posterFields_(data);
   const status = data.상태 === '종료' ? '종료' : '진행중';
   const headIn = String(data.인원만입력 == null ? '' : data.인원만입력).trim().toUpperCase() === 'Y' ? 'Y' : '';
-  const needConfirm = String(data.확인서필요 == null ? '' : data.확인서필요).trim().toUpperCase() === 'Y' ? 'Y' : '';
+  let needConfirm = String(data.확인서필요 == null ? '' : data.확인서필요).trim().toUpperCase() === 'Y' ? 'Y' : '';
   const countComp = (headIn === 'Y' || data.수료집계 === false || String(data.수료집계 == null ? '' : data.수료집계).trim().toUpperCase() === 'N') ? 'N' : 'Y';
   const year = Number(start.slice(0, 4));
   const half = halfOf_(start);
@@ -865,7 +866,7 @@ function saveCourse_(user, data) {
     if (total < maxRec) fail_(`이미 ${maxRec}회차까지 출석이 기록되어 있어 총회차를 ${total}회로 줄일 수 없습니다.`);
     if (status === '종료' && c.상태 !== '종료') c.종료처리일 = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     if (status !== '종료') c.종료처리일 = '';
-    if (String(c.파견ID || '')) { feeBasis = String(c.강사비기준 || ''); feeRate = c.강사비단가; feeRate2 = c.보조강사비단가; }   // 파견 교육의 강사비 단가는 도협회가 정함
+    if (String(c.파견ID || '')) { feeBasis = String(c.강사비기준 || ''); feeRate = c.강사비단가; feeRate2 = c.보조강사비단가; needConfirm = 'Y'; }   // 파견 교육의 강사비 단가는 도협회가 정함, 강의확인서는 무조건 필요
     Object.assign(c, { 연도: year, 반기: half, 강좌명: name, 주관: org, 교육구분: kind, 수준: level, 시작일: start, 종료일: end, 총회차: total,
       회당시간: hours, 강사: teacher, 기관명: place, 교재: book, 수료기준: criteria, 수료집계: countComp, 상태: status, 수정일시: ts, 보조강사: assistant, 강사비기준: feeBasis, 강사비단가: feeRate, 보조강사비단가: feeRate2, 수료배점: weightStr, 기타항목명: etcName, 확인서필요: needConfirm, 확인서수령: needConfirm ? (c.확인서수령 || '') : '', 확인서수령일: needConfirm ? (c.확인서수령일 || '') : '' });
     Object.assign(c, (isHeadcount_(c) || String(c.파견ID || '')) ? posterBlank_() : poster);   // 인원수만·파견 교육은 포스터 정보 없음
@@ -887,7 +888,7 @@ function saveCourse_(user, data) {
   const c = { 강좌ID: id, 지회명: chapter, 연도: year, 반기: half, 강좌명: name, 주관: org, 교육구분: kind, 수준: level, 시작일: start, 종료일: end,
     총회차: total, 회당시간: hours, 강사: teacher, 기관명: place, 교재: book, 수료기준: criteria, 수료집계: countComp, 인원만입력: headIn, 상태: status,
     보조강사: assistant, 강사비기준: feeBasis, 강사비단가: feeRate, 보조강사비단가: feeRate2, 강사세율: '', 보조세율: '', 수료배점: weightStr, 기타항목명: etcName,
-    등록일시: ts, 수정일시: ts, 확인서필요: needConfirm, 확인서수령: '', 확인서수령일: '', 종료처리일: status === '종료' ? Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') : '',
+    등록일시: ts, 수정일시: ts, 확인서필요: (needConfirm || DISPATCH_CREATE_.on) ? 'Y' : '', 확인서수령: '', 확인서수령일: '', 종료처리일: status === '종료' ? Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') : '',
     파견ID: DISPATCH_CREATE_.on ? DISPATCH_CREATE_.id : '', 강사비집행: DISPATCH_CREATE_.on ? HQ : '', 예정일: DISPATCH_CREATE_.on ? DISPATCH_CREATE_.dates : '', 파견비고: DISPATCH_CREATE_.on ? DISPATCH_CREATE_.memo : '', 파견장소: DISPATCH_CREATE_.on ? DISPATCH_CREATE_.place : '', 수강료: (headIn === 'Y' || DISPATCH_CREATE_.on) ? '' : tuition };
   if (!(headIn === 'Y' || DISPATCH_CREATE_.on)) Object.assign(c, poster);
   appendRows_(t, [c]);
@@ -1423,7 +1424,7 @@ function searchAll_(user, q, filt) {
     return { 강좌ID: String(c.강좌ID), 지회명: c.지회명, 연도: Number(c.연도), 반기: c.반기, 강좌명: c.강좌명, 주관: c.주관 || '', 교육구분: c.교육구분 || '',
       수준: c.수준 || '', 기관명: c.기관명 || '', 강사: c.강사 || '', 교재: c.교재 || '', 시작일: c.시작일, 종료일: c.종료일, 총회차: Number(c.총회차) || 0,
       진행회차: Number(r.진행회차) || 0, 총강의시간: Number(r.총강의시간) || 0, 실인원: Number(r.실인원) || 0, 연인원: Number(r.연인원) || 0,
-      인원만입력: isHeadcount_(c), 확인서필요: String(c.확인서필요 || '').trim().toUpperCase() === 'Y' ? 'Y' : '', 확인서수령: String(c.확인서수령 || '').trim().toUpperCase() === 'Y' ? 'Y' : '' };
+      인원만입력: isHeadcount_(c), 확인서필요: confirmNeed_(c) ? 'Y' : '', 확인서수령: String(c.확인서수령 || '').trim().toUpperCase() === 'Y' ? 'Y' : '' };
   };
   const byDate = (a, b) => String(b.시작일).localeCompare(String(a.시작일));
   const out = { 검색어: String(q || ''), 강좌: [], 강사: [], 기관: [], 수강생: admin ? null : [], 더있음: {} };
@@ -2917,7 +2918,7 @@ function setConfirmReceived(token, courseId, on, date) { return api_(token, user
 function setConfirmReceived_(user, courseId, on, date) {
   const c = getCourseOrFail_(courseId).c;
   assertAccess_(user, c.지회명);
-  if (String(c.확인서필요).trim().toUpperCase() !== 'Y') fail_('이 강좌는 강의확인서가 필요한 강좌로 등록되어 있지 않습니다.');
+  if (!confirmNeed_(c)) fail_('이 강좌는 강의확인서가 필요한 강좌로 등록되어 있지 않습니다.');
   const t = readTable_(SHEETS.COURSES);
   const row = t.rows.find(r => String(r.강좌ID) === String(c.강좌ID));
   const yes = on === true || String(on).toUpperCase() === 'Y' || String(on) === 'true';
@@ -2932,7 +2933,7 @@ function setConfirmReceived_(user, courseId, on, date) {
 function confirmCourse_(user, courseId) {
   const c = getCourseOrFail_(courseId).c;
   assertAccess_(user, c.지회명);
-  if (String(c.확인서필요).trim().toUpperCase() !== 'Y') fail_('이 강좌는 강의확인서가 필요한 강좌로 등록되어 있지 않습니다.');
+  if (!confirmNeed_(c)) fail_('이 강좌는 강의확인서가 필요한 강좌로 등록되어 있지 않습니다.');
   return c;
 }
 function confirmContents_(row, total) {
@@ -3060,16 +3061,16 @@ function confirmSaveSession_(user, c, session, data) {
     if (isHeadcount_(c)) saveHeadcount_(user, c.강좌ID, session, data.count, data.date);
     else saveAttendance_(user, c.강좌ID, session, Array.isArray(data.present) ? data.present : [], data.date);
   }
-  if (String(c.확인서필요 || '').trim().toUpperCase() === 'Y' && data.content !== undefined) confirmSaveOne_(user, c, session, data.content);
+  if (confirmNeed_(c) && data.content !== undefined) confirmSaveOne_(user, c, session, data.content);
 }
 function tSaveSession_(user, c, session, data) {
   confirmSaveSession_(user, c, session, data);
   log_(user, '회차저장', String(c.강좌ID) + ' ' + session + '회');
-  return { info: tInfo_(user, c), cf: String(c.확인서필요 || '').trim().toUpperCase() === 'Y' ? getConfirm_(user, c.강좌ID) : null };
+  return { info: tInfo_(user, c), cf: confirmNeed_(c) ? getConfirm_(user, c.강좌ID) : null };
 }
 function tSubmitConfirm_(user, c, session, data, png) {
   const id = String(c.강좌ID), total = Number(c.총회차) || 0;
-  if (String(c.확인서필요 || '').trim().toUpperCase() !== 'Y') fail_('이 강좌는 강의확인서가 필요한 강좌가 아닙니다.');
+  if (!confirmNeed_(c)) fail_('이 강좌는 강의확인서가 필요한 강좌가 아닙니다.');
   if (Number(session) !== total) fail_('마지막 회차(' + total + '회)에서 제출할 수 있습니다.');
   confirmSaveSession_(user, c, session, data);
   // 모든 회차 출석·교육내용이 있는지
@@ -3123,8 +3124,10 @@ function sInfo_(user, c, row) {
     else if (d.participants.some(p => (d.attendance[p.참여자ID] || {})[n] !== undefined)) cnt = d.participants.filter(p => (d.attendance[p.참여자ID] || {})[n] === 'O').length;
     rows.push({ 회차: n, 수업일: d.dates[n] || '', 인원: cnt, 내용: arr[n - 1] || '' });
   }
-  return { course: { 강좌명: c.강좌명, 지회명: c.지회명, 기관명: c.기관명 || '', 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: total, 회당시간: Number(c.회당시간) || 0, 강사: c.강사 || '', 보조강사: c.보조강사 || '' },
-    rows: rows, 강사서명: String(row.강사서명 || ''), 강사서명일시: String(row.강사서명일시 || ''),
+  // 출석 현황 (학교 담당자가 서명 전에 확인): 이름 + 회차별 출석
+  const roster = head ? [] : d.participants.map(p => ({ 이름: p.이름, 출석: rows.map(x => (d.attendance[p.참여자ID] || {})[x.회차] === 'O' ? 1 : 0) }));
+  return { course: { 강좌명: c.강좌명, 지회명: c.지회명, 주관: c.주관 || '', 기관명: c.기관명 || '', 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: total, 회당시간: Number(c.회당시간) || 0, 강사: c.강사 || '', 보조강사: c.보조강사 || '' },
+    rows: rows, 명단: roster, 강사서명: String(row.강사서명 || ''), 강사서명일시: String(row.강사서명일시 || ''),
     기관소속: String(row.기관소속 || ''), 기관담당자: String(row.기관담당자 || ''), 기관서명: String(row.기관서명 || ''), 기관서명일시: String(row.기관서명일시 || ''), 완료: !!row.기관서명 };
 }
 function sSign_(user, c, row, info) {
@@ -3219,9 +3222,9 @@ function linkContext_(linkToken) {
 function tInfo_(user, c) {
   const d = getCourseDetail_(user, c.강좌ID), cc = d.course;
   return {
-    course: { 강좌명: cc.강좌명, 지회명: cc.지회명, 시작일: dateText_(cc.시작일), 종료일: dateText_(cc.종료일), 총회차: Number(cc.총회차) || 0,
+    course: { 강좌명: cc.강좌명, 지회명: cc.지회명, 주관: cc.주관 || '', 시작일: dateText_(cc.시작일), 종료일: dateText_(cc.종료일), 총회차: Number(cc.총회차) || 0,
       회당시간: Number(cc.회당시간) || 0, 강사: cc.강사 || '', 보조강사: cc.보조강사 || '', 기관명: cc.기관명 || '', 수료배점: parseWeights_(cc), 기타항목명: cc.기타항목명 || '', 수료집계: countsCompletion_(cc), 수료기준: Number(cc.수료기준) || 0, 인원만입력: isHeadcount_(cc), 만료일: linkExpiry_(cc),
-      확인서필요: String(cc.확인서필요 || '').trim().toUpperCase() === 'Y' },
+      확인서필요: confirmNeed_(cc) },
     participants: d.participants.map(p => ({ 참여자ID: p.참여자ID, 이름: p.이름, 연락처: p.연락처, 성별: p.성별, 비고: p.비고, 출석횟수: p.출석횟수, 점수: p.점수, 총점: p.총점, 수료확정: p.수료확정, 수료: p.수료 })),
     attendance: d.attendance, headcounts: d.headcounts, dates: d.dates, locked: d.locked, lockedBy: d.lockedBy, today: today_()
   };
@@ -3426,7 +3429,7 @@ function applyAnswers_(fields, form) {   // 추가 항목 답변 → [{라벨, �
 }
 function posterOf_(id) { const r = readTable_(SHEETS.POSTERS).rows.find(x => String(x.강좌ID) === String(id)); return r ? String(r.이미지 || '') : ''; }
 function applyInfo_(c, row) {
-  return { 강좌명: c.강좌명, 지회명: c.지회명, 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: Number(c.총회차) || 0,
+  return { 강좌명: c.강좌명, 지회명: c.지회명, 주관: c.주관 || '', 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: Number(c.총회차) || 0,
     회당시간: Number(c.회당시간) || 0, 기관명: c.기관명 || '', 강사: c.강사 || '', 수준: c.수준 || '', 요일시간: String(c.요일시간 || ''), 장소: String(c.장소 || ''), 모집인원: String(c.모집인원 || ''), 마감일: applyDeadline_(c, row), 안내: String(row.안내 || ''), 항목: withOrgFields_(applyFields_(row), c.지회명), 포스터: posterOf_(c.강좌ID) };
 }
 // ---- 접수 결과(상태) 조회: 접수 링크의 글자 + 이름 + 연락처가 모두 맞아야 본인 것만 보임 ----
@@ -3626,6 +3629,8 @@ function getAttendNow_(user, courseId, session) {
 }
 function saveQr(token, courseId, opt) { return api_(token, user => saveQr_(user, courseId, opt), true); }
 function attendInfo(linkToken) { return attendApi_(linkToken, (user, c, row) => attendInfo_(c)); }
+function tGetQr(linkToken) { return linkApi_(linkToken, (user, c) => getQr_(user, c.강좌ID)); }
+function tSaveQr(linkToken, opt) { return linkApi_(linkToken, (user, c) => saveQr_(user, c.강좌ID, opt), true); }
 function attendSubmit(linkToken, form) { return attendApi_(linkToken, (user, c, row) => attendSubmit_(user, c, form), true); }
 
 function attendApi_(linkToken, fn, write) {
@@ -3645,6 +3650,8 @@ function stuRow_(linkToken, kind) {
   return readTable_(SHEETS.STULINKS).rows.find(r => String(r.토큰해시) === h && String(r.종류) === kind && String(r.사용).trim().toUpperCase() !== 'N') || null;
 }
 function attendCourseId_(linkToken) { const r = stuRow_(linkToken, '출석'); return r ? String(r.강좌ID) : ''; }
+function qrSignNeed_(row) { return String(row && row.대상 || '') !== '학생'; }   // 초·중·고(학생)는 수강생 서명 없이 마지막에 담임교사 서명
+function qrSelfAdd_(c) { return !!String(c.파견ID || ''); }   // 파견 교육: 명단에 없으면 이름을 직접 써서 출석 (명단에 자동 추가)
 function attendContext_(linkToken) {
   const row = stuRow_(linkToken, '출석');
   const bad = () => fail_('출석 링크가 올바르지 않거나 지금은 닫혀 있습니다. 강사에게 문의해 주세요.', 'LINK');
@@ -3671,7 +3678,8 @@ function attendInfo_(c) {
   readTable_(SHEETS.PARTICIPANTS).rows.filter(p => String(p.강좌ID) === cid && !isDeleted_(p))
     .sort((a, b) => String(a.이름).localeCompare(String(b.이름), 'ko'))
     .forEach(p => { const nm = String(p.이름 || '').trim(); if (!nm) return; seen[nm] = (seen[nm] || 0) + 1; names.push({ 이름: nm, 출석: !!done[String(p.참여자ID)] }); });
-  return { 강좌명: c.강좌명, 지회명: c.지회명, 회차: t ? t.회차 : 0, 수업일: t ? t.수업일 : '', 열림: !!t,
+  const row = readTable_(SHEETS.STULINKS).rows.find(r => String(r.강좌ID) === cid && String(r.종류) === '출석');
+  return { 강좌명: c.강좌명, 지회명: c.지회명, 주관: c.주관 || '', 회차: t ? t.회차 : 0, 수업일: t ? t.수업일 : '', 열림: !!t, 서명: qrSignNeed_(row), 직접입력: qrSelfAdd_(c),
     명단: t ? names.map(x => ({ 이름: x.이름, 출석: x.출석, 같은이름: seen[x.이름] > 1 })) : [] };
 }
 function normName_(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); }
@@ -3692,17 +3700,31 @@ function attendSubmit_(user, c, form) {
   if (!name) fail_('이름을 입력해 주세요.');
   const last4 = String(form.뒤4자리 == null ? '' : form.뒤4자리).replace(/\D/g, '');
   if (last4 && last4.length !== 4) fail_('연락처 뒤 4자리를 숫자 4개로 입력해 주세요. (명단에 연락처가 없으면 비워 두세요)');
-  const sign = form.서명 ? pngOk_(form.서명, '수강생') : '';
+  const qrRow = readTable_(SHEETS.STULINKS).rows.find(r => String(r.강좌ID) === cid && String(r.종류) === '출석');
+  const needSign = qrSignNeed_(qrRow);
+  if (needSign && !form.서명) fail_('자필 서명을 해 주세요.');
+  const sign = needSign && form.서명 ? pngOk_(form.서명, '수강생') : '';
   const t = qrTarget_(c);
   if (!t) fail_('지금은 QR 출석을 받는 회차가 없습니다. 수업일에 다시 시도하거나 강사에게 말씀해 주세요.');
   const log = readTable_(SHEETS.QRLOG);
   const mine = log.rows.filter(r => String(r.강좌ID) === cid && String(r.기기) === dh);
-  if (mine.some(r => Number(r.회차) === t.회차 && String(r.결과) === '성공')) fail_('이 휴대폰으로는 이미 이번 회차 출석을 했습니다. 한 휴대폰으로는 한 사람만 출석할 수 있어요. 다른 분은 강사에게 말씀해 주세요.');
   const today = today_();
+  const todayOk = mine.filter(r => String(r.결과) === '성공' && String(r.일시).slice(0, 10) === today);   // 한 휴대폰 = 하루에 한 사람만
   const fails = mine.filter(r => String(r.결과) === '실패' && String(r.일시).slice(0, 10) === today).length;
   if (fails >= QR_MAX_FAIL) fail_('확인에 여러 번 실패해 오늘은 이 휴대폰으로 출석할 수 없습니다. 강사에게 말씀해 주세요.');
-  const hit = matchPart_(cid, name, last4);
+  let hit = matchPart_(cid, name, last4);
   const ts = now_();
+  if (!hit.length && form.새이름 === true && qrSelfAdd_(c)) {   // 파견 교육: 명단에 없는 이름 → 명단에 추가하고 출석
+    const same = readTable_(SHEETS.PARTICIPANTS).rows.filter(p => String(p.강좌ID) === cid && !isDeleted_(p) && normName_(p.이름) === name);
+    if (same.length) return { done: false, 사유: '명단에 같은 이름이 있습니다. 위 명단에서 내 이름을 눌러 주세요.' };
+    if (todayOk.length) fail_('이 휴대폰으로는 오늘 이미 출석했습니다. 한 휴대폰으로는 하루에 한 사람만 출석할 수 있어요. 다른 분은 강사에게 말씀해 주세요.');
+    const v = validateParticipant_({ 이름: String(form.이름 || '').trim(), 연락처: '', 비고: 'QR 출석으로 추가' });
+    const np = { 참여자ID: newPid_(), 강좌ID: cid, 지회명: c.지회명, 이름: v.이름, 연락처: '', 비고: v.비고, 성별: v.성별 || '', 삭제: '', 등록일시: ts, 추가정보: '' };
+    appendRows_(readTable_(SHEETS.PARTICIPANTS), [np]);
+    hit = [np];
+  }
+  if (hit.length === 1 && todayOk.length && todayOk.some(r => String(r.참여자ID) !== String(hit[0].참여자ID)))
+    fail_('이 휴대폰으로는 오늘 이미 다른 분이 출석했습니다. 한 휴대폰으로는 하루에 한 사람만 출석할 수 있어요. 강사에게 말씀해 주세요.');
   if (hit.length !== 1) {
     appendRows_(log, [{ 강좌ID: cid, 회차: t.회차, 기기: dh, 참여자ID: '', 결과: '실패', 일시: ts }]);
     return { done: false, 사유: '이름 또는 연락처 뒤 4자리가 명단과 맞지 않습니다. 다시 확인하거나 강사에게 말씀해 주세요.', 남은횟수: Math.max(0, QR_MAX_FAIL - fails - 1) };
@@ -3711,6 +3733,7 @@ function attendSubmit_(user, c, form) {
   const present = [];
   readTable_(SHEETS.ATTENDANCE).rows.forEach(r => { if (String(r.강좌ID) === cid && Number(r.회차) === t.회차 && r.출석 === 'O') present.push(String(r.참여자ID)); });
   const already = present.indexOf(pid) !== -1;
+  if (already && todayOk.length) return { done: true, 이미: true, 이름: String(hit[0].이름), 회차: t.회차, 수업일: t.수업일, 강좌명: c.강좌명 };
   if (!already) { present.push(pid); saveAttendance_(user, cid, t.회차, present, t.수업일); }
   appendRows_(log, [{ 강좌ID: cid, 회차: t.회차, 기기: dh, 참여자ID: pid, 결과: '성공', 일시: ts }]);
   if (sign) appendRows_(readTable_(SHEETS.ATTENDSIGN), [{ 강좌ID: cid, 회차: t.회차, 참여자ID: pid, 서명: sign, 일시: ts }]);
@@ -3727,7 +3750,7 @@ function getQr_(user, courseId) {
   const active = !!row && String(row.사용).trim().toUpperCase() !== 'N';
   const t = qrTarget_(c);
   const n = t ? readTable_(SHEETS.QRLOG).rows.filter(r => String(r.강좌ID) === id && Number(r.회차) === t.회차 && String(r.결과) === '성공').length : 0;
-  return { link: { 있음: !!row, active: active, token: active ? String(row.토큰) : '' }, 지금회차: t ? t.회차 : 0, 지금회차QR수: n };
+  return { link: { 있음: !!row, active: active, token: active ? String(row.토큰) : '' }, 지금회차: t ? t.회차 : 0, 지금회차QR수: n, 대상: row && String(row.대상) === '학생' ? '학생' : '성인', 직접입력: qrSelfAdd_(c) };
 }
 function saveQr_(user, courseId, opt) {
   const c = qrCourse_(user, courseId), id = String(c.강좌ID);
@@ -3736,11 +3759,13 @@ function saveQr_(user, courseId, opt) {
   let row = t.rows.find(r => String(r.강좌ID) === id && String(r.종류) === '출석');
   const newTok = () => (Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '')).slice(0, 40);
   const on = opt.사용 === false ? 'N' : 'Y';
+  const who = opt.대상 === '학생' ? '학생' : opt.대상 === '성인' ? '성인' : null;
   if (!row) {
     const tok = newTok();
-    appendRows_(t, [{ 강좌ID: id, 종류: '출석', 토큰해시: stuHash_(tok), 토큰: tok, 사용: on, 만든일시: now_() }]);
+    appendRows_(t, [{ 강좌ID: id, 종류: '출석', 토큰해시: stuHash_(tok), 토큰: tok, 사용: on, 만든일시: now_(), 대상: who || '성인' }]);
   } else {
     if (opt.새토큰 === true) { const tok = newTok(); row.토큰해시 = stuHash_(tok); row.토큰 = tok; }
+    if (who) row.대상 = who;
     row.사용 = on;
     updateRow_(t, row);
   }
@@ -4521,7 +4546,7 @@ function resultContext_(tok) {
   return { user: { id: '결과링크', name: '결과링크', chapter: '', role: ROLE_CHAPTER }, c: surveyCourse_(row), row: row };
 }
 function surveyInfo_(c, row) {
-  return { 강좌명: c.강좌명, 지회명: c.지회명, 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 강사: c.강사 || '', 마감일: dateText_(row.마감일), 안내: String(row.안내 || ''), 문항: surveyQs_(row) };
+  return { 강좌명: c.강좌명, 지회명: c.지회명, 주관: c.주관 || '', 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 강사: c.강사 || '', 마감일: dateText_(row.마감일), 안내: String(row.안내 || ''), 문항: surveyQs_(row) };
 }
 const SURVEY_MAXQ = 10;
 /* 이 강좌의 조사 문항: 관리자가 정한 문항이 있으면 그것, 없으면 기본 5문항 (모두 5점 척도) */
@@ -4562,7 +4587,7 @@ function surveyStats_(id, row) {
     의견: rows.map(r => String(r.의견 || '').trim()).filter(Boolean) };
 }
 function resultInfo_(c, row) {
-  return { 강좌명: c.강좌명, 지회명: c.지회명, 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 강사: c.강사 || '', 보조강사: c.보조강사 || '', 결과: surveyStats_(String(c.강좌ID), row) };
+  return { 강좌명: c.강좌명, 지회명: c.지회명, 주관: c.주관 || '', 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 강사: c.강사 || '', 보조강사: c.보조강사 || '', 결과: surveyStats_(String(c.강좌ID), row) };
 }
 function surveyCourseAccess_(user, courseId) {
   const c = getCourseOrFail_(courseId).c;

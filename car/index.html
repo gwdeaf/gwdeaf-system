@@ -989,8 +989,15 @@ function fillMissing(rowNo){
   adminEditRow="new"; render();
 }
 let logFrom=1, logTo=12;
+/* 운행 기록 날짜순 비교 (연도 → 월·일 → 출발 시각 → 출발 km). 연도는 저장한 해 */
+function recYear(r){ return /^\d{4}/.test(r.saved||"") ? +r.saved.slice(0,4) : new Date().getFullYear(); }
+function recCmp(a,b){
+  const tm=t=>{ const m=String(t||"").match(/(\d{1,2}):(\d{2})/); return m? +m[1]*60+ +m[2] : 9999; };
+  const num=v=>{ const n=Number(String(v==null?"":v).replace(/[^0-9.]/g,"")); return isFinite(n)&&String(v==null?"":v).trim()!==""? n : 1e12; };
+  return (recYear(a)-recYear(b))||(num(a.m)-num(b.m))||(num(a.d)-num(b.d))||(tm(a.st)-tm(b.st))||(num(a.odoS)-num(b.odoS));
+}
 function logRowsForSheet(){
-  return adminRecs.filter(r=>(!adminCar||r.car===adminCar) && Number(r.m)>=logFrom && Number(r.m)<=logTo).slice().reverse();
+  return adminRecs.filter(r=>(!adminCar||r.car===adminCar) && Number(r.m)>=logFrom && Number(r.m)<=logTo).slice().sort((a,b)=>recCmp(b,a));   // 최근 날짜가 위
 }
 function gnote(html,bad){
   let el=document.getElementById("gnote");
@@ -1018,7 +1025,7 @@ function adminLogView(){
   if(adminRecs===null) return loadingCard();
   if(adminCar==="__ALL__") adminCar="";
   const labelOf={}; CARS.forEach(c=>carPages(c).forEach(pg=>pg.rows.forEach(r=>{ labelOf[r.rowNo]=pg.label; })));
-  const rows=adminRecs.filter(r=>!adminCar||r.car===adminCar).slice().reverse();
+  const rows=adminRecs.filter(r=>!adminCar||r.car===adminCar).slice().sort((a,b)=>recCmp(b,a));   // 날짜순 (최근 날짜가 위)
   const list=`${missingCard()}<div class="card cfgcard">
   <div class="cfghead"><div><b class="cfgttl">📋 운행일지</b><div class="lbl cfgnote">기록을 추가하거나 고쳐 씁니다. 노란색 행은 계기판 차이가 있는 기록입니다.</div></div>
   <div class="hbtns"><select onchange="logFrom=+this.value;if(logTo<logFrom)logTo=logFrom;render()" title="시트 저장 시작 월">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}" ${n===logFrom?"selected":""}>${n}월</option>`).join("")}</select>~<select onchange="logTo=+this.value;if(logFrom>logTo)logFrom=logTo;render()" title="시트 저장 끝 월">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}" ${n===logTo?"selected":""}>${n}월</option>`).join("")}</select><button class="addbtn" onclick="saveLogGSheet()">📊 시트로 저장</button><button class="addbtn" onclick="adminLoad('records')">↻ 새로고침</button><button class="btn-save" onclick="logNew()">➕ 기록 추가</button></div></div>
@@ -1235,9 +1242,7 @@ function carPages(c){
   });
   const pages=[];
   // 날짜순(월·일 → 출발 시각 → 출발 km)으로 정렬해서 인쇄
-  const tm=t=>{ const m=String(t||"").match(/(\d{1,2}):(\d{2})/); return m? +m[1]*60+ +m[2] : 9999; };
-  const num=v=>{ const n=Number(String(v==null?"":v).replace(/[^0-9.]/g,"")); return isFinite(n)&&String(v==null?"":v).trim()!==""? n : 1e12; };
-  const cmp=(a,b)=>(num(a.m)-num(b.m))||(num(a.d)-num(b.d))||(tm(a.st)-tm(b.st))||(num(a.odoS)-num(b.odoS));
+  const cmp=recCmp;
   Object.keys(byYear).sort().forEach(y=>{
     const yr=byYear[y].slice().sort(cmp);
     for(let i=0;i<yr.length;i+=20){

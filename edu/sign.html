@@ -37,7 +37,15 @@ input { width:100%; padding:11px 12px; border:1.5px solid var(--line); border-ra
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
 const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function fullOrg(n) { n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회'; return /지회$/.test(n) && n.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + n : n; }
+// 기관 전체 이름: 지회 주관 = '강원특별자치도농아인협회○○시(군)지회', 센터 주관 = '○○시(군)수어통역센터' (지회 이름이 '원주'처럼 짧아도 알아봄)
+const SIGUN = { 춘천: '시', 원주: '시', 강릉: '시', 동해: '시', 태백: '시', 속초: '시', 삼척: '시', 홍천: '군', 횡성: '군', 영월: '군', 평창: '군', 정선: '군', 철원: '군', 화천: '군', 양구: '군', 인제: '군', 고성: '군', 양양: '군' };
+function fullOrg(n, who) {
+  n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회';
+  if (n.indexOf('농아인협회') >= 0 || /센터$/.test(n)) return n;
+  const b = n.replace(/지회$/, '').replace(/(시|군)$/, ''), sg = SIGUN[b] ? b + SIGUN[b] : '';
+  if (who === '센터') return (sg || n.replace(/지회$/, '')) + '수어통역센터';
+  return '강원특별자치도농아인협회' + (sg ? sg + '지회' : /지회$/.test(n) ? n : n + '지회');
+}
 async function api(fn, ...args) {
   let res;
   try { res = await (await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: fn, args: [TOKEN, ...args] }) })).json(); }
@@ -59,13 +67,15 @@ function sigPad(host) {
 }
 function render(d) {
   const c = d.course;
-  $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>강의확인서</h1><p>${esc(fullOrg(c.지회명))}</p></div></header>
+  $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>강의확인서</h1><p>${esc(fullOrg(c.지회명, c.주관))}</p></div></header>
   <div class="wrap">
     ${d.완료 ? '<div class="notice"><b>✅ 서명을 제출했습니다. 감사합니다.</b><br>아래 내용으로 강의확인서가 완성되었습니다.</div>' : '<div class="notice noprint">아래 수업 내용을 확인하신 뒤, 맨 아래에 <b>소속·성명</b>을 적고 <b>서명</b>해서 <b>제출</b>해 주세요.</div>'}
     <div class="card"><div class="meta"><b>강좌명</b><span>${esc(c.강좌명)}</span><b>교육 기관</b><span>${esc(c.기관명 || '-')}</span><b>기간</b><span>${esc(c.시작일)} ~ ${esc(c.종료일)}</span>
       <b>횟수</b><span>총 ${c.총회차}회${c.회당시간 ? ' · 회당 ' + c.회당시간 + '시간' : ''}</span><b>강사</b><span>${esc(c.강사 || '-')}${c.보조강사 ? ' · 보조 ' + esc(c.보조강사) : ''}</span></div></div>
     <div class="card" style="padding:8px"><table><tr><th style="width:46px">회차</th><th style="width:96px">수업일</th><th style="width:48px">인원</th><th>교육내용</th></tr>
       ${d.rows.map(r => `<tr><td class="c">${r.회차}회</td><td class="c">${esc(r.수업일) || '-'}</td><td class="c">${esc(r.인원)}</td><td>${esc(r.내용).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table></div>
+    ${(d.명단 || []).length ? `<div class="card" style="padding:8px"><b style="display:block;margin:4px 4px 8px">📋 출석 현황 <span class="hint" style="font-weight:400">(○ 출석 · 빈칸 결석) — 서명 전에 확인해 주세요</span></b><div style="overflow-x:auto"><table><tr><th style="width:40px">번호</th><th style="min-width:70px">이름</th>${d.rows.map(r => `<th style="width:38px">${r.회차}회</th>`).join('')}<th style="width:50px">출석</th></tr>
+      ${d.명단.map((p, k) => `<tr><td class="c">${k + 1}</td><td class="c">${esc(p.이름)}</td>${p.출석.map(v => `<td class="c">${v ? '○' : ''}</td>`).join('')}<td class="c">${p.출석.filter(Boolean).length}/${d.rows.length}</td></tr>`).join('')}</table></div></div>` : ''}
     <div class="card"><b>강사 서명</b>${d.강사서명 ? `<img class="sigimg" src="${esc(d.강사서명)}" alt="강사 서명">` : ''}<div class="hint">${esc(c.강사 || '')} · ${esc(d.강사서명일시)}</div></div>
     ${d.완료 ? `<div class="card"><b>기관 담당자 서명</b><img class="sigimg" src="${esc(d.기관서명)}" alt="기관 담당자 서명"><div class="hint">${esc(d.기관소속)} ${esc(d.기관담당자)} · ${esc(d.기관서명일시)}</div></div>
       <div class="row noprint"><span class="sp"></span><button class="btn" onclick="window.print()">🖨 인쇄 / PDF 저장</button></div>`

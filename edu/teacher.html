@@ -67,14 +67,26 @@ table.at input[type=number] { width:72px; padding:7px 8px; text-align:center; }
 table.at select { width:auto; padding:7px 8px; font-size:14px; }
 .badge.in { background:var(--pine-soft); color:var(--pine); min-width:52px; text-align:center; }
 .badge.out { background:#f0f1f0; color:var(--muted); min-width:52px; text-align:center; }
+.qrwho label { display:flex; gap:8px; align-items:flex-start; border:1.5px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:8px; cursor:pointer; font-size:14px; }
+.qrwho input { width:20px; height:20px; flex:none; margin-top:1px; }
+.qrbig { position:fixed; inset:0; z-index:999; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:16px; text-align:center; }
+.qrbig canvas { width:min(78vw,68vh); height:min(78vw,68vh); }
 .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; background:var(--pine-soft); color:var(--pine); }
 </style>
 </head>
 <body>
 <div id="app"><div class="center hint">불러오는 중…</div></div>
+<script src="/edu/qrcode.js"></script>
 <script>
-// 기관 전체 이름: 지회는 '강원특별자치도농아인협회○○지회'(띄어쓰기 없이), 도협회는 협회 이름, 센터 등은 그 이름 그대로
-function fullOrg(n) { n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회'; return /지회$/.test(n) && n.indexOf('농아인협회') < 0 ? '강원특별자치도농아인협회' + n : n; }
+// 기관 전체 이름: 지회 주관 = '강원특별자치도농아인협회○○시(군)지회', 센터 주관 = '○○시(군)수어통역센터' (지회 이름이 '원주'처럼 짧아도 알아봄)
+const SIGUN = { 춘천: '시', 원주: '시', 강릉: '시', 동해: '시', 태백: '시', 속초: '시', 삼척: '시', 홍천: '군', 횡성: '군', 영월: '군', 평창: '군', 정선: '군', 철원: '군', 화천: '군', 양구: '군', 인제: '군', 고성: '군', 양양: '군' };
+function fullOrg(n, who) {
+  n = String(n || '').trim(); if (!n || n === '도협회') return '강원특별자치도농아인협회';
+  if (n.indexOf('농아인협회') >= 0 || /센터$/.test(n)) return n;
+  const b = n.replace(/지회$/, '').replace(/(시|군)$/, ''), sg = SIGUN[b] ? b + SIGUN[b] : '';
+  if (who === '센터') return (sg || n.replace(/지회$/, '')) + '수어통역센터';
+  return '강원특별자치도농아인협회' + (sg ? sg + '지회' : /지회$/.test(n) ? n : n + '지회');
+}
 
 const TOKEN = location.pathname.split('/').filter(Boolean).pop() || '';
 const $ = s => document.querySelector(s);
@@ -108,7 +120,7 @@ function confirmLeave() { return !S.dirty || confirm('저장하지 않은 내용
 function shell() {
   const c = S.info.course;
   $('#app').innerHTML = `<header><div class="wrap" style="padding:0"><h1>${esc(c.강좌명)}</h1>
-    <p>${esc(fullOrg(c.지회명))} · ${esc(c.시작일)} ~ ${esc(c.종료일)} · 총 ${c.총회차}회${c.강사 ? ' · ' + esc(c.강사) + ' 강사님' : ''}${c.보조강사 ? ' · 보조 ' + esc(c.보조강사) : ''}</p></div></header>
+    <p>${esc(fullOrg(c.지회명, c.주관))} · ${esc(c.시작일)} ~ ${esc(c.종료일)} · 총 ${c.총회차}회${c.강사 ? ' · ' + esc(c.강사) + ' 강사님' : ''}${c.보조강사 ? ' · 보조 ' + esc(c.보조강사) : ''}</p></div></header>
     <div class="wrap">
       <div class="tabs" role="tablist">
         <button role="tab" data-t="att" aria-selected="${S.tab === 'att'}">${c.인원만입력 ? '인원' : '출석'}</button>
@@ -136,6 +148,71 @@ function chips(total, sel, doneFn, attr) {
     `<button class="chip ${doneFn(n) ? 'done' : ''} ${n === sel ? 'sel' : ''}" ${attr}="${n}">${n}회${doneFn(n) ? ' ✓' : ''}</button>`).join('') + '</div>';
 }
 function savebar(label, id) { $('#bar').innerHTML = `<div class="savebar"><div class="in"><span class="hint" id="sbInfo" style="flex:1"></span><button class="btn primary" id="${id}">${label}</button></div></div>`; }
+
+/* ---------- QR 출석 (수강생이 휴대폰으로 QR을 찍어 직접 출석) ---------- */
+function qrCanvas(text, px) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(), m = 4, cell = Math.max(2, Math.floor(px / (n + m * 2))), size = cell * (n + m * 2);
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + m) * cell, (r + m) * cell, cell, cell);
+  return cv;
+}
+function qrPanelT() {
+  return `<details class="card" id="qrBox" ${S.qrOpen ? 'open' : ''}><summary style="cursor:pointer"><b>📱 QR 출석</b> <span class="hint" style="margin:0">수강생이 휴대폰으로 QR을 찍어 직접 출석</span></summary><div id="qrBody" style="margin-top:10px"><p class="hint">불러오는 중…</p></div></details>`;
+}
+function bindQrT() {
+  const box = $('#qrBox'); if (!box) return;
+  const load = async () => { try { S.qr = await api('tGetQr'); drawQrT(); } catch (e) { if ($('#qrBody')) $('#qrBody').innerHTML = `<p class="hint">${esc(e.message)}</p>`; } };
+  box.ontoggle = () => { S.qrOpen = box.open; if (box.open) { if (S.qr) drawQrT(); else load(); qrPoll(); } };
+  if (box.open) { if (S.qr) drawQrT(); else load(); }
+}
+const QR_WHO = { 성인: ['대학생·성인', '출석할 때마다 수강생이 휴대폰에 <b>자필 서명</b>'], 학생: ['초·중·고등학생', '수강생 서명 없이 출석 · 마지막에 <b>담임 선생님</b>이 출석 현황을 보고 강의확인서에 서명'] };
+function drawQrT() {
+  const Q = S.qr, body = $('#qrBody'); if (!Q || !body) return;
+  const L = Q.link, url = L.active ? location.origin + '/q/' + L.token : '', who = Q.대상 || '성인';
+  const save = async (opt, msg) => { try { S.qr = await api('tSaveQr', Object.assign({ 사용: true }, opt)); drawQrT(); toast(msg); } catch (e) { toast(e.message, true); } };
+  const whoHtml = (dis) => `<div class="qrwho">${Object.keys(QR_WHO).map(k => `<label><input type="radio" name="qrw" value="${k}" ${who === k ? 'checked' : ''} ${dis ? 'disabled' : ''}><span><b>${QR_WHO[k][0]}</b><br><span class="hint" style="margin:0">${QR_WHO[k][1]}</span></span></label>`).join('')}</div>`;
+  body.innerHTML = L.active ? `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><div id="qrImg"></div>
+      <div style="flex:1;min-width:200px"><p style="margin:0 0 6px">지금 받는 회차: <b>${Q.지금회차 ? Q.지금회차 + '회차' : '없음 (수업 기간이 아니거나 모두 끝남)'}</b>${Q.지금회차 ? `<br>QR로 출석한 사람 <b>${Q.지금회차QR수}</b>명` : ''}</p>
+        <p class="hint" style="margin:0">수강생: <b>${QR_WHO[who][0]}</b> — ${QR_WHO[who][1]}</p>
+        <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px"><button class="btn small primary" id="qrBig">🔍 크게 보기</button><button class="btn small" id="qrRef">출석 현황 새로 불러오기</button><button class="btn small" id="qrWho">수강생 구분 바꾸기</button><button class="btn small" id="qrOff" style="color:var(--red)">QR 출석 닫기</button></div></div></div>
+      <ul class="hint" style="margin:10px 0 0;padding-left:18px"><li>QR을 교실 화면에 띄우면(🔍 크게 보기) 수강생이 휴대폰으로 찍어 출석합니다. 아래 명단이 저절로 출석으로 바뀝니다.</li>
+        <li><b>휴대폰 1대로는 하루에 한 사람만</b> 출석할 수 있습니다. 휴대폰이 없는 학생은 아래 명단에서 직접 체크하세요.</li>
+        ${Q.직접입력 ? '<li>명단에 없는 학생은 이름을 직접 써서 출석할 수 있고, 명단에 자동으로 추가됩니다.</li>' : ''}
+        <li>수업이 끝나면 <b>QR 출석 닫기</b>를 눌러 수업 밖에서 출석하는 일을 막아 주세요.</li></ul>`
+    : `<p class="hint" style="margin-top:0">${L.있음 ? 'QR 출석이 닫혀 있습니다. 다시 열면 같은 QR을 그대로 씁니다.' : '수강생 구분을 고르고 QR 출석을 시작하세요.'}</p>${whoHtml(false)}
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="qrOn">${L.있음 ? 'QR 출석 다시 열기' : 'QR 출석 시작하기'}</button></div>`;
+  if ($('#qrImg')) { const cv = qrCanvas(url, 500); cv.style.cssText = 'width:150px;height:150px;border:1px solid var(--line);border-radius:8px;display:block'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', '출석 QR 코드'); $('#qrImg').appendChild(cv); }
+  const pick = () => { const r = document.querySelector('input[name=qrw]:checked'); return r ? r.value : who; };
+  if ($('#qrOn')) $('#qrOn').onclick = () => save({ 대상: pick() }, 'QR 출석을 열었습니다.');
+  if ($('#qrOff')) $('#qrOff').onclick = () => { if (confirm('QR 출석을 닫을까요? 이미 출석한 기록은 그대로입니다.')) save({ 사용: false }, 'QR 출석을 닫았습니다.'); };
+  if ($('#qrWho')) $('#qrWho').onclick = () => { const nw = who === '성인' ? '학생' : '성인'; if (confirm(`수강생 구분을 '${QR_WHO[nw][0]}'(으)로 바꿀까요?\n${QR_WHO[nw][1].replace(/<[^>]+>/g, '')}`)) save({ 대상: nw }, '수강생 구분을 바꿨습니다.'); };
+  if ($('#qrRef')) $('#qrRef').onclick = () => qrReload(true);
+  if ($('#qrBig')) $('#qrBig').onclick = () => {
+    const ov = document.createElement('div'); ov.className = 'qrbig';
+    ov.innerHTML = `<div style="font-size:22px;font-weight:800">${esc(S.info.course.강좌명)}</div><div style="font-size:18px">${Q.지금회차 ? Q.지금회차 + '회차 ' : ''}출석 — 휴대폰 카메라로 QR을 찍어 주세요</div><div id="qrBigImg"></div><div class="hint">휴대폰 1대로는 하루에 한 사람만 출석할 수 있어요</div><button class="btn primary" id="qrBigX">닫기</button>`;
+    document.body.appendChild(ov); $('#qrBigImg').appendChild(qrCanvas(url, 900)); $('#qrBigX').onclick = () => ov.remove();
+  };
+}
+async function qrReload(manual) {   // 출석 현황 다시 불러오기 (QR로 출석한 사람 반영)
+  if (manual && S.dirty && !confirm('저장하지 않은 출석 체크가 있습니다. 새로 불러오면 사라집니다. 계속할까요?')) return;
+  try {
+    const [inf, q] = await Promise.all([api('tInfo'), api('tGetQr')]);
+    const changed = JSON.stringify([inf.participants.map(p => p.참여자ID), inf.attendance]) !== JSON.stringify([S.info.participants.map(p => p.참여자ID), S.info.attendance]);
+    S.qr = q;
+    if (manual || changed) { S.info = inf; loadDraft(); renderAtt(); } else drawQrT();
+    if (manual) toast('출석 현황을 새로 불러왔습니다.');
+  } catch (e) { if (manual) toast(e.message, true); }
+}
+function qrPoll() {   // QR 출석을 열어 두면 10초마다 명단 반영 (고치는 중이면 건너뜀)
+  clearInterval(S.qrT);
+  S.qrT = setInterval(() => {
+    if (!S.qrOpen || S.tab !== 'att' || !$('#qrBox') || !S.qr || !S.qr.link.active) return;
+    if (document.hidden || S.dirty || document.querySelector('.qrbig')) return;
+    qrReload(false);
+  }, 10000);
+}
 
 /* ---------- 출석 ---------- */
 function heldSession(n) { const i = S.info; return i.dates[n] !== undefined || i.headcounts[n] !== undefined || i.participants.some(p => (i.attendance[p.참여자ID] || {})[n] !== undefined); }
@@ -171,7 +248,7 @@ function renderAtt() {
     $('#dt').onchange = e => { S.draftDate = e.target.value; S.dirty = true; };
     $('#hc').oninput = e => { S.draftCount = e.target.value; S.dirty = true; };
   } else {
-    body.innerHTML = `${cfStatus()}<div class="card"><b>회차 선택</b>${head}${dateIn}</div>
+    body.innerHTML = `${cfStatus()}${lockAll ? '' : qrPanelT()}<div class="card"><b>회차 선택</b>${head}${dateIn}</div>
       <div class="row" style="margin:6px 0 10px"><b>${S.sess}회차 출석 체크</b><span class="spacer"></span>
         <button class="btn small" id="allOn" ${lockAll ? 'disabled' : ''}>전체 출석</button> <button class="btn small" id="allOff" ${lockAll ? 'disabled' : ''}>전체 해제</button></div>
       ${i.participants.length ? `<div class="sum" id="cnt"></div><div class="tbox"><table class="at"><thead><tr><th>번호</th><th>이름</th><th class="c">출석 체크</th><th class="c">출결</th></tr></thead><tbody>
@@ -187,6 +264,7 @@ function renderAtt() {
       const tr = b.closest('tr'), bd = tr.querySelector('.badge'); tr.classList.toggle('on', b.checked);
       bd.className = 'badge ' + (b.checked ? 'in' : 'out'); bd.textContent = b.checked ? '출석' : '결석'; upd();
     });
+    bindQrT();
     $('#allOn').onclick = () => { i.participants.forEach(p => S.draft.add(p.참여자ID)); S.dirty = true; renderAtt(); };
     $('#allOff').onclick = () => { S.draft.clear(); S.dirty = true; renderAtt(); };
   }

@@ -2343,7 +2343,7 @@ function addresseeHTML(dept) {
 }
 
 // 시수 시각: '9'(예전, 시) 또는 '9:30'(10분 단위) ↔ 분
-function tMin(v) { var t = String(v == null ? '' : v).trim(); if (/^\d{1,2}$/.test(t)) return Number(t) * 60; var m = t.match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; }
+function tMin(v) { var t = String(v == null ? '' : v).trim(); if (/^\d{1,2}$/.test(t)) return Number(t) * 60; var z = t.match(/^1899-12-3\dT(\d{2}):(\d{2})/); if (z) return (Number(z[1]) * 60 + Number(z[2]) + 540) % 1440;   /* 예전 서버가 보낸 시간 모양 */ var m = t.match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; }
 function tStr(m) { var h = Math.floor(m / 60), mm = m % 60; return mm ? h + ':' + (mm < 10 ? '0' : '') + mm : String(h); }
 function tHM(m) { return (Math.floor(m / 60) < 10 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 < 10 ? '0' : '') + (m % 60); }
 function tDisp(v) { var m = tMin(v); if (isNaN(m)) return v ? String(v) : ''; return m % 60 ? tHM(m) : (m / 60) + '시'; }

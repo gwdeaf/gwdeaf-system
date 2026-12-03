@@ -92,6 +92,40 @@
     #saveBtn, #cSaveBtn { width: 100%; min-height: 46px; font-size: 16px; font-weight: 700; margin: 0; }
     #screenWrite .card:last-child button, #screenCWrite .card:last-child button { min-height: 34px; font-size: 12.5px; padding: 4px 8px; }
   }
+  /* 휴대폰 통역일지 쓰기: 칸 묶음 카드 (12-03 새 모양) */
+  .wbar, .favtg, .dshow { display: none; }
+  @media (max-width: 640px) {
+    #screenWrite { --g: #c9a04a; }
+    #screenWrite .wbar { display: flex; align-items: center; justify-content: space-between; background: var(--g); color: #fff; margin: -10px -10px 10px; padding: 12px 14px; }
+    #screenWrite .wbar b { font-size: 20px; font-weight: 800; }
+    #screenWrite .wbar span { background: #fff; color: #5b4a1f; border: 2px solid #e9d7a6; border-radius: 999px; padding: 4px 12px; font-size: 15px; font-weight: 700; }
+    #screenWrite .wbar span:empty { display: none; }
+    #screenWrite .favcard { background: transparent; box-shadow: none; border: 0; padding: 0 2px; }
+    #screenWrite .favhd { display: flex; align-items: center; justify-content: space-between; }
+    #screenWrite .favhd b { font-size: 15px !important; }
+    #screenWrite .favtg { display: inline-block; background: none; border: 0; color: #8a6d1f; font-weight: 700; font-size: 14px; min-height: 0; padding: 4px; }
+    #screenWrite .favtg::before { content: '▲ 접기'; } #screenWrite .favcard.fold .favtg::before { content: '▼ 펼치기'; }
+    #screenWrite .favcard.fold .fav { display: none; }
+    #screenWrite .fav button { background: #fffaf0; border: 1.5px solid #ecd9a8; color: #5b4a1f; border-radius: 10px; font-weight: 700; min-height: 40px; }
+    #screenWrite .fav button.empty { background: #fffaf0; color: #5b4a1f; border-color: #ecd9a8; }
+    #screenWrite .wform { background: transparent; box-shadow: none; border: 0; padding: 0; }
+    #screenWrite .wgrp { background: #fff; border-top: 5px solid var(--g); border-radius: 14px; padding: 8px 12px 12px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+    #screenWrite .wgrp .row { gap: 8px; }
+    #screenWrite label { font-size: 13.5px; font-weight: 700; color: #4b5563; margin: 6px 0 5px; }
+    #screenWrite input, #screenWrite select { height: 46px; min-height: 46px; line-height: 44px; border: 1.5px solid #d6dae1; border-radius: 10px; background-color: #f8f9fb; }
+    #screenWrite #startTime, #screenWrite #endTime { text-align: center; font-weight: 700; letter-spacing: .5px; color: #555; }
+    #screenWrite input.combo { padding-right: 22px; text-overflow: ellipsis; caret-color: transparent;
+      background: #f8f9fb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23556' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 8px center; }
+    #screenWrite input.combo:focus { caret-color: auto; }
+    #screenWrite .dwrap { position: relative; }
+    #screenWrite .dwrap input { color: transparent; -webkit-text-fill-color: transparent; }
+    #screenWrite .dwrap .dshow { display: flex; position: absolute; inset: 0; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: #222; pointer-events: none; }
+    #screenWrite textarea { border: 1.5px solid #d6dae1; border-radius: 10px; background: #f8f9fb; min-height: 90px; }
+    #screenWrite .dwrap input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; }
+    #screenWrite input.combo { font-size: 15px; padding-left: 10px; padding-right: 20px; background-position: right 6px center; }
+    #screenWrite .card:last-child button { background: #fffaf0; border: 1.5px solid #ecd9a8; color: #5b4a1f; border-radius: 10px; font-weight: 700; }
+    #screenWrite #saveBtn { background: var(--g); border-color: var(--g); color: #fff; border-radius: 12px; }
+  }
 </style>
 <link rel="stylesheet" href="/ui.css?v=1">
 </head>
@@ -121,30 +155,33 @@
 
   <section id="screenWrite" class="screen">
     <h2>통역일지 쓰기</h2>
-    <div class="card"><b style="font-size:13px">⭐ 즐겨찾기 불러오기</b>
+    <div class="wbar"><b>통역일지</b><span id="wbarName"></span></div>
+    <div class="card favcard" id="favCard"><div class="favhd"><b style="font-size:13px">⭐ 즐겨찾기 불러오기</b><button type="button" class="favtg" onclick="favToggle()"></button></div>
       <div class="fav" id="favLoad"></div></div>
-    <div class="card">
-      <div class="row">
-        <div><label>날짜</label><input type="date" id="date"></div>
+    <div class="card wform">
+      <div class="row wgrp">
+        <div><label>날짜</label><div class="dwrap"><input type="date" id="date"><span class="dshow" id="dateShow"></span></div></div>
         <div><label>시작시간</label><input id="startTime" inputmode="numeric" maxlength="5" placeholder="09:00" oninput="fmtTime(this)"></div>
         <div><label>종료시간</label><input id="endTime" inputmode="numeric" maxlength="5" placeholder="18:00" oninput="fmtTime(this)"></div>
       </div>
-      <div class="row">
+      <div class="row wgrp">
         <div><label>구분</label><select id="type"><option>출장</option><option>내방</option><option>전화</option></select></div>
         <div><label>의뢰방법</label><select id="method"><option selected>내방</option><option>인터넷</option><option>문자</option><option>영상전화</option><option>전화</option><option>기타(문서)</option></select></div>
         <div><label>의뢰자</label><input id="client" placeholder="예) 성명, 기관명"></div>
       </div>
-      <div class="row">
+      <div class="row wgrp">
         <div><label>장소</label><input id="location" placeholder="예: 사무실"></div>
         <div><label>종류</label><select id="category"><option selected>일상생활</option><option>행사</option><option>법률</option><option>교육</option><option>의료</option><option>방송</option><option>취업알선</option></select></div>
         <div><label>방법</label><select id="way"><option>수어음성통역</option><option>중계통역</option><option>기타</option></select></div>
       </div>
-      <div class="row">
-        <div><label>대상</label><select id="target"><option>농인</option><option>문맹농인</option><option>청인</option><option>기타</option></select></div>
-        <div><label>농인 인원</label><input type="number" id="deafCount" value="1" min="0"></div>
-        <div><label>청인 인원</label><input type="number" id="hearingCount" value="0" min="0"></div>
+      <div class="wgrp">
+        <div class="row">
+          <div><label>대상</label><select id="target"><option>농인</option><option>문맹농인</option><option>청인</option><option>기타</option></select></div>
+          <div><label>농인 인원</label><input type="number" id="deafCount" value="1" min="0"></div>
+          <div><label>청인 인원</label><input type="number" id="hearingCount" value="0" min="0"></div>
+        </div>
+        <label>통역내용</label><textarea id="content" placeholder="통역 상세 내용을 입력하세요"></textarea>
       </div>
-      <label>통역내용</label><textarea id="content" placeholder="통역 상세 내용을 입력하세요"></textarea>
       <div style="margin-top:10px"><button class="main" id="saveBtn" onclick="submitLog()">💾 통역일지 저장</button></div>
       <div id="writeMsg" class="msg"></div>
     </div>
@@ -367,9 +404,16 @@ function cbShow(el) {
   CBP.box.style.display = 'block';
 }
 function cbHide() { if (CBP.box) CBP.box.style.display = 'none'; CBP.el = null; CBP.i = -1; }
-function cbPick(v) { const el = CBP.el; if (!el) return; el.value = v; el.dataset.last = v; el.classList.remove('cbbad'); cbHide(); el.dispatchEvent(new Event('input', { bubbles: true })); }
-document.addEventListener('focusin', (e) => { const i = e.target; if (i && i.dataset && i.dataset.list) cbShow(i); });
-document.addEventListener('input', (e) => { const i = e.target; if (i && i.dataset && i.dataset.list && CBP.el !== null && i === CBP.el || (i && i.dataset && i.dataset.list && document.activeElement === i)) cbShow(i); });
+function cbPick(v) { const el = CBP.el; if (!el) return; el.value = v; el.dataset.last = v; el.classList.remove('cbbad'); cbHide();
+  CBP.skip = true; el.dispatchEvent(new Event('input', { bubbles: true })); CBP.skip = false;
+  if (matchMedia('(pointer: coarse)').matches) el.blur(); }   // 고르면 목록 접힘 (휴대폰은 키보드도 닫음)
+document.addEventListener('focusin', (e) => { const i = e.target; if (i && i.dataset && i.dataset.list) { CBP.ft = Date.now(); cbShow(i); } });
+document.addEventListener('click', (e) => {   // 열린 칸을 다시 누르면 접기 / 닫힌 칸 누르면 열기
+  const i = e.target; if (!i || !i.dataset || !i.dataset.list || document.activeElement !== i) return;
+  if (Date.now() - (CBP.ft || 0) < 500) return;   // 처음 누를 때(포커스)는 열기만
+  if (CBP.box && CBP.box.style.display === 'block' && CBP.el === i) cbHide(); else cbShow(i); });
+document.addEventListener('touchstart', (e) => { if (!CBP.el || !CBP.box) return; if (e.target === CBP.el || CBP.box.contains(e.target)) return; CBP.el.blur(); cbHide(); }, { passive: true });
+document.addEventListener('input', (e) => { if (CBP.skip) return; const i = e.target; if (i && i.dataset && i.dataset.list && CBP.el !== null && i === CBP.el || (i && i.dataset && i.dataset.list && document.activeElement === i)) cbShow(i); });
 document.addEventListener('focusout', (e) => { if (e.target === CBP.el) setTimeout(() => { if (document.activeElement !== CBP.el) cbHide(); }, 0); });
 document.addEventListener('keydown', (e) => {
   const i = e.target; if (!i || !i.dataset || !i.dataset.list) return;
@@ -400,6 +444,7 @@ async function boot() {
   if (!data) { $('topNav').style.display = 'none'; showScreen('screenDenied'); return; }
   me = data;
   $('whoText').textContent = `${me.is_hq ? me.chapter_name : (me.center_name || me.chapter_name)} · ${me.name} (${me.email})`;
+  if ($('wbarName')) $('wbarName').textContent = '👤 ' + me.name;
   $('topNav').style.display = 'flex';
   $('allBtn').style.display = me.can_view ? '' : 'none';
   $('statsBtn').style.display = me.can_stats || me.can_review ? '' : 'none';
@@ -1255,6 +1300,17 @@ async function printMonth() {
   setTimeout(() => window.print(), 200);
 }
 boot();
+
+// 휴대폰 쓰기 화면: 즐겨찾기 접기 · 날짜를 '12월 3일'로 보여 주기
+function favToggle() { const c = $('favCard'); c.classList.toggle('fold'); try { localStorage.setItem('interp_favfold', c.classList.contains('fold') ? '1' : ''); } catch (e) {} }
+(function () {
+  try { if (localStorage.getItem('interp_favfold')) document.getElementById('favCard').classList.add('fold'); } catch (e) {}
+  const d = document.getElementById('date'), sh = document.getElementById('dateShow'); if (!d || !sh) return;
+  const paint = () => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.value || ''); sh.textContent = m ? (+m[2]) + '월 ' + (+m[3]) + '일' : '날짜 선택'; };
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(d, 'value', { get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); paint(); }, configurable: true });
+  d.addEventListener('input', paint); d.addEventListener('change', paint); paint();
+})();
 </script>
 </body>
 </html>

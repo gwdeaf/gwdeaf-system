@@ -510,8 +510,19 @@
     #sisu-table td:nth-child(5) { grid-column:1 / -1; grid-row:3; } #sisu-table td:nth-child(5)::before { content:'비고'; }
     #sisu-table td:nth-child(6) { grid-column:4; grid-row:1; align-items:center; } #sisu-table td:nth-child(6)::before { content:'선임 확인'; }
 
-    /* 이미 확인된 차시: 한 줄로 [차시] 11월 30일 16시~17시 ✓ (비고는 아래 작게) */
-    #sisu-table tr.sisu-lk { grid-template-columns:24px auto auto 1fr auto; gap:2px 8px; padding:8px 10px; margin-bottom:6px; align-items:center; background:#f3f4f6 !important; }
+    /* 신청자 정보(시수·대체시수): 한 줄에 6칸 → 3칸씩 두 줄 */
+    .card > div[style*="overflow-x:auto"] > div[style*="flex-wrap:nowrap"] { display:grid !important; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px !important; }
+    .card > div[style*="overflow-x:auto"] > div[style*="flex-wrap:nowrap"] > .form-group { min-width:0 !important; margin:0; }
+    .card > div[style*="overflow-x:auto"] > div[style*="flex-wrap:nowrap"] label { white-space:nowrap; font-size:0.8rem; }
+    .card > div[style*="overflow-x:auto"] > div[style*="flex-wrap:nowrap"] input, .card > div[style*="overflow-x:auto"] > div[style*="flex-wrap:nowrap"] select { font-size:15px !important; padding:0 6px !important; text-align:center; min-width:0; }
+    /* 내 정보인 부서·연락처·연도는 휴대폰에서 숨김 → 성명 · 직위 · 문서번호만 */
+    .card > div[style*="overflow-x:auto"] > div[style*="flex-wrap:nowrap"] > .form-group:has(#dept, #contact, #doc-year, #alt-dept, #alt-contact) { display:none !important; }
+    /* 이미 확인된 차시: [차시] 11월 30일 16:00 ~ 17:00 ✓확인 — 자리가 모자라면 ✓확인은 다음 줄 오른쪽 */
+    #sisu-table tr.sisu-lk { display:flex !important; flex-wrap:wrap; align-items:center; gap:2px 8px; padding:8px 10px; margin-bottom:6px; background:#f3f4f6 !important; }
+    #sisu-table tr.sisu-lk td:nth-child(1) { width:20px; flex:none; }
+    #sisu-table tr.sisu-lk td:nth-child(6) { margin-left:auto; flex:none; }
+    #sisu-table tr.sisu-lk td:nth-child(6) span { font-size:0.8rem !important; white-space:nowrap; }
+    #sisu-table tbody:not(.sisu-annual) tr.sisu-lk td:nth-child(5) { order:9; width:100%; padding-left:28px !important; }
     #sisu-table tr.sisu-lk td::before { content:none !important; }
     #sisu-table tr.sisu-lk td { grid-column:auto !important; grid-row:1 !important; font-size:0.95rem !important; text-align:left !important; }
     #sisu-table tr.sisu-lk td:nth-child(2)::after { content:'월'; } #sisu-table tr.sisu-lk td:nth-child(3)::after { content:'일'; }

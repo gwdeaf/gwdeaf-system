@@ -1513,6 +1513,7 @@
     .hq-b.on{border-color:var(--primary,#2f5bd6);background:var(--primary,#2f5bd6);color:#fff;font-weight:700;}
   </style>
   <div class="btn-group no-print" id="la-day-btns">
+    <div id="leave-edit-bar" style="display:none;width:100%;background:#fef3c7;color:#92400e;border-radius:8px;padding:0.6rem 0.8rem;font-size:0.88rem;margin-bottom:0.5rem;"></div>
     <button class="btn btn-primary" id="leave-submit-btn" onclick="submitLeaveReq()" style="justify-content:center;">📤 신청하고 출력하기</button>
     <div id="leave-after-submit" style="display:none;gap:0.5rem;flex-wrap:wrap;">
       <button class="btn btn-accent" onclick="printLeaveReq()">🖨️ 출력</button>
@@ -2555,7 +2556,17 @@ function setActiveTab(tab) {
   });
 }
 
+var VIEW_HIST = [], VIEW_CUR = '', VIEW_BACK = false;   // 지나온 화면 (통합 업무시스템 '← 뒤로')
+window.addEventListener('message', function(e) {
+  if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.type !== 'app-back') return;
+  var ok = false, prev = VIEW_HIST.pop();
+  while (prev && prev === VIEW_CUR) prev = VIEW_HIST.pop();
+  if (prev) { VIEW_BACK = true; try { if (['dashboard', 'altdashboard', 'leavemgr'].indexOf(prev) >= 0) switchTabSenior(prev); else switchTab(prev); ok = true; } catch (x) {} VIEW_BACK = false; }
+  try { window.parent.postMessage({ type: 'app-back-done', ok: ok }, location.origin); } catch (x) {}
+});
 function showView(tab) {
+  if (!VIEW_BACK && VIEW_CUR && VIEW_CUR !== tab) { VIEW_HIST.push(VIEW_CUR); if (VIEW_HIST.length > 20) VIEW_HIST.shift(); }
+  VIEW_CUR = tab;
   clearAllViews();
   var el = document.getElementById('view-'+tab);
   if (el) el.classList.add('active');
@@ -4355,7 +4366,12 @@ function renderLeaveHistTable(list, tbodyId, isDash) {
       histPrintItems[h.type+'_'+h.row] = h;
       printBtn = '<button onclick="printHistItem(\''+h.type+'\','+h.row+')" style="font-size:0.75rem;padding:3px 8px;background:#e0f2fe;color:#075985;border:none;border-radius:4px;cursor:pointer;">🖨️ 인쇄</button>';
     }
-    html += '<td style="text-align:center;padding:6px 8px;white-space:nowrap;">'+printBtn+' '+deleteBtn+'</td>';
+    var editBtn = '';
+    if (h.type === '휴가' && h.row && h.pd && h.canDelete !== false && String(h.pd.start) >= localDateStr()) {   // 시작일 전까지 수정
+      histPrintItems['휴가_'+h.row] = h;
+      editBtn = '<button onclick="editLeaveStart('+h.row+')" style="font-size:0.75rem;padding:3px 8px;background:#fef3c7;color:#92400e;border:none;border-radius:4px;cursor:pointer;">수정</button> ';
+    }
+    html += '<td style="text-align:center;padding:6px 8px;white-space:nowrap;">'+printBtn+' '+editBtn+deleteBtn+'</td>';
     html += '</tr>';
   });
   tbody.innerHTML = html;
@@ -4829,6 +4845,7 @@ function submitLeaveReq() {
     gasRunLeave('getMyHistory', JSON.stringify({name:leaveUser.name}), function(list) {
       var dup = (Array.isArray(list) ? list : []).filter(function(h) {
         if (h.type !== '휴가' || !h.pd || /반려|거절|취소/.test(String(h.status || ''))) return false;
+        if (LEAVE_EDIT && Number(h.row) === Number(LEAVE_EDIT.row)) return false;   // 고치는 중인 그 휴가는 빼고
         return String(h.pd.start) <= end && String(h.pd.end) >= start;
       });
       if (dup.length) {
@@ -4841,6 +4858,7 @@ function submitLeaveReq() {
     }, function() { submitLeaveReq._dupOk = true; try { submitLeaveReq(); } finally { submitLeaveReq._dupOk = false; } });   // 확인이 안 되면 그냥 신청
     return;
   }
+  if (LEAVE_EDIT) { saveLeaveEdit(type, start, end, days, reason, delegate); return; }
   showLeaveAlert('신청 중...','info','alert-area-leave-apply');
   lastLeaveReqData = {
     name: leaveUser.name, position: leaveUser.position||'', dept: leaveLineDept(),
@@ -4864,7 +4882,7 @@ function submitLeaveReq() {
 }
 
 function resetLeaveForm() {
-  lastLeaveReqData = null;
+  lastLeaveReqData = null; leaveEditEnd();
   setTimeout(leavePreview, 50);
   document.getElementById('leave-submit-btn').style.display = '';
   document.getElementById('leave-after-submit').style.display = 'none';
@@ -4880,6 +4898,73 @@ function resetLeaveForm() {
   showLeaveAlert('', 'info', 'alert-area-leave-apply');
 }
 
+/* ===== 휴가 수정: 내 신청 내역 › [수정] (시작일 전까지) → 휴가 신청 화면에 내용을 채워 고치고 '수정 저장' ===== */
+var LEAVE_EDIT = null;   // { row, start, end, type, days }
+function editLeaveStart(row) {
+  var h = histPrintItems['휴가_' + row]; if (!h || !h.pd || !leaveUser) return;
+  var p = h.pd;
+  if (String(p.start) < localDateStr()) { alert('이미 시작된 휴가는 고칠 수 없습니다. 관리자에게 문의하세요.'); return; }
+  switchTab('leave-apply');
+  LEAVE_EDIT = { row: row, start: p.start, end: p.end, type: p.leaveType, days: p.days };
+  lastLeaveReqData = null;
+  var main = document.querySelector('#leave-type-btns .lt-btn[data-v="' + p.leaveType + '"]');
+  if (main) pickLeaveType(main);
+  else { var etc = document.querySelector('#leave-type-btns .lt-btn[data-v="기타"]'); if (etc) pickLeaveType(etc); document.getElementById('leave-type').value = p.leaveType; }
+  var ls = document.getElementById('lt-sel'); if (ls) ls.value = main ? p.leaveType : '기타';
+  document.getElementById('leave-start').value = p.start;
+  document.getElementById('leave-end').value = p.end || p.start;
+  var rs = String(p.reason || ''), m = rs.match(/\s*\(첨부:\s*(.+)\)\s*$/);
+  document.getElementById('leave-reason').value = m ? rs.slice(0, m.index) : rs;
+  if (document.getElementById('leave-proof')) { document.getElementById('leave-proof').value = m ? m[1] : ''; try { leaveProofToggle(); } catch (e) {} }
+  var setDel = function(v, tries) {
+    var sel = document.getElementById('leave-delegate'), ex = document.getElementById('leave-delegate-etc');
+    if (!v) { sel.value = ''; ex.style.display = 'none'; return; }
+    if (Array.prototype.some.call(sel.options, function(o) { return o.value === v; })) { sel.value = v; ex.style.display = 'none'; return; }
+    if (tries > 0 && !laDelegates) { setTimeout(function() { setDel(v, tries - 1); }, 500); return; }
+    sel.value = '__etc'; ex.value = v; ex.style.display = '';
+  };
+  setDel(p.delegate || '', 6);
+  document.getElementById('leave-submit-btn').textContent = '💾 수정 저장';
+  document.getElementById('leave-submit-btn').style.display = '';
+  document.getElementById('leave-after-submit').style.display = 'none';
+  var bar = document.getElementById('leave-edit-bar');
+  bar.innerHTML = '✏️ <b>휴가 수정 중</b> — 원래: ' + esc(p.leaveType) + ' ' + esc(p.start) + (p.end && p.end !== p.start ? ' ~ ' + esc(p.end) : '') + ' (' + esc(p.days) + '일)'
+    + ' <button type="button" onclick="resetLeaveForm()" style="margin-left:6px;font-size:0.8rem;padding:2px 8px;border:1px solid #d6b25e;background:#fff;border-radius:6px;cursor:pointer;">수정 취소</button>';
+  bar.style.display = '';
+  calcLeaveDaysLeave();
+  showLeaveAlert('내용을 고친 뒤 <b>💾 수정 저장</b>을 누르세요. 시작일 전까지만 고칠 수 있어요.', 'info', 'alert-area-leave-apply');
+  setTimeout(leavePreview, 50);
+  window.scrollTo(0, 0);
+}
+function leaveEditEnd() {
+  LEAVE_EDIT = null;
+  var b = document.getElementById('leave-submit-btn'); if (b) b.textContent = '📤 신청하고 출력하기';
+  var bar = document.getElementById('leave-edit-bar'); if (bar) { bar.style.display = 'none'; bar.innerHTML = ''; }
+}
+function saveLeaveEdit(type, start, end, days, reason, delegate) {
+  var ed = LEAVE_EDIT; if (!ed) return;
+  showLeaveAlert('수정 중...', 'info', 'alert-area-leave-apply');
+  var isY = function(t) { return String(t || '').indexOf('연차') === 0; };
+  var base = laBal ? (laBal.remaining || 0) + (isY(ed.type) ? (parseFloat(ed.days) || 0) : 0) : null;   // 원래 휴가를 돌려놓고 다시 뺌
+  var remain = base === null ? '' : Math.round((base - (isY(type) ? (parseFloat(days) || 0) : 0)) * 1000) / 1000;
+  var dept = leaveLineDept();
+  gasRunLeave('updateLeaveRow', JSON.stringify({ row: ed.row, leaveType: type, startDate: start, endDate: end, days: days, reason: reason, delegate: delegate, remain: remain, dept: dept }), function(res) {
+    if (!res || !res.ok) { showLeaveAlert('수정 실패: ' + esc((res && res.msg) || ''), 'warn', 'alert-area-leave-apply'); return; }
+    lastLeaveReqData = { name: leaveUser.name, position: leaveUser.position || '', dept: dept, contact: leaveUser.contact || '', type: type, start: start, end: end, days: days, reason: reason, delegate: delegate,
+      date: new Date().toISOString().split('T')[0], status: '확정', remain: remain };
+    if (ed.start !== start || ed.end !== end) {   // 캘린더: 예전 일정 지우고 새로
+      calCall({ action: 'calDelete', key: leaveCalKey(leaveUser.name, ed.start, ed.end) });
+      calCall({ action: 'calAdd', key: leaveCalKey(leaveUser.name, start, end), title: '[휴가] ' + leaveUser.name, start: start, end: end });
+    }
+    leaveEditEnd();
+    showLeaveAlert('✅ 휴가를 고쳤습니다. 바뀐 신청서를 다시 출력해 주세요. — 낸 신청은 위쪽 <a href="#" onclick="goMyHist();return false">📋 내 신청 내역</a>에서 볼 수 있어요.', 'success', 'alert-area-leave-apply');
+    document.getElementById('leave-submit-btn').style.display = 'none';
+    document.getElementById('leave-after-submit').style.display = 'flex';
+    loadLeaveApplyInfo(); setTimeout(leavePreview, 50);
+    printLeaveReq(null, true);
+  }, function(m) { showLeaveAlert('오류: ' + esc(m), 'warn', 'alert-area-leave-apply'); });
+}
+
 /* 신청서 미리보기: 휴가·출장 신청 화면 아래에 출력 모양을 그대로 보여 줌 (쓰는 대로 바뀜) */
 function pvDraw(id, html) {
   var f = document.getElementById(id), wrap = document.getElementById(id + '-wrap'); if (!f || !wrap) return;
@@ -4893,7 +4978,7 @@ function leavePreview() {
   var type = g('leave-type'), days = g('leave-days');
   var d = { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept(), contact: leaveUser.contact || '', type: type, start: g('leave-start'), end: g('leave-end'),
     days: days, reason: leaveReasonFull(g('leave-reason'), type), delegate: (function(){ try { return getDelegate(); } catch (e) { return ''; } })(), date: new Date().toISOString().split('T')[0],
-    remain: laBal ? Math.round(((laBal.remaining || 0) - (String(type).indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : '' };
+    remain: laBal ? Math.round(((laBal.remaining || 0) + (LEAVE_EDIT && String(LEAVE_EDIT.type).indexOf('연차') === 0 ? (parseFloat(LEAVE_EDIT.days) || 0) : 0) - (String(type).indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : '' };
   if (lastLeaveReqData) d = lastLeaveReqData;   // 신청한 뒤에는 신청한 내용 그대로
   try { pvDraw('leave-pv', leaveReqHTML(d)); } catch (e) {}
 }
@@ -4939,8 +5024,8 @@ function leaveReqHTML(d) {   // 휴가신청서 모양 (출력·미리보기)
     + 'table.f{width:100%;border-collapse:collapse;table-layout:fixed}table.f td{border:1px solid #000;font-size:13pt;text-align:center;vertical-align:middle;height:17mm;padding:0 6px;word-break:keep-all}'
     + 'table.f td.th{background:#d9d9d9;letter-spacing:4px}table.f td.head{font-weight:800;letter-spacing:6px;height:14mm}table.f tr.gap td{height:5mm}table.f td.big{height:76mm}'
     + '.sig{font-size:8pt;color:#666;margin-left:6px}.to{text-align:right;font-size:17pt;font-weight:800;margin-top:12mm;letter-spacing:1px}';
-  var html = '<html><head><meta charset="UTF-8"><title>휴가신청서</title><style>' + css + '</style></head><body>'
-    + '<div class="top"><div class="title">휴 가 신 청 서</div>' + approvalBoxHTML(d.dept, '16mm') + '</div>'
+  var html = '<html><head><meta charset="UTF-8"><title>' + (d.comp ? '대체휴무신청서' : '휴가신청서') + '</title><style>' + css + '</style></head><body>'
+    + '<div class="top"><div class="title"' + (d.comp ? ' style="letter-spacing:3px"' : '') + '>' + (d.comp ? '대 체 휴 무 신 청 서' : '휴 가 신 청 서') + '</div>' + approvalBoxHTML(d.dept, '16mm') + '</div>'
     + '<table class="f"><colgroup><col style="width:19%"><col style="width:31%"><col style="width:19%"><col style="width:31%"></colgroup><tbody>'
     + '<tr><td colspan="4" class="head">신 청 내 역</td></tr>'
     + '<tr><td class="th">성 명</td><td>' + e(d.name) + '</td><td class="th">직 위</td><td>' + e(d.position) + '</td></tr>'
@@ -4949,7 +5034,7 @@ function leaveReqHTML(d) {   // 휴가신청서 모양 (출력·미리보기)
     + '<tr><td class="th">구 분</td><td>' + e(d.type) + '</td><td class="th">사 유</td><td>' + e(d.reason) + '</td></tr>'
     + '<tr><td class="th">일 시</td><td colspan="3">' + e(md(d.start)) + ' ~ ' + e(md(d.end)) + (/^\d+(\.\d+)?$/.test(String(d.days).trim()) ? ' ( ' + e(d.days) + ' 일 )' : ' ( ' + e(d.days) + ' )') + '</td></tr>'
     + '<tr><td class="th" style="letter-spacing:0">업무대행자</td><td>' + e(d.delegate) + '</td><td class="th" style="letter-spacing:0">잔여일수</td><td>' + e(remain) + '</td></tr>'
-    + '<tr><td colspan="4" class="big">위와 같이 휴가를 신청합니다.</td></tr>'
+    + '<tr><td colspan="4" class="big">위와 같이 ' + (d.comp ? '대체휴무를' : '휴가를') + ' 신청합니다.</td></tr>'
     + '<tr><td class="th" style="letter-spacing:0">작성일자</td><td>' + e(ymd(d.date)) + '</td><td class="th" style="letter-spacing:0">신청자</td><td>' + e(d.name) + '<span class="sig">(서명또는 인)</span></td></tr>'
     + '</tbody></table><div class="to">' + e(cfg.addressee) + '</div></body></html>';
   return html;
@@ -5999,6 +6084,7 @@ function loadCompApply() {
   if (d && !d.value) d.value = new Date().toISOString().split('T')[0];
   gasRun('getMyCompLeave', JSON.stringify({name: leaveUser.name}), function(res) {
     if (!balEl || !res) return;
+    if (!lastCompReqData) { compBal = Number(res.remaining) || 0; compPreview(); }   // 미리보기 잔여일수용
     balEl.innerHTML = '부여 <strong>'+fmtNum(res.granted)+'일</strong> · 사용 <strong>'+fmtNum(res.used)+'일</strong>'
       + (res.pending ? ' · 처리 전 <strong>'+fmtNum(res.pending)+'일</strong>' : '')
       + ' · 잔여 <strong style="color:var(--success);">'+fmtNum(res.remaining)+'일</strong>'
@@ -6052,8 +6138,9 @@ function submitCompLeaveApply() {
   if (!date) { showLeaveAlert('사용 날짜를 선택하세요.','warn','alert-area-comp-apply'); return; }
   showLeaveAlert('신청 중...','info','alert-area-comp-apply');
   lastCompReqData = {
-    name: leaveUser.name, position: leaveUser.position||'', dept: leaveUser.dept||'',
-    days: days, date: date, reason: reason, deputy: compDeputy(), submitDate: new Date().toISOString().split('T')[0]
+    name: leaveUser.name, position: leaveUser.position||'', dept: leaveUser.dept||'', contact: leaveUser.contact||'',
+    days: days, date: date, reason: reason, deputy: compDeputy(), submitDate: new Date().toISOString().split('T')[0],
+    remain: compBal === null ? '' : Math.round((compBal - (parseFloat(days) || 0)) * 1000) / 1000
   };
   gasRunLeave('submitCompLeave', JSON.stringify({name: leaveUser.name, days: Number(days), useDate: date, reason, deputy: compDeputy()}), function(res) {
     if (res.ok) {
@@ -6078,19 +6165,9 @@ function resetCompForm() {
   showLeaveAlert('', 'info', 'alert-area-comp-apply'); compPreview();
 }
 
-function compReqHTML(d) {
-  var h = '<html><head><title>대체휴무신청서</title><style>body{font-family:"맑은 고딕","Noto Sans KR",sans-serif;font-size:11pt;padding:20mm 15mm;}h2{text-align:center;font-size:18pt;letter-spacing:.2em;margin:0;white-space:nowrap;}table{width:100%;border-collapse:collapse;margin-bottom:5mm;}.ab table{width:auto;margin:0;}td{border:1px solid black;padding:4px 8px;}td.lb{background:#f0f0f0;font-weight:700;text-align:center;width:20mm;}.val{min-height:10mm;}</style></head><body>';
-  h += '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8mm;"><h2>대 체 휴 무 신 청 서</h2><div class="ab">'+approvalBoxHTML(d.dept)+'</div></div>';
-  h += '<table><tr><td class="lb">성명</td><td>'+esc(d.name||'')+'</td><td class="lb">부서</td><td>'+esc(d.dept||'')+'</td></tr>';
-  h += '<tr><td class="lb">직위</td><td>'+esc(d.position||'')+'</td><td class="lb">사용일수</td><td>'+esc(d.days||'')+'일</td></tr>';
-  h += '<tr><td class="lb">사용일</td><td colspan="3">'+esc(d.date||'')+'</td></tr>';
-  h += '<tr><td class="lb">사유</td><td colspan="3" class="val">'+esc(d.reason||'')+'</td></tr>';
-  h += '<tr><td class="lb">업무대행자</td><td colspan="3">'+esc(d.deputy||'')+'</td></tr></table>';
-  h += '<p style="text-align:center;margin:8mm 0;">위와 같이 대체휴무 사용을 신청합니다.</p>';
-  h += '<p style="text-align:center;">'+esc(d.submitDate||'')+'</p>';
-  h += '<p style="text-align:center;">신청인: '+esc(d.name||'')+' (서명 또는 인)</p>';
-  h += addresseeHTML(d.dept) + '</body></html>';
-  return h;
+function compReqHTML(d) {   // 대체휴무도 휴가신청서와 같은 양식 (구분: 대체휴무, 잔여일수: 대체휴무 잔여)
+  return leaveReqHTML({ comp: true, name: d.name, position: d.position, dept: d.dept, contact: d.contact || (leaveUser && leaveUser.contact) || '', type: '대체휴무',
+    reason: d.reason, start: d.date, end: d.date, days: d.days, delegate: d.deputy, remain: d.remain, date: d.submitDate });
 }
 function printCompReq(dArg) {
   var d = dArg || lastCompReqData;
@@ -6103,12 +6180,14 @@ function printCompReq(dArg) {
   setTimeout(function(){ printWin.print(); }, 500);
 }
 // 대체휴무 신청 아래 미리보기 (쓰는 대로 바뀜, 신청한 뒤에는 신청한 내용)
+var compBal = null;
 function compPreview() {
   var card = document.getElementById('comp-pv-card'); if (!card || !leaveUser) return;
   card.style.display = laCur === 'comp' ? '' : 'none';
   if (laCur !== 'comp') return;
   var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
-  var d = lastCompReqData || { name: leaveUser.name, position: leaveUser.position || '', dept: leaveUser.dept || '', days: g('comp-apply-days'), date: g('comp-apply-date'), reason: g('comp-apply-reason'),
+  var d = lastCompReqData || { name: leaveUser.name, position: leaveUser.position || '', dept: leaveUser.dept || '', contact: leaveUser.contact || '',
+    remain: compBal === null ? '' : Math.round((compBal - (parseFloat(g('comp-apply-days')) || 0)) * 1000) / 1000, days: g('comp-apply-days'), date: g('comp-apply-date'), reason: g('comp-apply-reason'),
     deputy: (function(){ try { return compDeputy(); } catch (e) { return ''; } })(), submitDate: new Date().toISOString().split('T')[0] };
   try { pvDraw('comp-pv', compReqHTML(d)); } catch (e) {}
 }

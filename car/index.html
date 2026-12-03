@@ -76,6 +76,33 @@ input,select{width:100%;padding:13px;border:1.5px solid #dcd8d1;border-radius:14
 .big input{font-size:calc(26px * var(--k));padding:18px}
 .big .two input{font-size:calc(clamp(15px,4.3vw,22px) * var(--k));padding:12px 8px}
 .two>*{min-width:0}
+/* 차량 예약 화면: 휴대폰 크기에 맞게 글씨·칸 줄임 (운행 기록 화면의 큰 글씨와 따로) */
+.big.res h2{font-size:calc(22px * var(--k))}
+.big.res label{font-size:calc(17px * var(--k));margin:16px 0 6px}
+.big.res .lbl{font-size:calc(15px * var(--k))}
+.big.res input,.big.res select{font-size:16px;padding:11px 12px;height:46px;border-radius:12px}
+.big.res input[type=date],.big.res input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left;line-height:22px;background:#fff}
+.big.res input::-webkit-date-and-time-value{text-align:left}
+.big.res .two{gap:8px}
+.big.res .two input{font-size:16px;padding:11px 10px}
+.big.res .opts button{font-size:calc(19px * var(--k));padding:12px}
+.big.res .main{font-size:calc(20px * var(--k));padding:15px}
+.big.res .err{font-size:calc(15px * var(--k))}
+.big.res input::placeholder{font-size:15px}
+/* PC(넓은 화면) 예약: 예약 목록(왼쪽) · 예약 등록(오른쪽), 글씨 더 작게 */
+@media (min-width:900px){
+  body.resw:not(.pc){max-width:1180px;padding:18px 32px 40px}
+  .big.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}
+  .big.res>.back{grid-column:1/-1;justify-self:start}
+  .big.res h2{font-size:18px}
+  .big.res label{font-size:14px;margin:12px 0 5px}
+  .big.res .lbl,.big.res .err{font-size:13px}
+  .big.res input,.big.res select,.big.res .two input{font-size:14px;height:40px;padding:8px 11px;border-radius:10px}
+  .big.res input::placeholder{font-size:14px}
+  .big.res .opts button{font-size:14px;padding:9px}
+  .big.res .main{font-size:15px;padding:12px;margin-top:14px}
+  .big.res .empty{font-size:14px;padding:18px}
+}
 .two input{width:100%;min-width:0}
 .big .opts button{font-size:calc(26px * var(--k));padding:20px}
 .big .main{font-size:calc(28px * var(--k));padding:22px}
@@ -371,6 +398,7 @@ async function loadResv(){
 function render(){
   document.body.classList.toggle("pc", view==="admin");
   document.body.classList.toggle("wide", view!=="admin" && !!SESSION && !!driver && view!=="res" && !car);
+  document.body.classList.toggle("resw", view==="res");   // PC 예약 화면: 목록 | 등록 좌우 2단
   if(!SESSION) return loginView();
   if(view==="admin") return adminView();
   if(!driver) return pickDriver();
@@ -503,7 +531,7 @@ function resRender(){
   const list = RES.map(r=>`<div class="row" style="margin-top:10px;gap:8px"><div style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(15px * var(--k))"><b class="bl">${esc(r.date)} ${esc(r.time||'시간 미정')} · ${esc(r.car)}</b> · ${esc(r.driver)} · ${esc(r.dest)} · ${esc(r.purpose)} · ${esc(r.people)}명</div>`+
     `<div class="hbtns" style="flex:0 0 auto"><button class="btn-save" onclick="resStart('${r.id}')">출발</button><button class="addbtn danger" onclick="resCancel('${r.id}')">취소</button></div></div>`).join("")
     || `<div class="empty">예약이 없습니다</div>`;
-  $("#app").innerHTML = `<div class="big">${EMBED?"":`<button class="back" onclick="goHome()">← 차량 선택</button>`}
+  $("#app").innerHTML = `<div class="big res">${EMBED?"":`<button class="back" onclick="goHome()">← 차량 선택</button>`}
   <div class="card"><h2>📅 예약 목록</h2><div class="lbl">예약한 운행에서 🚀 출발을 누르면 행선지와 목적이 자동으로 채워지고, 도착 화면에도 그대로 옮겨집니다.</div><div style="margin-top:10px">${list}</div></div>
   <div class="card"><h2>➕ 예약 등록</h2>
   <label>차량</label><select id="r_car">${carOpts}</select>

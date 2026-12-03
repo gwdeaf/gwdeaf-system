@@ -189,6 +189,8 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .brand{padding-bottom:clamp(6px,1.5vh,18px)}
 .content{display:flex;flex-direction:column;min-width:0;min-height:100vh}
 .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;height:58px;padding:0 24px;background:rgba(245,247,251,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bkbtn{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:9px;height:38px;padding:0 12px;font:inherit;font-weight:800;font-size:.9rem;cursor:pointer;white-space:nowrap;flex:none}.bkbtn:hover{background:#e8edf7;color:var(--pri)}.bkbtn.hide{display:none}
+@media(max-width:860px){.bkbtn{order:1;height:32px;padding:0 9px;font-size:.85rem}}
 .menubtn{display:none;border:1px solid var(--line);background:#fff;border-radius:9px;width:38px;height:38px;font-size:1.1rem}
 .crumb{font-weight:800;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crumb small{font-weight:600;color:var(--mute)}
@@ -610,6 +612,7 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
   <div class="content">
   <div class="topbar">
     <button class="menubtn" onclick="toggleSide()">☰</button>
+    <button class="bkbtn hide" id="bkbtn" onclick="appBack()" title="이전 화면으로">← 뒤로</button>
     <div class="mbrand" onclick="go('home')" title="홈으로"><img src="/logo.png" alt="" onerror="this.remove()"><span>통합 업무시스템</span></div>
     <div class="mbreak"></div>
     <div class="mfs2" title="글씨 크기"><button data-fs="1" onclick="setFs(1)" aria-label="글씨 보통">가−</button><button data-fs="1.15" onclick="setFs(1.15)" aria-label="글씨 크게">가+</button></div>
@@ -883,6 +886,7 @@ function markNav(){
   $('crumb').innerHTML = (pre ? '<small>' + pre + '</small> ' : '') + '<a class="cb" data-crumb="cur" title="이 메뉴 처음 화면으로">' + esc(lb) + '</a>';
   var atHome = CUR === 'home:s:';   // 홈: 위쪽 띠에 인사말·소속 / 다른 화면: 경로
   $('crumb').classList.toggle('hide', atHome); $('thello').classList.toggle('hide', !atHome);
+  navTrack();
   var wlw = CUR === 'worklog:s:write';
   $('wltabs').classList.toggle('hide', !wlw);
   if (!wlw) $('wldate').classList.add('hide');
@@ -957,7 +961,7 @@ var PV_PERMS = [
   ['📚 수어교육', [['edu.view','강좌·현황 조회'],['edu.write','출석·교육일지 입력'],['edu.course','강좌·명단 관리'],['edu.pii','수강생 개인정보 보기'],['edu.stats','통계 보기'],['edu.report','실적 보고 제출']]],
   ['🤟 수어통역', [['interp.write','통역일지 시트 입력'],['interp.cwrite','상담일지 시트 입력'],['interp.view','전체 기록 조회 (센터 담당)'],['interp.report','통역 통계 도센터 보고']]],
   ['🏖 근태', [['att.chapter_view','지회 휴가·출장 전체 조회'],['att.chapter_manage','휴가·출장 관리']]],
-  ['💰 회계', [['acct.view','회계 조회'],['acct.write','회계 작성 (품의·결의)'],['acct.approve','회계 결재']]],
+  ['💰 회계', [['acct.view','회계 조회'],['acct.write','회계 작성 (품의·결의)'],['acct.approve','회계 결재'],['acct.manage','예산 정하기 (회계 설정, 도협회)']]],
   ['👥 회원 · 📈 실적', [['member.view','회원명단 조회'],['member.write','회원·회비 입력'],['perf.view','사업실적 조회'],['perf.write','사업실적 입력'],['perf.manage','사업 등록·분기 보고']]],
   ['🎬 영화실적', [['movie.write','상영 회신·관람 실적 입력']]],
   ['🔑 관리', [['core.manage_staff','공동 관리자 (직원·권한 관리)']]]];
@@ -1119,6 +1123,10 @@ window.addEventListener('message', function(e){
     FR.ready = true; $('floading').classList.add('hide');
     var hide = d.hide || []; if (hide.join() !== EDU_HIDE.join()) { EDU_HIDE = hide; renderNav(); }
     if (FR.tab && FR.tab !== 'dash') e.source.postMessage({ type:'edu-go', tab:FR.tab }, location.origin);   // 교육은 대시보드로 시작
+  }
+  if (d.type === 'app-back-done' && e.source === $('frame').contentWindow) {   // 안쪽 화면이 뒤로 처리했는지 답
+    if (BK) { clearTimeout(BK); BK = null; if (d.ok) { if (BKPOP) backMark(); } else shellBack(); }
+    BKPOP = false; return;
   }
   if (d.type === 'sub-ready' && e.source === $('frame').contentWindow && SUBAPP[subKind()]) {
     FR.ready = true; $('floading').classList.add('hide');
@@ -1359,6 +1367,27 @@ function mhClose(){ document.querySelectorAll('.card.mopen').forEach(function(c)
 /* ── 휴대폰 '뒤로' : 열린 창 닫기 → 메뉴 화면이면 홈으로 → 홈에서만 앱 종료 ──
    · 홈이 아닌 화면으로 가면 기록을 하나 쌓아 두고(backMark), 뒤로를 누르면 그 기록을 쓰면서 홈으로 돌아옴
    · 안쪽 화면(iframe)을 바꿀 때는 기록을 쌓지 않음(frameGo) → 뒤로가 엉뚱한 화면으로 가지 않음 */
+/* ── ← 뒤로 (PC·휴대폰 같음): ① 안쪽 화면이 스스로 이전 화면으로 갈 수 있으면 그렇게 (예: 공문 작성 → 목록)
+      ② 아니면 지금까지 지나온 메뉴 순서대로 이전 메뉴로 ③ 처음이면 홈 ── */
+var NAVH = [], BK = null, BKPOP = false;
+function navTrack(){
+  if (NAVH[NAVH.length - 2] === CUR) NAVH.pop();   // 바로 전 화면으로 돌아온 것이면 기록을 되돌림
+  else if (NAVH[NAVH.length - 1] !== CUR) { NAVH.push(CUR); if (NAVH.length > 30) NAVH.shift(); }
+  var b = $('bkbtn'); if (b) b.classList.toggle('hide', CUR === 'home:s:');
+}
+function appBack(){
+  var fr = $('frame');
+  if (!$('view-frame').classList.contains('hide') && fr && fr.contentWindow) {
+    try { clearTimeout(BK); BK = setTimeout(shellBack, 300); fr.contentWindow.postMessage({ type: 'app-back' }, location.origin); return; } catch(e){ clearTimeout(BK); BK = null; }
+  }
+  shellBack();
+}
+function shellBack(){
+  BK = null; BKPOP = false; NAVH.pop();
+  var prev = NAVH.pop();
+  if (!prev || prev === 'home:s:') { go('home'); return; }
+  var p = prev.split(':'); go(p[0], p.slice(2).join(':'), p[1] === 'a');
+}
 function frameGo(fr, url){ try { if (fr.contentWindow && fr.contentWindow.location.href !== 'about:blank' || fr.getAttribute('src')) { fr.contentWindow.location.replace(url); return; } } catch(e){} fr.src = url; }
 function backMark(){ try { if (!(history.state && history.state.app)) history.pushState({ app: 1 }, '', location.href); } catch(e){} }
 window.addEventListener('popstate', function(){
@@ -1367,7 +1396,7 @@ window.addEventListener('popstate', function(){
   if (mc) { mhClose(); return; }                                                            // 휴대폰 홈 카드 크게 보기 → 닫기
   if ($('side') && $('side').classList.contains('open')) { closeSide(); if (CUR && CUR !== 'home:s:') backMark(); return; }       // 열린 메뉴 → 닫기
   if (typeof closePunch === 'function' && $('pmodal') && !$('pmodal').classList.contains('hide')) { closePunch(); if (CUR && CUR !== 'home:s:') backMark(); return; }
-  if (CUR && CUR !== 'home:s:') go('home');                                                 // 메뉴 화면 → 홈 (홈에서 한 번 더 누르면 종료)
+  if (CUR && CUR !== 'home:s:') { BKPOP = true; appBack(); }                                // 메뉴 화면 → 이전 화면(없으면 홈). 홈에서 한 번 더 누르면 종료
 });
 setInterval(function(){ if (window.innerWidth <= 860 && $('mtiles') && !$('view-home').classList.contains('hide')) mhRender(); }, 2000);
 async function loadQuick(){

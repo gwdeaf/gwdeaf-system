@@ -169,7 +169,7 @@ body.noea .ea{display:none!important}
       <div class="btns">
         <button onclick="saveDraftClick()">💾 저장</button>
         <button class="main" onclick="submitClick()" title="문서 번호가 붙고 공문 대장에 올라갑니다. 인쇄해서 수기로 결재받으세요">기안하기 (번호 부여)</button>
-        <button class="noembed" onclick="openHome()">목록으로</button>
+        <button onclick="openHome()">← 목록으로</button>
       </div>
       <div id="writeMsg" class="msg"></div>
     </div>
@@ -222,7 +222,7 @@ body.noea .ea{display:none!important}
       <h3 style="margin-top:0">이 문서를 보낸 기록</h3>
       <div id="sentForDoc"></div>
     </div>
-    <div class="btns noembed"><button onclick="openHome()">목록으로</button></div>
+    <div class="btns"><button onclick="openHome()">← 목록으로</button></div>
   </section>
 
   <!-- 검색 -->
@@ -412,10 +412,37 @@ const STATUS_CLASS = { '작성중': '', '결재중': 'run', '반려': 'ret', '�
 // 화면에 보이는 상태 이름 (전자결재 도입 전: 결재중 = 출력해서 수기 결재 받는 중)
 function stLabel(st) { return !E_APPROVAL && st === '결재중' ? '확정 전' : !E_APPROVAL && st === '반려' ? '수정 중' : !E_APPROVAL && st === '완료' ? '확정' : st; }
 
+let SCR_HIST = [], SCR_BACK = false;   // 지나온 화면 (← 뒤로)
 function showScreen(id) {
+  const cur = document.querySelector('.screen.on');
+  if (cur && cur.id !== id && !SCR_BACK && !/^screen(Login|Denied)$/.test(cur.id)) { SCR_HIST.push(cur.id); if (SCR_HIST.length > 20) SCR_HIST.shift(); }
   document.querySelectorAll('.screen').forEach((s) => s.classList.remove('on'));
   $(id).classList.add('on');
+  window.scrollTo(0, 0);
 }
+// 통합 업무시스템 위쪽 '← 뒤로' 또는 휴대폰 뒤로: 이전 화면으로 (목록 화면은 새로 불러옴)
+function screenBack() {
+  const cur = (document.querySelector('.screen.on') || {}).id;
+  let prev = SCR_HIST.pop();
+  while (prev && prev === cur) prev = SCR_HIST.pop();
+  if (!prev && cur && cur !== 'screenHome') prev = 'screenHome';   // 기록이 없어도 작성·보기 화면이면 목록으로
+  if (!prev) return false;
+  SCR_BACK = true;
+  try {
+    if (prev === 'screenHome') goHome();
+    else if (prev === 'screenLedger') openLedger();
+    else if (prev === 'screenRLedger') openRLedger();
+    else if (prev === 'screenRecv') openRecv();
+    else if (prev === 'screenSent') openSent();
+    else showScreen(prev);
+  } finally { SCR_BACK = false; }
+  return true;
+}
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.type !== 'app-back') return;
+  let ok = false; try { ok = screenBack(); } catch (x) {}
+  try { window.parent.postMessage({ type: 'app-back-done', ok }, location.origin); } catch (x) {}
+});
 function msg(el, text, ok) {
   $(el).innerHTML = text ? `<span class="${ok ? 'ok' : 'err'}">${esc(text)}</span>` : '';
 }
@@ -1387,7 +1414,7 @@ async function openSendView(id) {
   if (!x.mine && !x.recv_no && !x.cancelled) b.push('<button class="main" onclick="acceptRecv()">📥 접수하기</button>');
   if (x.mine && x.doc_id) b.push(`<button onclick="openDoc('${x.doc_id}')">원래 문서 보기</button>`);
   if (x.mine && !x.cancelled) b.push('<button class="danger" onclick="cancelSend()">발송 취소</button>');
-  b.push(`<button onclick="${x.mine ? 'openSent()' : 'openRecv()'}">목록으로</button>`);
+  b.push(`<button onclick="${x.mine ? 'openSent()' : 'openRecv()'}">← 목록으로</button>`);
   $('svBtns').innerHTML = b.join('');
   if (!x.mine) recvBadge();
 }

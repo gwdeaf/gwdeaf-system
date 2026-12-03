@@ -414,7 +414,16 @@ sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN') boot(); });
 
 function subGo(t) { setTab(t === 'stats' ? 'stats' : t === 'counsel' ? (me.can_cwrite ? 'cwrite' : 'cmine') : (me.can_write ? 'write' : 'mine')); }   // 대시보드는 없앰(옛 링크는 일지로)
 const isC = (t) => t === 'cwrite' || t === 'csheet' || t === 'cmine' || t === 'call';
+let TAB_HIST = [], TAB_BACK = false;   // 지나온 탭 (← 뒤로)
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.type !== 'app-back') return;
+  let ok = false, prev = TAB_HIST.pop();
+  while (prev && prev === tab) prev = TAB_HIST.pop();
+  if (prev) { TAB_BACK = true; try { setTab(prev); ok = true; } catch (x) {} TAB_BACK = false; }
+  try { window.parent.postMessage({ type: 'app-back-done', ok }, location.origin); } catch (x) {}
+});
 function setTab(t) {
+  if (!TAB_BACK && tab && tab !== t) { TAB_HIST.push(tab); if (TAB_HIST.length > 20) TAB_HIST.shift(); }
   tab = t;
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   const C = isC(t), S = t === 'stats';   // 통역일지 / 상담일지 / 통계 화면마다 그 탭만 보임

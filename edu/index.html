@@ -704,6 +704,13 @@ function updateBack() { const b = $('#backBtn'); if (b) b.classList.add('hidden'
 $('#backBtn').onclick = () => { if (S.depth > 0) history.back(); else if (S.init) go('dash'); };
 $('#homeLink').onclick = () => { if (S.init) go('dash'); };
 $('#homeLink').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (S.init) go('dash'); } };
+// 통합 업무시스템 위쪽 '← 뒤로': 이 화면 안에서 지나온 기록이 있으면 그 화면으로, 없으면 시스템이 이전 메뉴로
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.type !== 'app-back') return;
+  const ok = !!(S.init && S.depth > 0);
+  if (ok) history.back();
+  try { window.parent.postMessage({ type: 'app-back-done', ok: ok }, location.origin); } catch (x) {}
+});
 window.addEventListener('popstate', async e => {
   if (!S.init) return;
   const st = e.state || { t: 'courses', d: 0 };

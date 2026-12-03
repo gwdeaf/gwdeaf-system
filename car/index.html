@@ -1234,8 +1234,12 @@ function carPages(c){
     (byYear[y]=byYear[y]||[]).push(r);
   });
   const pages=[];
+  // 날짜순(월·일 → 출발 시각 → 출발 km)으로 정렬해서 인쇄
+  const tm=t=>{ const m=String(t||"").match(/(\d{1,2}):(\d{2})/); return m? +m[1]*60+ +m[2] : 9999; };
+  const num=v=>{ const n=Number(String(v==null?"":v).replace(/[^0-9.]/g,"")); return isFinite(n)&&String(v==null?"":v).trim()!==""? n : 1e12; };
+  const cmp=(a,b)=>(num(a.m)-num(b.m))||(num(a.d)-num(b.d))||(tm(a.st)-tm(b.st))||(num(a.odoS)-num(b.odoS));
   Object.keys(byYear).sort().forEach(y=>{
-    const yr=byYear[y];
+    const yr=byYear[y].slice().sort(cmp);
     for(let i=0;i<yr.length;i+=20){
       pages.push({label:`${y}-${String(Math.floor(i/20)+1).padStart(2,"0")}`, rows:yr.slice(i,i+20)});
     }

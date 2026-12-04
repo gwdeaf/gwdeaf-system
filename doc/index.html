@@ -62,6 +62,8 @@ body.noea .ea{display:none!important}
     body > *:not(#printArea) { display: none !important; }
     #printArea { display: block !important; background: #fff; color: #000; padding: 0; }
     @page { size: A4; margin: 15mm 18mm; }
+    html, body { margin: 0 !important; padding: 0 !important; height: auto !important; min-height: 0 !important; background: #fff !important; }
+    #printArea > div { break-after: avoid; page-break-after: avoid; }   /* 내용이 적어도 빈 2쪽이 나오던 것: 문서 높이(255mm)가 종이 안쪽(267mm)을 넘지 않게 */
   }
   /* 대장 종류 탭 (밑줄) */
   .ltabs { display:flex; gap:2px; border-bottom:1px solid #e3e6ee; margin:0 0 12px; flex-wrap:wrap; }
@@ -162,7 +164,7 @@ body.noea .ea{display:none!important}
           <select id="fKind"><option>공문</option><option>업무협조전</option><option>내부결재</option></select></div>
         <div class="narrow"><label>시행일자</label><input type="date" id="fDate"></div>
         <div class="narrow"><label>문서번호 <span class="muted" style="font-weight:400">(비우면 기안할 때 자동)</span></label><input id="fNumber" placeholder="기안하면 자동" autocomplete="off"></div>
-        <div class="narrow"><label>직인 (인쇄 시)</label><select id="fSeal"><option value="지회">지회 직인</option><option value="센터">센터 직인</option><option value="">없음</option></select></div>
+        <div class="narrow"><label>직인 <span class="muted" style="font-weight:400">(공문은 부서에 맞게 자동)</span></label><select id="fSeal"><option value="지회">지회 직인</option><option value="센터">센터 직인</option><option value="">없음</option></select></div>
         <div class="narrow"><label>공개 구분</label><select id="fOpen"><option>공개</option><option>부분공개</option><option>비공개</option></select></div>
       </div>
       <div class="row">
@@ -176,7 +178,7 @@ body.noea .ea{display:none!important}
         · 줄 앞에 <b>-</b> 를 쓰면 번호 없이 그대로 (위 줄보다 한 칸 들여쓰기)<br>
         · 순서가 바뀌어도 번호는 다시 매겨져요. 오른쪽 아래 미리보기로 확인하세요<br>
         · <b>정렬</b>: 줄을 고르고(커서만 둬도 됨) 정렬 단추 → 줄 앞에 [가운데]·[오른쪽]·[양쪽] 표시가 붙어요 (가운데·오른쪽 줄은 번호 없음)<br>
-        · <b>표</b>: [▦ 표 넣기]로 칸을 채우면 [표] … [/표] 로 들어가요. 표 안에 커서를 두고 누르면 [▦ 표 고치기]</div>
+        · <b>표</b>: [▦ 표 넣기]로 칸을 채우면 [표] … [/표] 로 들어가요. 칸 너비는 [표 1:3:1] 처럼 (표 넣기 창의 노란 칸). 표 안에 커서를 두고 누르면 [▦ 표 고치기]</div>
       <div class="btool" id="bodyTool">
         <span class="bt-l">정렬</span>
         <button type="button" onclick="bodyAlign('왼쪽')" title="왼쪽 정렬 (기본)">⬅ 왼쪽</button><button type="button" onclick="bodyAlign('가운데')" title="가운데 정렬">↔ 가운데</button><button type="button" onclick="bodyAlign('오른쪽')" title="오른쪽 정렬">➡ 오른쪽</button><button type="button" onclick="bodyAlign('양쪽')" title="양쪽 정렬">☰ 양쪽</button>
@@ -623,11 +625,11 @@ const KO_NUM = '가나다라마바사아자차카타파하';
 // 정렬: 줄 앞 [가운데] [오른쪽] [양쪽] [왼쪽] / 표: [표] … [/표] 사이 한 줄 = 한 행, 칸은 | (또는 탭)으로 나눔
 const ALIGN_TAG = { '가운데': 'center', '오른쪽': 'right', '양쪽': 'justify', '왼쪽': 'left' };
 function parseLines(src) {
-  const out = []; let tbl = null;
+  const out = []; let tbl = null, m0;
   String(src || '').split('\n').forEach((raw) => {
     let t = raw.trim();
     if (tbl) { if (/^\[\/표\]$/.test(t)) { if (tbl.rows.length) out.push(tbl); tbl = null; } else if (t) tbl.rows.push(raw.split(raw.indexOf('|') >= 0 ? '|' : '\t').map((c) => c.trim())); return; }
-    if (/^\[표\]$/.test(t)) { tbl = { lv: 't', rows: [] }; return; }
+    if ((m0 = t.match(/^\[표(?:\s+([\d.\s:]+))?\]$/))) { tbl = { lv: 't', rows: [], w: m0[1] ? m0[1].split(':').map((x) => parseFloat(x) || 0) : null }; return; }
     if (!t) return;
     let m, al = '';
     if ((m = t.match(/^\[(가운데|오른쪽|양쪽|왼쪽)\]\s*(.*)$/))) { al = ALIGN_TAG[m[1]]; t = m[2]; if (!t) return;
@@ -648,7 +650,7 @@ function numberLines(lines) {
   return lines.map((l) => {
     if (l.lv === 'b') return { ind: last + 1, num: '', text: l.text, al: l.al };
     if (l.lv === 'c') return { ind: 0, num: '', text: l.text, al: l.al };
-    if (l.lv === 't') return { ind: last + 1, num: '', rows: l.rows };
+    if (l.lv === 't') return { ind: last + 1, num: '', rows: l.rows, w: l.w };
     c[l.lv]++; for (let i = l.lv + 1; i < 4; i++) c[i] = 0; last = l.lv;
     const n = c[l.lv];
     const num = l.lv === 0 ? n + '.' : l.lv === 1 ? (KO_NUM[n - 1] || n) + '.' : l.lv === 2 ? n + ')' : (KO_NUM[n - 1] || n) + ')';
@@ -708,9 +710,17 @@ function kindChanged() {
   const k = $('fKind').value, r = $('fRecipient');
   if (k === '내부결재' && !r.value.trim()) r.value = '내부결재';
   if (k !== '내부결재' && r.value.trim() === '내부결재') r.value = '';
-  if (k === '내부결재') $('fSeal').value = '';
+  if (!current) sealAuto(); else if (k === '내부결재') $('fSeal').value = '';
   coopToggle();
   renderPreview();
+}
+// 직인 자동: 공문만 — 문서 부서(위쪽 부서 칩)가 센터면 센터 직인, 그 밖(협회·법인·지회)은 지회(협회) 직인. 업무협조전·내부결재는 없음
+function sealAuto() {
+  const sel = $('fSeal'), has = (v) => !!sel.querySelector(`option[value="${v}"]`);
+  if ($('fKind').value !== '공문') { sel.value = ''; return; }
+  const d = (typeof AP !== 'undefined' && AP.dept) || me.dept || '';
+  if (has('부서') && d && d === me.dept && !/센터|협회|법인|지회/.test(d)) sel.value = '부서';
+  else sel.value = /센터/.test(d) ? '센터' : '지회';
 }
 // 미리보기 (쓰는 대로 바뀜)
 let PV_ASSETS = null, pvTimer = null;
@@ -760,7 +770,7 @@ async function openWrite(id) {
   if (!id) {
     current = null;
     $('writeTitle').textContent = '문서 작성';
-    $('fKind').value = KIND || '공문'; $('fDate').value = new Date().toISOString().slice(0, 10); $('fSeal').value = $('fSeal').querySelector('option[value="부서"]') ? '부서' : '지회';
+    $('fKind').value = KIND || '공문'; $('fDate').value = new Date().toISOString().slice(0, 10);
     $('fRecipient').value = ''; $('fTitle').value = ''; $('fBody').value = ''; $('fAttach').value = ''; $('fNumber').value = '';
     $('fVia').value = ''; $('fCoop').value = ''; $('fOpen').value = '공개'; $('fChain').value = ''; $('fChief').value = ''; $('fPages').value = '1';
     addStepRow({});
@@ -817,6 +827,7 @@ async function apBizLoad() {
     if (pick) $('apBiz').value = String(pick.id);
   }
   apWarn();
+  if (!current) { sealAuto(); pvSoon(); }
   box.style.display = '';
 }
 function apWarn() {
@@ -842,8 +853,14 @@ function addStepRow(s) {
     <td class="ea"><input class="sEmail" value="${esc(s.email || '')}"></td>
     <td class="ea"><select class="sMethod">${opt(['확인', '전자서명', '수기서명'], s.method || (E_APPROVAL ? '확인' : '수기서명'))}</select></td>
     <td class="ea"><select class="sType">${opt(['결재', '전결', '합의', '협조'], s.type || '결재')}</select></td>
-    <td><button class="danger" onclick="this.closest('tr').remove();pvSoon()">삭제</button></td>`;
+    <td style="white-space:nowrap"><button type="button" title="위로" onclick="stepMove(this,-1)" style="padding:4px 8px">▲</button><button type="button" title="아래로" onclick="stepMove(this,1)" style="padding:4px 8px">▼</button> <button class="danger" onclick="this.closest('tr').remove();pvSoon()">삭제</button></td>`;
   $('stepsBody').appendChild(tr);
+}
+function stepMove(btn, d) {   // 결재선 한 줄 위·아래로
+  const tr = btn.closest('tr'), o = d < 0 ? tr.previousElementSibling : tr.nextElementSibling;
+  if (!o) return;
+  if (d < 0) o.before(tr); else o.after(tr);
+  pvSoon();
 }
 function readSteps() {
   return [...document.querySelectorAll('#stepsBody tr')].map((tr) => ({
@@ -948,7 +965,7 @@ function renderView() {
     : `<button onclick="signMine(true)" title="인쇄할 때 내 결재 칸에 등록한 서명 이미지가 들어갑니다">✍️ 내 서명 넣기</button>`);
   b.push(`<button onclick="copyDoc()">복사</button>`, `<button onclick="printDoc()">인쇄 / PDF 저장</button>`);
   if (d.number && !d.deleted) b.push(`<button id="pdfBtn" onclick="savePdfDrive()">📁 드라이브에 PDF 저장</button>`);
-  if (d.number && ['완료', '발송'].includes(d.status) && !d.deleted && (me.is_admin || isDrafter)) b.push(`<button class="main" onclick="openSendCard()">📤 다른 곳으로 보내기</button>`);
+  if (d.kind !== '내부결재' && d.number && ['완료', '발송'].includes(d.status) && !d.deleted && (me.is_admin || isDrafter)) b.push(`<button class="main" onclick="openSendCard()">📤 다른 곳으로 보내기</button>`);
   if (me.is_admin || isDrafter) {
     b.push(d.deleted ? `<button onclick="setDeleted(false)">되살리기</button>`
                      : `<button class="danger" onclick="setDeleted(true)">삭제</button>`);
@@ -1048,14 +1065,20 @@ async function setDeleted(flag) {
 // 인쇄 (브라우저의 "PDF로 저장"을 쓰면 PDF 파일이 됩니다)
 // 우리 지회 직인·연락처와 전자서명 이미지를 서버에서 받아 함께 찍음
 // ---- 공문 모양 (문서24 형태) : 인쇄·PDF·미리보기 같이 씀 ----
-function tableHtml(rows) {
+function tableHtml(rows, w) {
   const n = Math.max(...rows.map((r) => r.length)), td = 'border:1px solid #000;padding:1.2mm 2mm;vertical-align:middle;word-break:keep-all;overflow-wrap:anywhere';
-  return `<table style="width:100%;border-collapse:collapse;margin:1.5mm 0 2mm;font-size:inherit;table-layout:fixed">${rows.map((r, i) => `<tr>${Array.from({ length: n }, (_, k) => i === 0
+  return `<table style="width:100%;border-collapse:collapse;margin:1.5mm 0 2mm;font-size:inherit;table-layout:fixed">${colW(w, n)}${rows.map((r, i) => `<tr>${Array.from({ length: n }, (_, k) => i === 0
     ? `<th style="${td};background:#eef0f3;font-weight:700;text-align:center">${esc(r[k] || '')}</th>`
     : `<td style="${td};text-align:${/^[\d,.\-~:/%원명건회 ]+$/.test(r[k] || '') ? 'center' : 'left'}">${esc(r[k] || '')}</td>`).join('')}</tr>`).join('')}</table>`;
 }
+// 칸 너비 [표 1:2:1] → 비율대로 (없으면 똑같이)
+function colW(w, n) {
+  if (!w || !w.length) return '';
+  const a = Array.from({ length: n }, (_, k) => (w[k] > 0 ? w[k] : 1)), sum = a.reduce((x, y) => x + y, 0);
+  return '<colgroup>' + a.map((x) => `<col style="width:${(x / sum * 100).toFixed(2)}%">`).join('') + '</colgroup>';
+}
 function bodyHtml(lines) {
-  return lines.map((l) => l.rows ? `<div style="padding-left:${l.ind * 1.6}em">${tableHtml(l.rows)}</div>`
+  return lines.map((l) => l.rows ? `<div style="padding-left:${l.ind * 1.6}em">${tableHtml(l.rows, l.w)}</div>`
     : !l.num && (l.al === 'center' || l.al === 'right') ? `<div style="text-align:${l.al};margin:1px 0;white-space:pre-wrap">${esc(l.text)}</div>`
     : `<div style="display:flex;padding-left:${l.ind * 1.6}em;margin:1px 0">${l.num ? `<span style="flex:0 0 auto;min-width:1.7em">${esc(l.num)}</span>` : ''}<span style="flex:1${l.al ? ';text-align:' + l.al + (l.al === 'justify' ? ';text-align-last:left;word-break:keep-all' : '') : ''}">${esc(l.text)}</span></div>`).join('');
 }
@@ -1088,17 +1111,17 @@ function buildCoopHtml(d, f, steps, as, minH) {
   const lines = numberLines(parseLines(srcOf(f)));
   addEnd(lines);
   const ap = (steps || []).filter((s) => s.role || s.name).slice().reverse();   // 위가 윗사람 (결재선 아래쪽부터)
-  const apRows = (ap.length ? ap : [{ role: '', name: '' }]).map((s) => `<tr><td style="border:1px solid #000;width:22mm;text-align:center;letter-spacing:${String(s.role || '').length === 2 ? '0.9em' : '0'};padding:3px 2px">${esc(s.role || '')}</td><td style="border:1px solid #000;width:30mm;text-align:center;padding:3px 2px">${coopSig(s, as) || esc(s.name || '')}</td></tr>`).join('');
+  const apRows = (ap.length ? ap : [{ role: '', name: '' }]).map((s) => `<tr><td style="border:1px solid #000;text-align:center;letter-spacing:${String(s.role || '').length === 2 ? '0.9em' : '0'};padding:3px 2px;white-space:nowrap;overflow:hidden">${esc(s.role || '')}</td><td style="border:1px solid #000;text-align:center;padding:3px 2px;overflow:hidden">${coopSig(s, as) || esc(s.name || '')}</td></tr>`).join('');
   const addr = [cfg['우편번호'] && ('(' + cfg['우편번호'] + ')'), cfg['주소'] || as.address].filter(Boolean).join(' ');   // 공문 설정이 비면 기관 정보 주소
   const tel = [(cfg['전화'] || as.phone) && ('전화 ' + (cfg['전화'] || as.phone)), cfg['전송'] && ('팩스 ' + cfg['전송']), cfg['영상전화'] && ('영상전화 ' + cfg['영상전화']), cfg['이메일']].filter(Boolean).join(' / ');
   const wd = (v) => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return ''; const w = '일월화수목금토'[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]; return `${m[1]}. ${+m[2]}. ${+m[3]}. (${w})`; };
   const row = (k, v) => `<div style="display:flex;margin:3px 0;font-weight:700"><span style="flex:0 0 4.6em;letter-spacing:${k.length === 2 ? '1.2em' : '0'}">${k}</span><span style="flex:1">${v}</span></div>`;
-  return `<div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000;font-size:12pt;line-height:1.55;display:flex;flex-direction:column;min-height:${minH || '262mm'};box-sizing:border-box">
+  return `<div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000;font-size:12pt;line-height:1.55;display:flex;flex-direction:column;min-height:${minH || '255mm'};box-sizing:border-box">
     <div style="border:1.5px solid #000">
       <div style="display:flex;align-items:stretch;border-bottom:1px solid #000">
-        <div style="flex:0 0 52mm;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #000;padding:2mm;text-align:center">${headHtml}</div>
-        <div style="flex:1;display:flex;align-items:center;justify-content:center;font-size:24pt;font-weight:800;letter-spacing:2px;border-right:1px solid #000">업무협조전</div>
-        <table style="border-collapse:collapse;margin:-1px">${apRows}</table>
+        <div style="flex:0 0 50mm;width:50mm;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #000;padding:2mm;text-align:center">${headHtml}</div>
+        <div style="flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;font-size:24pt;font-weight:800;letter-spacing:2px;white-space:nowrap;border-right:1px solid #000">업무협조전</div>
+        <div style="flex:0 0 50mm;width:50mm"><table style="border-collapse:collapse;table-layout:fixed;width:calc(100% + 2px);margin:-1px"><colgroup><col style="width:20mm"><col></colgroup>${apRows}</table></div>
       </div>
       <div style="text-align:center;font-size:10.5pt;padding:1mm 2mm">${esc(addr)}</div>
       <div style="text-align:center;font-size:10.5pt;padding:0 2mm">${esc(tel)}</div>
@@ -1124,7 +1147,8 @@ function buildDocHtml(d, f, steps, as, minH) {
   if (!att.length) addEnd(lines);
   const attHtml = att.length ? `<div style="display:flex;margin-top:18px"><span style="flex:0 0 3.4em">붙임</span><div style="flex:1">${att.map((a, i) =>
       `<div style="display:flex">${att.length > 1 ? `<span style="flex:0 0 1.7em">${i + 1}.</span>` : ''}<span>${esc(a)}${i === att.length - 1 ? '&nbsp;&nbsp;끝.' : ''}</span></div>`).join('')}</div></div>` : '';
-  const seal = f.seal && as.seals && as.seals[f.seal] ? `<img src="${esc(as.seals[f.seal])}" style="position:absolute;right:-24mm;bottom:0;height:22mm;opacity:.92">` : '';
+  const seal = f.seal && as.seals && as.seals[f.seal] ? `<img src="${esc(as.seals[f.seal])}" style="position:absolute;right:-12mm;top:50%;transform:translateY(-50%);height:22mm;opacity:.92">` : '';   // 직인은 발신명의 끝 글자에 겹치게 (종이 밖으로 안 나감)
+  const sLen = String(sender).replace(/^(사단법인|사회복지법인|재단법인)\s*/, '').length, sSize = sLen > 18 ? 16 : sLen > 15 ? 18 : 20;   // 이름이 길면 글자를 줄여 한 줄에
   const done = (s) => s.status === '완료' || s.status === '전결';
   const roles = (steps || []).filter((s) => s.role || s.name).map((s) => {
     let mark = '';
@@ -1132,12 +1156,12 @@ function buildDocHtml(d, f, steps, as, minH) {
       const img = s.method === '전자서명' && as.sigs && as.sigs[(s.email || '').toLowerCase()];
       mark = img ? `<img src="${esc(img)}" style="max-height:12mm;max-width:24mm;vertical-align:middle">` : esc(s.name);
     }
-    return `<span style="white-space:nowrap">${esc(s.role || s.name)}<span style="display:inline-block;min-width:20mm;margin-left:3mm">${mark}</span></span>`;
+    return `<span style="white-space:nowrap;overflow:hidden">${esc(s.role || s.name)}<span style="display:inline-block;margin-left:3mm">${mark}</span></span>`;
   });
   const row = (k, v, bold) => `<div style="display:flex;margin:2px 0"><span style="flex:0 0 4.2em;letter-spacing:${k.length === 2 ? '0.6em' : '0'}">${k}</span><span style="flex:1;${bold ? 'font-weight:700' : ''}">${v}</span></div>`;
   const tel = [(cfg['전화'] || as.phone) && ('전화 ' + (cfg['전화'] || as.phone)), cfg['전송'] && ('전송 ' + cfg['전송']), cfg['이메일']].filter(Boolean).join('&nbsp;/&nbsp;');
   const addr = [[cfg['우편번호'] && ('우 ' + cfg['우편번호']), cfg['주소'] || as.address].filter(Boolean).join(' '), cfg['홈페이지']].filter(Boolean).join(' / ');
-  return `<div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;min-height:${minH || '262mm'};box-sizing:border-box">
+  return `<div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;min-height:${minH || '255mm'};box-sizing:border-box">
     ${cfg['머리 표어'] ? `<div style="text-align:center;font-size:11pt;letter-spacing:1px">${esc(cfg['머리 표어'])}</div>` : ''}
     <div style="display:flex;align-items:center;justify-content:center;gap:5mm;margin:2mm 0 6mm">${as.logo_mode === '없음' ? '' : `<img src="${esc(as.logo_mode === '직접' && as.logo ? as.logo : '/og/emblem.png')}" style="height:19mm;max-width:40mm;object-fit:contain">`}<div style="font-weight:800;letter-spacing:-0.5px">${bigName(head, 21)}</div></div>
     ${row('수신', esc(d.kind === '내부결재' ? (d.recipient || '내부결재') : d.recipient))}
@@ -1147,9 +1171,9 @@ function buildDocHtml(d, f, steps, as, minH) {
     ${bodyHtml(lines)}
     ${attHtml}
     <div style="flex:1;min-height:14mm"></div>
-    <div style="text-align:center;font-weight:800;margin-bottom:3mm"><span style="position:relative;display:inline-block">${bigName(sender, 20)}${seal}</span></div>
+    ${d.kind === '내부결재' ? '' : `<div style="text-align:center;font-weight:800;margin-bottom:3mm"><span style="position:relative;display:inline-block;white-space:nowrap">${bigName(sender, sSize)}${seal}</span></div>`}
     <div style="border-top:4px double #000;margin-bottom:3mm"></div>
-    <div style="display:flex;justify-content:space-between;gap:4mm;flex-wrap:wrap;min-height:7mm">${roles.join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(${Math.max(roles.length, 1)},1fr);gap:2mm;min-height:7mm">${roles.join('')}</div>
     <div style="margin-top:1mm">협조자&nbsp;&nbsp;${esc(f.coop || '')}</div>
     <div style="display:flex;justify-content:space-between;margin-top:1mm"><span>시행&nbsp;&nbsp;${esc(d.number || '')}&nbsp;&nbsp;&nbsp;(${esc(dotDate(f.date))})</span><span style="min-width:45mm">접수</span></div>
     <div style="font-size:10pt;margin-top:1mm">${esc(addr)}</div>
@@ -1411,7 +1435,11 @@ async function openSendCard() {
   $('sendCard').style.display = ''; msg('sdMsg', '');
   if (!TARGETS) { const r = await sb.rpc('doc_send_targets'); if (r.error) return msg('sdMsg', errText(r.error)); TARGETS = r.data || []; }
   const grps = {}; TARGETS.forEach((t) => (grps[t.grp] = grps[t.grp] || []).push(t));
-  $('sdTo').innerHTML = Object.keys(grps).map((g) => `<div style="margin:4px 0"><label style="display:inline;margin:0;color:#222;font-weight:bold"><input type="checkbox" style="width:auto" onchange="this.closest('div').querySelectorAll('.sdt').forEach((c)=>c.checked=this.checked)"> ${esc(g)} 전체</label><br>
+  // 묶음 이름을 분명하게: 맨 위 '강원도 전체(도협회 및 N개 지회)', 지회 묶음은 '지회 전체(N개 지회)'
+  const keys = Object.keys(grps), chN = keys.filter((g) => /지회/.test(g)).reduce((n, g) => n + grps[g].length, 0);
+  const gLab = (g) => /지회/.test(g) ? `지회 전체 (${grps[g].length}개 지회)` : grps[g].length === 1 ? g : `${g} 전체 (${grps[g].length}곳)`;
+  const allLab = chN ? `강원도 전체 (도협회 및 ${chN}개 지회)` : `전체 (${TARGETS.length}곳)`;
+  $('sdTo').innerHTML = (keys.length > 1 ? `<div style="margin:4px 0 8px;padding-bottom:6px;border-bottom:1px solid #e5e7eb"><label style="display:inline;margin:0;color:#1d4ed8;font-weight:bold"><input type="checkbox" style="width:auto" onchange="document.querySelectorAll('#sdTo input[type=checkbox]').forEach((c)=>c.checked=this.checked)"> ${esc(allLab)}</label></div>` : '') + keys.map((g) => `<div style="margin:4px 0"><label style="display:inline;margin:0;color:#222;font-weight:bold"><input type="checkbox" style="width:auto" onchange="this.closest('div').querySelectorAll('.sdt').forEach((c)=>c.checked=this.checked)"> ${esc(gLab(g))}</label><br>
     ${grps[g].map((t) => `<label style="display:inline-block;margin:3px 12px 3px 0;color:#222"><input type="checkbox" class="sdt" value="${t.id}" style="width:auto"> ${esc(t.name)}</label>`).join('')}</div>`).join('');
   $('sendCard').scrollIntoView({ behavior: 'smooth' });
 }
@@ -1556,36 +1584,37 @@ function bodyAlign(kind) {
   if (!document.execCommand || !document.execCommand('insertText', false, out)) ta.setRangeText(out, a, b, 'select');   // 되돌리기(Ctrl+Z) 되게
   ta.setSelectionRange(a, a + out.length); pvSoon();
 }
-let TBL = { rows: [], a: -1, b: -1 };
+let TBL = { rows: [], w: [], a: -1, b: -1 };
 function tblFind(ta) {   // 커서가 [표] … [/표] 안에 있으면 그 범위
-  const v = ta.value, c = ta.selectionStart, re = /^[ \t]*\[표\][ \t]*$/gm; let m;
+  const v = ta.value, c = ta.selectionStart, re = /^[ \t]*\[표(?:[ \t]+[\d.: \t]+)?\][ \t]*$/gm; let m;
   while ((m = re.exec(v))) { const st = m.index; if (st > c) break; const e = v.slice(st).search(/^[ \t]*\[\/표\][ \t]*$/m); const end = e < 0 ? v.length : st + e + v.slice(st + e).indexOf(']') + 1; if (c <= end) return [st, end]; }
   return null;
 }
 function tblOpen() {
   const ta = $('fBody'), hit = tblFind(ta);
-  if (hit) { const p = parseLines(ta.value.slice(hit[0], hit[1])).find((x) => x.lv === 't'); TBL = { rows: p ? p.rows.map((r) => r.slice()) : [['', '', '']], a: hit[0], b: hit[1] }; }
-  else TBL = { rows: [['구분', '내용', '비고'], ['', '', ''], ['', '', '']], a: -1, b: -1 };
+  if (hit) { const p = parseLines(ta.value.slice(hit[0], hit[1])).find((x) => x.lv === 't'); TBL = { rows: p ? p.rows.map((r) => r.slice()) : [['', '', '']], w: (p && p.w) || [], a: hit[0], b: hit[1] }; }
+  else TBL = { rows: [['구분', '내용', '비고'], ['', '', ''], ['', '', '']], w: [], a: -1, b: -1 };
   const n = Math.max(...TBL.rows.map((r) => r.length)); TBL.rows.forEach((r) => { while (r.length < n) r.push(''); });
   $('tblTitle').textContent = hit ? '표 고치기' : '표 넣기'; $('tblSaveBtn').textContent = hit ? '고친 표 넣기' : '표 넣기';
   tblDraw(); $('tblModal').hidden = false; setTimeout(() => { const f = $('tblGrid').querySelector('input'); if (f) f.focus(); }, 50);
 }
-function tblRead() { [...$('tblGrid').querySelectorAll('tr')].forEach((tr, i) => [...tr.querySelectorAll('input')].forEach((inp, k) => { TBL.rows[i][k] = inp.value.replace(/\|/g, '/'); })); }
+function tblRead() { TBL.w = [...$('tblGrid').querySelectorAll('.tblw')].map((x) => Math.max(0, parseFloat(x.value) || 0)); [...$('tblGrid').querySelectorAll('tr.tr-d')].forEach((tr, i) => [...tr.querySelectorAll('input')].forEach((inp, k) => { TBL.rows[i][k] = inp.value.replace(/\|/g, '/'); })); }
 function tblDraw() {
   $('tblR').textContent = TBL.rows.length; $('tblC').textContent = TBL.rows[0].length;
-  $('tblGrid').innerHTML = '<table>' + TBL.rows.map((r, i) => '<tr>' + r.map((c, k) => `<td><input data-r="${i}" data-c="${k}" value="${esc(c)}"></td>`).join('') + '</tr>').join('') + '</table>';
+  $('tblGrid').innerHTML = '<table><tr><td colspan="99" style="font-size:12px;color:#555;padding:2px 0">칸 너비 (숫자가 클수록 넓어요 · 비우면 똑같이)</td></tr><tr>' + TBL.rows[0].map((c, k) => `<td><input class="tblw" type="number" min="1" max="20" step="1" placeholder="1" value="${TBL.w[k] > 0 ? TBL.w[k] : ''}" style="background:#fffbe8;text-align:center"></td>`).join('') + '</tr>' + TBL.rows.map((r, i) => '<tr class="tr-d">' + r.map((c, k) => `<td><input data-r="${i}" data-c="${k}" value="${esc(c)}"></td>`).join('') + '</tr>').join('') + '</table>';
 }
 function tblResize(dr, dc) {
   tblRead(); const R = TBL.rows;
   if (dr > 0) R.push(Array(R[0].length).fill('')); if (dr < 0 && R.length > 1) R.pop();
-  if (dc > 0) R.forEach((r) => r.push('')); if (dc < 0 && R[0].length > 1) R.forEach((r) => r.pop());
+  if (dc > 0) R.forEach((r) => r.push('')); if (dc < 0 && R[0].length > 1) { R.forEach((r) => r.pop()); TBL.w.length = R[0].length; }
   tblDraw();
 }
 function tblClose() { $('tblModal').hidden = true; $('fBody').focus(); }
 function tblSave() {
   tblRead();
   const rows = TBL.rows.filter((r, i) => i === 0 || r.some((c) => c.trim()));
-  const block = '[표]\n' + rows.map((r) => r.map((c) => c.trim() || ' ').join(' | ')).join('\n') + '\n[/표]';
+  const n = rows[0].length, ws = TBL.w.slice(0, n), useW = ws.some((x) => x > 0) && !ws.every((x) => x === ws[0]);
+  const block = (useW ? '[표 ' + Array.from({ length: n }, (_, k) => ws[k] > 0 ? ws[k] : 1).join(':') + ']' : '[표]') + '\n' + rows.map((r) => r.map((c) => c.trim() || ' ').join(' | ')).join('\n') + '\n[/표]';
   const ta = $('fBody'); let a = TBL.a, b = TBL.b, txt = block;
   if (a < 0) { a = b = ta.selectionEnd; const v = ta.value; const ls = v.lastIndexOf('\n', a - 1) + 1, le = v.indexOf('\n', a) < 0 ? v.length : v.indexOf('\n', a);   // 줄 중간이면 그 줄 끝 다음에
     if (v.slice(ls, le).trim()) { a = b = le; txt = '\n' + block; } if (b < v.length && v[b] !== '\n') txt += '\n'; }
@@ -1594,7 +1623,7 @@ function tblSave() {
   $('tblModal').hidden = true; pvSoon();
 }
 document.addEventListener('paste', (e) => {   // 엑셀·한글 표 붙여넣기 → 칸마다 채움
-  const inp = e.target; if (!inp.closest || !inp.closest('#tblGrid')) return;
+  const inp = e.target; if (!inp.closest || !inp.closest('#tblGrid') || inp.dataset.r === undefined) return;
   const t = (e.clipboardData || window.clipboardData).getData('text'); if (!t || (t.indexOf('\t') < 0 && t.indexOf('\n') < 0)) return;
   e.preventDefault(); tblRead();
   const rows = t.replace(/\r/g, '').replace(/\n$/, '').split('\n').map((l) => l.split('\t')), r0 = +inp.dataset.r, c0 = +inp.dataset.c;
@@ -1618,7 +1647,7 @@ async function noHint() {
   <div class="tblm-hd"><b id="tblTitle">표 넣기</b><button type="button" onclick="tblClose()" class="tblm-x">✕</button></div>
   <div class="tblm-size">줄 <button type="button" onclick="tblResize(-1,0)">－</button><b id="tblR">3</b><button type="button" onclick="tblResize(1,0)">＋</button>
     &nbsp; 칸 <button type="button" onclick="tblResize(0,-1)">－</button><b id="tblC">3</b><button type="button" onclick="tblResize(0,1)">＋</button></div>
-  <div class="hint" style="margin:4px 0 6px">첫 줄은 제목 줄(굵게·회색)로 찍혀요. 엑셀·한글 표를 복사해 아무 칸에 붙여넣으면 그 칸부터 채워져요.</div>
+  <div class="hint" style="margin:4px 0 6px">첫 줄은 제목 줄(굵게·회색)로 찍혀요. 노란 칸에 숫자를 넣으면 칸 너비가 바뀌어요 (예: 1 · 3 · 1 → 가운데 칸이 3배). 엑셀·한글 표를 복사해 아무 칸에 붙여넣으면 그 칸부터 채워져요.</div>
   <div class="tblm-grid" id="tblGrid"></div>
   <div class="tblm-ft"><button type="button" onclick="tblClose()">취소</button><button type="button" class="main" onclick="tblSave()" id="tblSaveBtn">표 넣기</button></div>
 </div></div>

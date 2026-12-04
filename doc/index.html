@@ -205,8 +205,11 @@ body.noea .ea{display:none!important}
       <h3 style="margin-top:0" id="stepsTitle">결재선 (위에서 아래 순서)</h3>
       <div class="hint ea">방식: 전자서명·확인은 본인이 누르고, 수기서명은 출력해서 서명한 뒤 기안자나 관리자가 "수기 서명 완료"를 누릅니다. 전결은 여기서 끝나고 뒤 단계는 건너뜁니다.</div>
       <div class="hint noea-only">출력물 결재란에 들어갈 직책을 순서대로 넣습니다. 기안하면 번호가 붙고 <b>바로 공문 대장에 올라갑니다</b>. 인쇄해서 수기로 결재받으세요. 고칠 내용이 생기면 문서 화면에서 <b>↩ 회수해서 수정</b> (전자결재는 나중에 도입 예정)</div>
-      <div id="apBizBox" style="display:none;margin:6px 0 8px"><b style="font-size:14px">사업</b> <select id="apBiz" onchange="apBizPick(this.value)"></select>
-        <span class="hint" style="display:inline">고르면 그 사업의 결재라인(기관 설정 → 결재라인)으로 결재선이 채워집니다.</span></div>
+      <div id="apBizBox" style="display:none;margin:6px 0 8px;padding:8px 10px;border:1px solid #dbe3f0;border-radius:8px;background:#f7f9fd">
+        <div id="apDept" style="font-size:14px;margin-bottom:6px"></div>
+        <b style="font-size:14px">결재라인</b> <select id="apBiz" onchange="apBizPick(this.value)" style="max-width:100%"></select>
+        <div class="hint" style="margin-top:4px">고르면 그 결재라인(기관 설정 → 결재라인)으로 아래 결재선이 채워집니다. 채운 뒤 이 문서에서만 고칠 수도 있습니다.</div>
+        <div id="apWarn" class="hint" style="display:none;color:#b45309;margin-top:4px"></div></div>
       <table>
         <thead><tr><th>직원·직책</th><th>이름</th><th class="ea">이메일</th><th class="ea">결재방식</th><th class="ea">구분</th><th></th></tr></thead>
         <tbody id="stepsBody"></tbody>
@@ -763,12 +766,12 @@ async function openWrite(id) {
     addStepRow({});
     kindChanged();
     noHint();
-    // 내 부서 결재라인(기관 설정 → 결재라인)으로 결재선 미리 채우기 — 여기서 추가·삭제·수정 가능
+    // 문서 부서(위쪽 부서 칩) 결재라인으로 결재선 미리 채우기 — 위 [결재라인]에서 다른 것도 고를 수 있음
     try {
       const { data } = await sb.rpc('doc_default_steps');
       if (data && data.length && !current && $('screenWrite').classList.contains('on')) {
         $('stepsBody').innerHTML = ''; data.forEach((st) => addStepRow(st));
-        msg('stepsMsg', '내 부서 결재라인(기관 설정 → 결재라인)으로 채웠습니다. 여기서 추가·삭제·수정할 수 있습니다.', true); pvSoon();
+        msg('stepsMsg', '문서 부서 결재라인으로 채웠습니다. 다른 결재라인은 위 [결재라인]에서 고르고, 여기서 추가·삭제·수정할 수도 있습니다.', true); pvSoon();
       }
     } catch (e) {}
     apBizLoad();
@@ -795,23 +798,40 @@ function pickStaff(sel) {
   if (!tr.querySelector('.sRole').value) tr.querySelector('.sRole').value = p.position || '';
 }
 // 결재선 한 줄 추가 (입력칸 줄)
-// 사업별 결재라인 (적용: 공문) — 2개 이상이면 고르는 칸을 보여줌
+// 결재라인 고르기 (적용 업무 '공문' + 부서별 기본, 모든 부서) — 문서 부서(위쪽 부서 칩)와 따로 고를 수 있음
+let AP = { dept: '', lines: [] };
 async function apBizLoad() {
   const box = $('apBizBox'); box.style.display = 'none';
   try {
-    const { data } = await sb.rpc('approval_lines_for', { p_kind: '공문' });
-    const b = ((data && data.lines) || []).filter((l) => !l.basic);
-    if (b.length < 2 || current) return;
-    $('apBiz').innerHTML = '<option value="">사업을 고르세요</option>' + b.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
-    box.style.display = '';
-  } catch (e) {}
+    const data = await sb.rpc('approval_lines_all', { p_kind: '공문' }).then((r) => { if (r.error) throw r.error; return r.data; });
+    AP = { dept: (data && data.dept) || '', lines: (data && data.lines) || [] };
+  } catch (e) { return; }
+  if (!AP.lines.length) return;
+  const lab = (l) => (l.dept === '기본' ? '공통' : l.dept) + ' · ' + (l.basic ? '기본' : l.name) + ' — ' + (l.approvers || []).join(' → ');
+  $('apBiz').innerHTML = '<option value="">결재라인을 고르세요</option>' + AP.lines.map((l) => `<option value="${l.id}">${esc(lab(l))}</option>`).join('');
+  $('apDept').innerHTML = AP.dept ? `📁 문서 부서: <b>${esc(AP.dept)}</b> <span class="hint" style="display:inline">— 문서번호·대장·직인·연락처는 이 부서로 들어갑니다. 바꾸려면 화면 위쪽 부서를 바꾸세요.</span>` : '';
+  // 처음 고른 값 = 문서 부서의 공문 결재라인(하나면) → 문서 부서 기본 → 공통 기본 (자동으로 채운 결재선과 같은 것)
+  if (!current) {
+    const d = AP.dept, k = AP.lines.filter((l) => l.dept === d && l.kind);
+    const pick = (k.length === 1 ? k[0] : null) || AP.lines.find((l) => l.dept === d && l.basic) || AP.lines.find((l) => l.dept === '기본' && l.basic);
+    if (pick) $('apBiz').value = String(pick.id);
+  }
+  apWarn();
+  box.style.display = '';
+}
+function apWarn() {
+  const l = AP.lines.find((x) => String(x.id) === $('apBiz').value), w = $('apWarn');
+  const off = l && AP.dept && l.dept !== '기본' && l.dept !== AP.dept;
+  w.style.display = off ? '' : 'none';
+  if (off) w.textContent = `⚠ 문서 부서는 '${AP.dept}'인데 결재라인은 '${l.dept}' 것입니다. 맞으면 그대로 쓰세요. (문서번호·대장은 '${AP.dept}'로 들어갑니다)`;
 }
 async function apBizPick(id) {
+  apWarn();
   if (!id) return;
   const { data, error } = await sb.rpc('doc_default_steps', { p_line_id: Number(id) });
   if (error) return msg('stepsMsg', errText(error));
   $('stepsBody').innerHTML = ''; (data || []).forEach((st) => addStepRow(st));
-  msg('stepsMsg', $('apBiz').selectedOptions[0].textContent + ' 결재라인으로 채웠습니다. 여기서 추가·삭제·수정할 수 있습니다.', true); pvSoon();
+  msg('stepsMsg', $('apBiz').selectedOptions[0].textContent.split(' — ')[0] + ' 결재라인으로 채웠습니다. 여기서 추가·삭제·수정할 수 있습니다.', true); pvSoon();
 }
 function addStepRow(s) {
   const tr = document.createElement('tr');

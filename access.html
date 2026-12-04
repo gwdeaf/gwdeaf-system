@@ -500,8 +500,9 @@ let apSeq = 0;
 function linesView(){
   const set = {}; (DEPTS||[]).forEach(d=>{ set[d.name] = 1; }); staff.forEach(s=>{ if(s.dept) set[s.dept] = 1; }); lines.forEach(l=>{ set[l.dept] = 1; }); Object.values(drafts).forEach(x=>{ set[x.dept] = 1; });
   deptKeys = Object.keys(set).sort();
-  $("#body").innerHTML = `<div class="card"><div class="muted">부서마다 <b>기본</b> 결재라인을 정합니다. 휴가·출장 신청서 인쇄와, 따로 정하지 않은 회계·공문에 쓰입니다.<br>
-      사업마다 결재자가 다르면 <b>＋ 사업 결재라인</b>을 추가하고 적용 업무(회계·공문)를 고릅니다. 서류를 쓸 때 사업 결재라인이 여러 개면 고르고, 하나면 자동으로 들어갑니다.<br>
+  $("#body").innerHTML = `<div class="card"><div class="muted">부서마다 <b>기본</b> 결재라인을 정합니다. 따로 정하지 않은 업무에는 기본 결재라인이 쓰입니다.<br>
+      사업·업무마다 결재자가 다르면 <b>＋ 사업 결재라인</b>을 추가하고 <b>적용 업무</b>(회계·공문·휴가·시수·대체시수·대체휴무·출장)를 체크합니다.<br>
+      직원은 각 신청서·공문 화면 위의 <b>결재라인</b> 칸에서 그 업무에 체크된 결재라인(모든 부서)과 부서별 기본 결재라인 중 하나를 골라 씁니다. 고른 것은 업무마다 기억합니다.<br>
       결재자 칸의 <b>협조</b>에 체크하면 인쇄할 때 협조 칸으로 표시됩니다.</div>
     <div class="row" style="margin-top:8px"><input id="nd" placeholder="새 부서 이름" style="flex:1"><button class="btn sub sm" onclick="addDept()">부서 추가</button></div></div>
     ${deptKeys.map((d,i)=>deptCard(d,i)).join("") || '<div class="muted center">직원에 부서를 입력하면 여기에 나타납니다.</div>'}`;
@@ -529,10 +530,10 @@ function lineBlock(x){
   const k = x.key, basic = x.name === "기본";
   return `<div>
     <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
-      ${basic ? `<b>기본</b> <span class="muted" style="font-size:13px">휴가·출장 인쇄 · 나머지 전부</span>`
+      ${basic ? `<b>기본</b> <span class="muted" style="font-size:13px">따로 정하지 않은 업무 전부</span>`
               : `<input style="width:170px" value="${esc(x.name)}" placeholder="사업 이름 (예: 수어교육 사업)" oninput="drafts['${k}'].name=this.value">
                  <span class="muted" style="font-size:13px">적용:</span>
-                 ${["회계","공문"].map(kd=>`<label style="font-size:14px;display:inline-flex;align-items:center;gap:4px;margin:0"><input type="checkbox" style="width:auto" ${x.kinds.includes(kd)?"checked":""} onchange="apKind('${k}','${kd}',this.checked)"> ${kd}</label>`).join(" ")}`}
+                 ${["회계","공문","휴가","시수","대체시수","대체휴무","출장"].map(kd=>`<label style="font-size:14px;display:inline-flex;align-items:center;gap:4px;margin:0"><input type="checkbox" style="width:auto" ${x.kinds.includes(kd)?"checked":""} onchange="apKind('${k}','${kd}',this.checked)"> ${kd}</label>`).join(" ")}`}
       ${x.saved?'<span class="badge g">저장됨</span>':'<span class="badge o">저장 전</span>'}
       <span style="margin-left:auto"></span>
       <button class="btn sub sm" onclick="apAdd('${k}')" ${x.ap.length>=6?"disabled":""}>＋ 칸</button><button class="btn sub sm" onclick="apDel('${k}')" ${x.ap.length<=1?"disabled":""}>－ 칸</button>

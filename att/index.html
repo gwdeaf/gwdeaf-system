@@ -2353,10 +2353,13 @@ function isMySub(name, me) {   // 선임 확인 목록용: 서버(_supervisorMap
 
 // 신청서(휴가·출장·시간외 등) 수신처 끝에 '귀하'를 자동으로 붙임 — 이미 '귀하'로 끝나면 그대로 (공문에는 쓰지 않음)
 function withGwiha(s) { s = String(s || '').trim(); return !s || /귀하$/.test(s) ? s : s + ' 귀하'; }
-function getDeptConfig(dept) {
+function getDeptConfig(dept) {   // dept: 부서 이름 또는 고른 결재라인 번호('L12')
   if (APPROVAL_CONFIG && APPROVAL_CONFIG.length > 0) {
+    var byId = /^L\d+$/.test(String(dept || '')) ? APPROVAL_CONFIG.find(function(c) { return 'L' + c.id === dept; }) : null;
+    if (byId) return { approvers: byId.approvers || ['담당','팀장','부서장'], addressee: withGwiha(byId.addressee) || '기관장 귀하' };
+    var isBasic = function(c) { return !c.name || c.name === '기본'; };
     var dn = String(dept || '').replace(/\s/g, '');
-    var matched = APPROVAL_CONFIG.find(function(c) { return c.dept === dept; })
+    var matched = APPROVAL_CONFIG.find(function(c) { return c.dept === dept && isBasic(c); }) || APPROVAL_CONFIG.find(function(c) { return c.dept === dept; })
       // 직원 부서 이름이 결재라인 부서 이름과 조금 달라도(예: '수어통역센터' ↔ '센터') 알아봄. 예전엔 못 찾으면 무조건 첫째(법인=지회장) 라인
       || (dn ? APPROVAL_CONFIG.find(function(c) { var cd = String(c.dept || '').replace(/\s/g, ''); return cd && (dn.indexOf(cd) >= 0 || cd.indexOf(dn) >= 0); }) : null);
     var cfg = matched || APPROVAL_CONFIG[0];
@@ -3542,7 +3545,7 @@ function renderPreview() {
     alertEl.innerHTML='⚠️ '+filled+'차시 작성됨 ('+(8-filled)+'차시 남음) — 보통은 8차시를 채운 뒤 인쇄합니다. <b>퇴사 등으로 정산할 때</b>는 지금 인쇄할 수 있어요.';
     printBtn.disabled=false;
   } else { alertEl.className='alert alert-warn no-print'; alertEl.innerHTML='⚠️ 입력된 차시가 없습니다. 먼저 데이터를 불러오세요.'; printBtn.disabled=true; }
-  const cfg=getDeptConfig(lineDeptFor(reportData.name, reportData.dept));   // 본인 시수면 고른 결재라인
+  const cfg=getDeptConfig(lineDeptFor(reportData.name, reportData.dept, '시수'));   // 본인 시수면 고른 결재라인
   const dateStr=getWriteDateStr();
   document.getElementById('preview-area').innerHTML=buildDocHTML(cfg,dateStr,false);
   document.getElementById('print-doc').innerHTML=buildDocHTML(cfg,dateStr,true);
@@ -3626,7 +3629,7 @@ function printAltOcc() {
     }).join('');
     return '<div class="alt-print-page">'+
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;">'+
-        '<div class="alt-pt-title">대체시수 발생 신청서</div>'+approvalBoxHTML(lineDeptFor(name, dept))+
+        '<div class="alt-pt-title">대체시수 발생 신청서</div>'+approvalBoxHTML(lineDeptFor(name, dept, '대체시수'))+
       '</div>'+
       (totalPages>1?'<div class="alt-pt-page-info">'+(pi+1)+' / '+totalPages+' 페이지</div>':'')+
       '<table class="alt-pt-info">'+
@@ -3653,7 +3656,7 @@ function printAltOcc() {
       (pi===totalPages-1?
         '<div class="alt-pt-sign">'+
           '<div class="alt-pt-sign-box"><div class="role">신청인</div><div class="name">'+name+' (서명 또는 인)</div></div>'+
-        '</div>'+addresseeHTML(dept) : '')+
+        '</div>'+addresseeHTML(lineDeptFor(name, dept, '대체시수')) : '')+
     '</div>';
   }).join('');
 
@@ -3676,7 +3679,7 @@ function altUseHTML() {
   var rows = altUseData.rows || [];
   var name = altUseData.name || document.getElementById('altuse-name').value || '';
   var docNo = altUseData.docNo || document.getElementById('altuse-doc-no').value || '';
-  var dept = (leaveUser && leaveUser.name === name) ? leaveLineDept() : '';   // 본인 신청서면 고른 결재라인
+  var dept = (leaveUser && leaveUser.name === name) ? myLineKey('대체시수') : '';   // 본인 신청서면 고른 결재라인 (결재란·수신처에만 씀)
   var ROWS_PER_PAGE = 8;
   var pages = [];
   for (var p = 0; p < rows.length; p += ROWS_PER_PAGE) {
@@ -4466,11 +4469,13 @@ function printHistItem(type, row) {
   var u = leaveUser, p = h.pd;
   var base = { name:u.name, position:u.position||'', dept:(p.dept||u.dept||''), contact:u.contact||'' };   // 다시 출력: 신청 때 고른 결재라인(저장된 부서) 그대로
   if (type==='휴가') {
+    base.line = lineRecall('휴가', p.start);
     printLeaveReq(Object.assign(base, { type:p.leaveType, start:p.start, end:p.end, days:p.days, reason:p.reason||'', delegate:p.delegate||'', remain:(p.remain === 0 || (p.remain !== '' && p.remain != null)) ? Number(p.remain) : '', date:h.date }, p.dept ? { dept:p.dept } : {}));
   } else if (type==='시간외') {
     printOvertimeReq(Object.assign(base, { workDate:p.workDate, startT:p.startT, endT:p.endT, paidH:p.paidH, pay:Number(p.pay||0).toLocaleString(),
       content:p.content||'', date:h.date, photoUrl:p.photoUrl||'', gpsStart:p.gpsStart||'', gpsEnd:p.gpsEnd||'', gpsStartMap:p.gpsStartMap||'', gpsEndMap:p.gpsEndMap||'' }));
   } else if (type==='대체휴무') {
+    base.line = lineRecall('대체휴무', p.useDate);
     printCompReq(Object.assign(base, { days:p.days, date:p.useDate, reason:p.reason||'', deputy:p.deputy||'', submitDate:h.date }));
   }
 }
@@ -4683,6 +4688,7 @@ function mhRender(kind, reload) {
 var laCur = 'leave';
 function laPanel(name, sub) {
   laCur = name;
+  try { fillLeaveLine(); } catch (e) {}   // 결재라인 칸을 이 업무(휴가·시수·대체시수·대체휴무) 것으로
   document.querySelectorAll('.lp-b').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-p') === name); });
   document.querySelectorAll('.lp-pane').forEach(function(p){ p.style.display = p.id === 'lp-' + name ? '' : 'none'; });
   document.querySelectorAll('.lp-pv').forEach(function(p){ p.style.display = p.getAttribute('data-p') === name && (name !== 'sisu' || reportData.docNo) && name !== 'alt' ? '' : 'none'; });   // 미리보기는 그 탭에서만 (휴가 미리보기가 시수 탭에 보이던 문제)
@@ -4772,7 +4778,7 @@ function sisuPreview() {
   var show = !!reportData.docNo && laCur === 'sisu';
   card.style.display = show ? '' : 'none';
   if (!show) return;   // 보이지 않을 때 그리면 크기 계산이 틀어짐
-  try { pvDraw('sisu-pv', '<!DOCTYPE html><html><head><meta charset="utf-8"><style></style></head><body>' + buildDocHTML(getDeptConfig(lineDeptFor(reportData.name, reportData.dept)), getWriteDateStr(), true) + '</body></html>'); } catch (e) {}
+  try { pvDraw('sisu-pv', '<!DOCTYPE html><html><head><meta charset="utf-8"><style></style></head><body>' + buildDocHTML(getDeptConfig(lineDeptFor(reportData.name, reportData.dept, '시수')), getWriteDateStr(), true) + '</body></html>'); } catch (e) {}
 }
 function sisuCanPrint(c) {   // 출력할 차례: 8차시가 찼거나, 연말(12월)·지난 해 문서 (그 밖에도 퇴사 정산은 인쇄 화면에서 확인 후 가능)
   var now = new Date();
@@ -4950,40 +4956,60 @@ function loadLeaveApplyInfo() {
     laBal = bal && bal.ok ? bal : null; renderLeaveApplyBalance(); fillLeaveLine();
   }, function(){ laBal = null; renderLeaveApplyBalance(); fillLeaveLine(); });
 }
-/* 휴가 결재라인(부서) 고르기: 기관 설정의 부서별 결재라인 중 하나. 고른 것은 기억해서 다음에도 그대로 */
-function leaveLineKey() { return 'leaveLine:' + (leaveUser && leaveUser.name || ''); }
+/* 업무별 결재라인 고르기 (SQL 103): 기관 설정 › 결재라인에서 그 업무(휴가·시수·대체시수·대체휴무·출장)에 체크된 라인 + 부서별 기본 라인.
+   고른 것은 업무마다 기억. 값은 결재라인 번호('L12'), 예전 자료(번호 없음)는 부서 이름 */
+var LINE_KIND = { leave: '휴가', sisu: '시수', alt: '대체시수', comp: '대체휴무', trip: '출장' };
+function lineKey(c) { return c.id ? 'L' + c.id : c.dept; }
+function lineBasic(c) { return !c.name || c.name === '기본'; }
+function linesFor(kind) { return (APPROVAL_CONFIG || []).filter(function(c) { return c.dept && (lineBasic(c) || (c.kinds || []).indexOf(kind) >= 0); }); }
+function lineLabel(c) { return (c.dept === '기본' ? '공통' : c.dept) + (lineBasic(c) ? ' · 기본' : ' · ' + c.name) + ' — ' + (c.approvers || []).join(' → '); }
+function lineObj(key) { return (APPROVAL_CONFIG || []).find(function(c) { return lineKey(c) === key; }) || null; }
+function lineDeptOf(key) { var c = lineObj(key); return c ? c.dept : (/^L\d+$/.test(String(key || '')) ? (leaveUser && leaveUser.dept || '') : (key || '')); }   // 기록에 넣을 부서 이름
+function leaveLineKey(kind) { return 'line:' + (leaveUser && leaveUser.name || '') + ':' + (kind || '휴가'); }
+function leaveLineKeyOld() { return 'leaveLine:' + (leaveUser && leaveUser.name || ''); }   // 예전(부서 이름 하나) 저장값
+// 그 업무에서 내가 쓸 결재라인: 저장한 것 → 예전 부서 선택 → 내 부서 기본(이름이 조금 달라도) → 첫째
+function myLineKey(kind) {
+  kind = kind || '휴가';
+  var list = linesFor(kind); if (!list.length) return leaveUser && leaveUser.dept || '';
+  var keys = list.map(lineKey), saved = '', old = '';
+  try { saved = localStorage.getItem(leaveLineKey(kind)) || ''; old = localStorage.getItem(leaveLineKeyOld()) || ''; } catch (e) {}
+  if (keys.indexOf(saved) >= 0) return saved;
+  var byDept = function(d) { var c = list.find(function(x) { return x.dept === d && lineBasic(x); }); return c ? lineKey(c) : ''; };
+  var sd = String(leaveUser && leaveUser.dept || '').replace(/\s/g, '');
+  var near = sd ? list.find(function(x) { var cd = String(x.dept).replace(/\s/g, ''); return lineBasic(x) && cd && (sd.indexOf(cd) >= 0 || cd.indexOf(sd) >= 0); }) : null;
+  return byDept(old) || byDept(leaveUser && leaveUser.dept) || (near ? lineKey(near) : '') || keys[0];
+}
+function fillLineSelect(boxId, selId, kind) {
+  var box = document.getElementById(boxId), sel = document.getElementById(selId); if (!box || !sel || !leaveUser) return;
+  var list = linesFor(kind);
+  if (list.length < 2) { box.style.display = 'none'; sel.innerHTML = ''; sel.dataset.kind = kind; return; }
+  var cur = myLineKey(kind);
+  sel.dataset.kind = kind;
+  sel.innerHTML = list.map(function(c) { var k = lineKey(c); return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(lineLabel(c)) + '</option>'; }).join('');
+  var lab = box.querySelector('label'); if (lab) lab.innerHTML = '결재라인 <span style="font-weight:400;color:#888;font-size:0.8rem">— ' + esc(kind) + ' 신청서 · 고른 것은 다음에도 그대로 쓰입니다</span>';
+  box.style.display = '';
+}
 function fillLeaveLine() {
-  var box = document.getElementById('leave-line-box'), sel = document.getElementById('leave-line'); if (!box || !sel || !leaveUser) return;
-  var depts = []; (APPROVAL_CONFIG || []).forEach(function(c) { if (c.dept && depts.indexOf(c.dept) < 0) depts.push(c.dept); });
-  if (depts.length < 2) { box.style.display = 'none'; return; }
-  var saved = ''; try { saved = localStorage.getItem(leaveLineKey()) || ''; } catch (e) {}
-  var cur = [saved, laBal && laBal.lastDept, leaveUser.dept].filter(function(x) { return x && depts.indexOf(x) >= 0; })[0] || depts[0];
-  sel.innerHTML = depts.map(function(d) { var c = getDeptConfig(d); return '<option value="' + esc(d) + '"' + (d === cur ? ' selected' : '') + '>' + esc(d) + ' — ' + esc((c.approvers || []).join(' → ')) + '</option>'; }).join('');
-  box.style.display = '';
-  leaveLineChanged();   // 칸을 채운 뒤 미리보기도 고른 라인으로 다시 그림 (먼저 그려진 미리보기는 직원 본래 부서 라인이었음)
+  fillLineSelect('leave-line-box', 'leave-line', LINE_KIND[laCur] || '휴가');
+  leaveLineChanged(true);   // 칸을 채운 뒤 미리보기도 고른 라인으로 다시 그림
 }
-function leaveLineChanged() { try { localStorage.setItem(leaveLineKey(), document.getElementById('leave-line').value); } catch (e) {}
-  // 고르자마자 미리보기에 반영 (휴가·시수·대체시수·대체휴무 모두 같은 결재라인)
+function leaveLineChanged(noSave) {
+  var sel = document.getElementById('leave-line');
+  if (!noSave && sel && sel.value) { try { localStorage.setItem(leaveLineKey(sel.dataset.kind || '휴가'), sel.value); } catch (e) {} }
+  // 고르자마자 미리보기에 반영
   try { leavePreview(); } catch (e) {} try { sisuPreview(); } catch (e) {} try { compPreview(); } catch (e) {} try { altUsePreview(); } catch (e) {} }
-/* 출장 신청서 결재라인: 휴가 신청에서 고른 것과 같은 값(같은 저장 칸)을 씀. 예전엔 출장은 직원 부서로만 찾아서, 이름이 안 맞으면 지회장 라인으로 나왔음 */
-function fillTripLine() {
-  var box = document.getElementById('trq-line-box'), sel = document.getElementById('trq-line'); if (!box || !sel || !leaveUser) return;
-  var depts = []; (APPROVAL_CONFIG || []).forEach(function(c) { if (c.dept && depts.indexOf(c.dept) < 0) depts.push(c.dept); });
-  if (depts.length < 2) { box.style.display = 'none'; return; }
-  var saved = ''; try { saved = localStorage.getItem(leaveLineKey()) || ''; } catch (e) {}
-  var sd = String(leaveUser.dept || '').replace(/\s/g, ''), near = sd ? depts.filter(function(d) { var cd = d.replace(/\s/g, ''); return sd.indexOf(cd) >= 0 || cd.indexOf(sd) >= 0; })[0] : '';
-  var cur = [saved, leaveUser.dept, near].filter(function(x) { return x && depts.indexOf(x) >= 0; })[0] || depts[0];
-  sel.innerHTML = depts.map(function(d) { var c = getDeptConfig(d); return '<option value="' + esc(d) + '"' + (d === cur ? ' selected' : '') + '>' + esc(d) + ' — ' + esc((c.approvers || []).join(' → ')) + '</option>'; }).join('');
-  box.style.display = '';
-}
-function tripLineChanged() { var v = document.getElementById('trq-line').value; try { localStorage.setItem(leaveLineKey(), v); } catch (e) {}
-  var ls = document.getElementById('leave-line'); if (ls && [].some.call(ls.options, function(o){ return o.value === v; })) ls.value = v;
+/* 출장 신청서 결재라인 (업무 '출장') */
+function fillTripLine() { fillLineSelect('trq-line-box', 'trq-line', '출장'); }
+function tripLineChanged() { var v = document.getElementById('trq-line').value; try { localStorage.setItem(leaveLineKey('출장'), v); } catch (e) {}
   try { tripPreview(); } catch (e) {} }
-function tripLineDept() { var b = document.getElementById('trq-line-box'), s = document.getElementById('trq-line'); return b && b.style.display !== 'none' && s && s.value ? s.value : leaveLineDept(); }
-function tripLineFor(it) { return leaveUser && it && it.name === leaveUser.name ? tripLineDept() : (it && it.dept || ''); }   // 본인 출장이면 고른 결재라인
-// 결재란에 쓸 부서: 본인 문서면 위에서 고른 결재라인, 남의 문서(선임이 보는 것 등)면 그 문서의 부서
-function lineDeptFor(name, dept) { return leaveUser && name && name === leaveUser.name ? leaveLineDept() : (dept || ''); }
-function leaveLineDept() { var b = document.getElementById('leave-line-box'), s = document.getElementById('leave-line'); return b && b.style.display !== 'none' && s && s.value ? s.value : (leaveUser && leaveUser.dept || ''); }
+function tripLineDept() { return myLineKey('출장'); }
+function tripLineFor(it) { return leaveUser && it && it.name === leaveUser.name ? (lineRecall('출장', it.start) || myLineKey('출장')) : (it && it.dept || ''); }   // 본인 출장이면 고른 결재라인
+// 결재란에 쓸 결재라인: 본인 문서면 그 업무에서 고른 결재라인, 남의 문서(선임이 보는 것 등)면 그 문서의 부서
+function lineDeptFor(name, dept, kind) { return leaveUser && name && name === leaveUser.name ? myLineKey(kind || LINE_KIND[laCur] || '휴가') : (dept || ''); }
+// 신청할 때 고른 결재라인을 이 기기에 기억 → 나중에 다시 출력해도 같은 결재라인 (다른 기기·남의 문서는 그 문서의 부서 기본 라인)
+function lineRemember(kind, date, key) { try { if (date && key) localStorage.setItem('lineOf:' + (leaveUser && leaveUser.name || '') + ':' + kind + ':' + date, key); } catch (e) {} }
+function lineRecall(kind, date) { try { return localStorage.getItem('lineOf:' + (leaveUser && leaveUser.name || '') + ':' + kind + ':' + date) || ''; } catch (e) { return ''; } }
+function leaveLineDept(kind) { return lineDeptOf(myLineKey(kind || '휴가')); }   // 기록(시트)에 넣을 부서 이름
 function renderLeaveApplyBalance() {
   var box = document.getElementById('la-balance'); if (!box) return;
   if (!laBal) { box.textContent = '남은 연차를 불러오지 못했습니다.'; return; }
@@ -5077,11 +5103,12 @@ function submitLeaveReq() {
   if (LEAVE_EDIT) { saveLeaveEdit(type, start, end, days, reason, delegate); return; }
   showLeaveAlert('신청 중...','info','alert-area-leave-apply');
   lastLeaveReqData = {
-    name: leaveUser.name, position: leaveUser.position||'', dept: leaveLineDept(),
+    name: leaveUser.name, position: leaveUser.position||'', dept: leaveLineDept('휴가'), line: myLineKey('휴가'),
     contact: leaveUser.contact||'', type, start, end, days, reason, delegate,
     date: new Date().toISOString().split('T')[0], status:'확정',
     remain: laBal ? Math.round(((laBal.remaining || 0) - (type.indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : ''
   };
+  lineRemember('휴가', start, lastLeaveReqData.line);
   gasRunLeave('submitLeave', JSON.stringify({
     name: leaveUser.name, leaveType: type, startDate: start, endDate: end, days, reason, delegate: delegate, remain: lastLeaveReqData.remain, dept: lastLeaveReqData.dept
   }), function(res) {
@@ -5163,10 +5190,10 @@ function saveLeaveEdit(type, start, end, days, reason, delegate) {
   var isY = function(t) { return String(t || '').indexOf('연차') === 0; };
   var base = laBal ? (laBal.remaining || 0) + (isY(ed.type) ? (parseFloat(ed.days) || 0) : 0) : null;   // 원래 휴가를 돌려놓고 다시 뺌
   var remain = base === null ? '' : Math.round((base - (isY(type) ? (parseFloat(days) || 0) : 0)) * 1000) / 1000;
-  var dept = leaveLineDept();
+  var dept = leaveLineDept('휴가'), line = myLineKey('휴가'); lineRemember('휴가', start, line);
   gasRunLeave('updateLeaveRow', JSON.stringify({ row: ed.row, leaveType: type, startDate: start, endDate: end, days: days, reason: reason, delegate: delegate, remain: remain, dept: dept }), function(res) {
     if (!res || !res.ok) { showLeaveAlert('수정 실패: ' + esc((res && res.msg) || ''), 'warn', 'alert-area-leave-apply'); return; }
-    lastLeaveReqData = { name: leaveUser.name, position: leaveUser.position || '', dept: dept, contact: leaveUser.contact || '', type: type, start: start, end: end, days: days, reason: reason, delegate: delegate,
+    lastLeaveReqData = { name: leaveUser.name, position: leaveUser.position || '', dept: dept, line: line, contact: leaveUser.contact || '', type: type, start: start, end: end, days: days, reason: reason, delegate: delegate,
       date: new Date().toISOString().split('T')[0], status: '확정', remain: remain };
     if (ed.start !== start || ed.end !== end) {   // 캘린더: 예전 일정 지우고 새로
       calCall({ action: 'calDelete', key: leaveCalKey(leaveUser.name, ed.start, ed.end) });
@@ -5195,7 +5222,7 @@ function leavePreview() {
   if (!leaveUser || !document.getElementById('leave-pv')) return;
   var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
   var type = g('leave-type'), days = g('leave-days');
-  var d = { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept(), contact: leaveUser.contact || '', type: type, start: g('leave-start'), end: g('leave-end'),
+  var d = { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept('휴가'), line: myLineKey('휴가'), contact: leaveUser.contact || '', type: type, start: g('leave-start'), end: g('leave-end'),
     days: days, reason: leaveReasonFull(g('leave-reason'), type), delegate: (function(){ try { return getDelegate(); } catch (e) { return ''; } })(), date: new Date().toISOString().split('T')[0],
     remain: laBal ? Math.round(((laBal.remaining || 0) + (LEAVE_EDIT && String(LEAVE_EDIT.type).indexOf('연차') === 0 ? (parseFloat(LEAVE_EDIT.days) || 0) : 0) - (String(type).indexOf('연차') === 0 ? (parseFloat(days) || 0) : 0)) * 1000) / 1000 : '' };
   if (lastLeaveReqData) d = lastLeaveReqData;   // 신청한 뒤에는 신청한 내용 그대로
@@ -5236,7 +5263,7 @@ function leaveReqHTML(d) {   // 휴가신청서 모양 (출력·미리보기)
   var md = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[2] + '월 ' + m[3] + '일' : (v || ''); };
   var ymd = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : (v || ''); };
   var e = function(v) { return esc(v == null ? '' : String(v)); };
-  var cfg = getDeptConfig(d.dept);
+  var cfg = getDeptConfig(d.line || d.dept);   // 고른 결재라인(번호) → 없으면 부서
   var remain = (d.remain === 0 || d.remain) ? fmtDays(d.remain) : '';
   var css = '@page{size:A4 portrait;margin:18mm 16mm}*{box-sizing:border-box;margin:0;padding:0}body{font-family:"맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif;color:#000}'
     + '.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14mm}.title{flex:1;text-align:center;font-size:24pt;font-weight:800;letter-spacing:6px}'
@@ -6357,10 +6384,11 @@ function submitCompLeaveApply() {
   if (!date) { showLeaveAlert('사용 날짜를 선택하세요.','warn','alert-area-comp-apply'); return; }
   showLeaveAlert('신청 중...','info','alert-area-comp-apply');
   lastCompReqData = {
-    name: leaveUser.name, position: leaveUser.position||'', dept: leaveLineDept(), contact: leaveUser.contact||'',
+    name: leaveUser.name, position: leaveUser.position||'', dept: leaveLineDept('대체휴무'), line: myLineKey('대체휴무'), contact: leaveUser.contact||'',
     days: days, date: date, reason: reason, deputy: compDeputy(), submitDate: new Date().toISOString().split('T')[0],
     remain: compBal === null ? '' : Math.round((compBal - (parseFloat(days) || 0)) * 1000) / 1000
   };
+  lineRemember('대체휴무', date, lastCompReqData.line);
   gasRunLeave('submitCompLeave', JSON.stringify({name: leaveUser.name, days: Number(days), useDate: date, reason, deputy: compDeputy()}), function(res) {
     if (res.ok) {
       showLeaveAlert('✅ 대체휴무 신청이 완료되었습니다. 관리자 승인 후 사용 처리됩니다.','success','alert-area-comp-apply');
@@ -6385,7 +6413,7 @@ function resetCompForm() {
 }
 
 function compReqHTML(d) {   // 대체휴무도 휴가신청서와 같은 양식 (구분: 대체휴무, 잔여일수: 대체휴무 잔여)
-  return leaveReqHTML({ comp: true, name: d.name, position: d.position, dept: d.dept, contact: d.contact || (leaveUser && leaveUser.contact) || '', type: '대체휴무',
+  return leaveReqHTML({ comp: true, name: d.name, position: d.position, dept: d.dept, line: d.line, contact: d.contact || (leaveUser && leaveUser.contact) || '', type: '대체휴무',
     reason: d.reason, start: d.date, end: d.date, days: d.days, delegate: d.deputy, remain: d.remain, date: d.submitDate });
 }
 function printCompReq(dArg) {
@@ -6405,7 +6433,7 @@ function compPreview() {
   card.style.display = laCur === 'comp' ? '' : 'none';
   if (laCur !== 'comp') return;
   var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
-  var d = lastCompReqData || { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept(), contact: leaveUser.contact || '',
+  var d = lastCompReqData || { name: leaveUser.name, position: leaveUser.position || '', dept: leaveLineDept('대체휴무'), line: myLineKey('대체휴무'), contact: leaveUser.contact || '',
     remain: compBal === null ? '' : Math.round((compBal - (parseFloat(g('comp-apply-days')) || 0)) * 1000) / 1000, days: g('comp-apply-days'), date: g('comp-apply-date'), reason: g('comp-apply-reason'),
     deputy: (function(){ try { return compDeputy(); } catch (e) { return ''; } })(), submitDate: new Date().toISOString().split('T')[0] };
   try { pvDraw('comp-pv', compReqHTML(d)); } catch (e) {}
@@ -6838,6 +6866,7 @@ function submitTrip() {
     start: document.getElementById('trq-start').value, end: document.getElementById('trq-end').value,
     to: document.getElementById('trq-to').value.trim(), transport: document.getElementById('trq-transport').value,
     deputy: document.getElementById('trq-deputy').value, payment: pay, note: document.getElementById('trq-note').value.trim(), also: tripAlsoValue() };
+  lineRemember('출장', payload.start, myLineKey('출장'));
   gasRun('submitTripRequest', JSON.stringify(payload), function(res) {
     btn.disabled = false;
     if (res && res.ok) {
@@ -6880,7 +6909,7 @@ function tripReqHTML(it) {   // 출장신청서 모양 (휴가신청서와 같�
     + '.sig{font-size:8pt;color:#666;margin-left:6px}.to{text-align:right;font-size:17pt;font-weight:800;margin-top:10mm;letter-spacing:1px}';
   var html = '<html><head><meta charset="UTF-8"><title>출장신청서 ' + e(it.docNo) + '</title><style>' + css + '</style></head><body>'
     + '<div class="docno">NO. ' + e(it.docNo) + '</div>'
-    + '<div class="top"><div class="title">출 장 신 청 서</div>' + approvalBoxHTML(it.dept, '16mm') + '</div>'
+    + '<div class="top"><div class="title">출 장 신 청 서</div>' + approvalBoxHTML(it.line || tripLineFor(it), '16mm') + '</div>'
     + '<table class="f"><colgroup><col style="width:19%"><col style="width:31%"><col style="width:19%"><col style="width:31%"></colgroup><tbody>'
     + '<tr><td colspan="4" class="head">신 청 내 역</td></tr>'
     + '<tr><td class="th">성 명</td><td>' + e(it.name) + '</td><td class="th">직 위</td><td>' + e(it.position) + '</td></tr>'
@@ -7084,7 +7113,7 @@ function tripRepHTML(it) {
     + '.sig{font-size:8pt;color:#666;margin-left:6px}.to{text-align:right;font-size:17pt;font-weight:800;margin-top:9mm;letter-spacing:1px}';
   return '<html><head><meta charset="UTF-8"><title>출장복명서 ' + e(it.docNo) + '</title><style>' + css + '</style></head><body>'
     + '<div class="docno">NO. ' + e(it.docNo) + '</div>'
-    + '<div class="top"><div class="title">출 장 복 명 서</div>' + approvalBoxHTML(it.dept, '16mm') + '</div>'
+    + '<div class="top"><div class="title">출 장 복 명 서</div>' + approvalBoxHTML(it.line || tripLineFor(it), '16mm') + '</div>'
     + '<table class="f"><colgroup><col style="width:19%"><col style="width:31%"><col style="width:19%"><col style="width:31%"></colgroup><tbody>'
     + '<tr><td colspan="4" class="head">보 고 내 역</td></tr>'
     + '<tr><td class="th">성 명</td><td>' + e(it.name) + '</td><td class="th">직 위</td><td>' + e(it.position) + '</td></tr>'

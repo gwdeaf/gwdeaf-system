@@ -1121,7 +1121,7 @@ function buildCoopHtml(d, f, steps, as, minH) {
       <div style="display:flex;align-items:stretch;border-bottom:1px solid #000">
         <div style="flex:0 0 50mm;width:50mm;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #000;padding:2mm;text-align:center">${headHtml}</div>
         <div style="flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;font-size:24pt;font-weight:800;letter-spacing:2px;white-space:nowrap;border-right:1px solid #000">업무협조전</div>
-        <div style="flex:0 0 50mm;width:50mm"><table style="border-collapse:collapse;table-layout:fixed;width:calc(100% + 2px);margin:-1px"><colgroup><col style="width:20mm"><col></colgroup>${apRows}</table></div>
+        <div style="flex:0 0 50mm;width:50mm;display:flex"><table style="border-collapse:collapse;table-layout:fixed;width:calc(100% + 2px);height:calc(100% + 2px);margin:-1px"><colgroup><col style="width:20mm"><col></colgroup>${apRows}</table></div>
       </div>
       <div style="text-align:center;font-size:10.5pt;padding:1mm 2mm">${esc(addr)}</div>
       <div style="text-align:center;font-size:10.5pt;padding:0 2mm">${esc(tel)}</div>
@@ -1134,7 +1134,6 @@ function buildCoopHtml(d, f, steps, as, minH) {
     ${bodyHtml(lines)}
     <div style="flex:1;min-height:14mm"></div>
     <div style="display:flex;align-items:center;justify-content:center;gap:4mm;margin-bottom:2mm"><span style="font-size:22pt;font-weight:800">${esc(chief)}</span><span style="border:1px solid #000;padding:2mm 4mm;font-size:13pt">직인생략</span></div>
-    ${d.number ? `<div style="font-size:9pt;color:#555;text-align:right">${esc(d.number)}</div>` : ''}
   </div>`;
 }
 function buildDocHtml(d, f, steps, as, minH) {

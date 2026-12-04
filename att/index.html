@@ -1266,6 +1266,10 @@
   <div id="alert-area-trip"></div>
   <div class="card no-print" id="trip-form-card" style="display:none">
     <div class="card-title" id="trip-form-title" style="display:none">🚗 출장 신청서</div>
+    <div id="trq-line-box" style="display:none;margin-bottom:0.8rem;">
+      <label style="display:block;font-weight:600;margin-bottom:0.4rem;">결재라인 (부서) <span style="font-weight:400;color:#888;font-size:0.8rem">— 휴가 신청과 같은 선택이 쓰입니다</span></label>
+      <select id="trq-line" onchange="tripLineChanged()" style="width:100%"></select>
+    </div>
     <div class="form-grid tq1">
       <div class="form-group"><label>출장인</label><input type="text" id="trq-name" readonly style="width:100%;background:#f5f3ee;"></div>
       <div class="form-group"><label>직위</label><input type="text" id="trq-pos" readonly style="width:100%;background:#f5f3ee;"></div>
@@ -2351,7 +2355,10 @@ function isMySub(name, me) {   // 선임 확인 목록용: 서버(_supervisorMap
 function withGwiha(s) { s = String(s || '').trim(); return !s || /귀하$/.test(s) ? s : s + ' 귀하'; }
 function getDeptConfig(dept) {
   if (APPROVAL_CONFIG && APPROVAL_CONFIG.length > 0) {
-    var matched = APPROVAL_CONFIG.find(function(c) { return c.dept === dept; });
+    var dn = String(dept || '').replace(/\s/g, '');
+    var matched = APPROVAL_CONFIG.find(function(c) { return c.dept === dept; })
+      // 직원 부서 이름이 결재라인 부서 이름과 조금 달라도(예: '수어통역센터' ↔ '센터') 알아봄. 예전엔 못 찾으면 무조건 첫째(법인=지회장) 라인
+      || (dn ? APPROVAL_CONFIG.find(function(c) { var cd = String(c.dept || '').replace(/\s/g, ''); return cd && (dn.indexOf(cd) >= 0 || cd.indexOf(dn) >= 0); }) : null);
     var cfg = matched || APPROVAL_CONFIG[0];
     if (cfg) return { approvers: cfg.approvers || ['담당','팀장','부서장'], addressee: withGwiha(cfg.addressee) || '기관장 귀하' };
   }
@@ -4958,6 +4965,22 @@ function fillLeaveLine() {
 function leaveLineChanged() { try { localStorage.setItem(leaveLineKey(), document.getElementById('leave-line').value); } catch (e) {}
   // 고르자마자 미리보기에 반영 (휴가·시수·대체시수·대체휴무 모두 같은 결재라인)
   try { leavePreview(); } catch (e) {} try { sisuPreview(); } catch (e) {} try { compPreview(); } catch (e) {} try { altUsePreview(); } catch (e) {} }
+/* 출장 신청서 결재라인: 휴가 신청에서 고른 것과 같은 값(같은 저장 칸)을 씀. 예전엔 출장은 직원 부서로만 찾아서, 이름이 안 맞으면 지회장 라인으로 나왔음 */
+function fillTripLine() {
+  var box = document.getElementById('trq-line-box'), sel = document.getElementById('trq-line'); if (!box || !sel || !leaveUser) return;
+  var depts = []; (APPROVAL_CONFIG || []).forEach(function(c) { if (c.dept && depts.indexOf(c.dept) < 0) depts.push(c.dept); });
+  if (depts.length < 2) { box.style.display = 'none'; return; }
+  var saved = ''; try { saved = localStorage.getItem(leaveLineKey()) || ''; } catch (e) {}
+  var sd = String(leaveUser.dept || '').replace(/\s/g, ''), near = sd ? depts.filter(function(d) { var cd = d.replace(/\s/g, ''); return sd.indexOf(cd) >= 0 || cd.indexOf(sd) >= 0; })[0] : '';
+  var cur = [saved, leaveUser.dept, near].filter(function(x) { return x && depts.indexOf(x) >= 0; })[0] || depts[0];
+  sel.innerHTML = depts.map(function(d) { var c = getDeptConfig(d); return '<option value="' + esc(d) + '"' + (d === cur ? ' selected' : '') + '>' + esc(d) + ' — ' + esc((c.approvers || []).join(' → ')) + '</option>'; }).join('');
+  box.style.display = '';
+}
+function tripLineChanged() { var v = document.getElementById('trq-line').value; try { localStorage.setItem(leaveLineKey(), v); } catch (e) {}
+  var ls = document.getElementById('leave-line'); if (ls && [].some.call(ls.options, function(o){ return o.value === v; })) ls.value = v;
+  try { tripPreview(); } catch (e) {} }
+function tripLineDept() { var b = document.getElementById('trq-line-box'), s = document.getElementById('trq-line'); return b && b.style.display !== 'none' && s && s.value ? s.value : leaveLineDept(); }
+function tripLineFor(it) { return leaveUser && it && it.name === leaveUser.name ? tripLineDept() : (it && it.dept || ''); }   // 본인 출장이면 고른 결재라인
 // 결재란에 쓸 부서: 본인 문서면 위에서 고른 결재라인, 남의 문서(선임이 보는 것 등)면 그 문서의 부서
 function lineDeptFor(name, dept) { return leaveUser && name && name === leaveUser.name ? leaveLineDept() : (dept || ''); }
 function leaveLineDept() { var b = document.getElementById('leave-line-box'), s = document.getElementById('leave-line'); return b && b.style.display !== 'none' && s && s.value ? s.value : (leaveUser && leaveUser.dept || ''); }
@@ -5186,7 +5209,7 @@ function tripPreview() {
   var s = g('trq-start'), e = g('trq-end'), n = s && e ? Math.round((new Date(e + 'T00:00:00') - new Date(s + 'T00:00:00')) / 86400000) + 1 : 1;
   var pay = g('trq-pay') === '__etc' ? g('trq-pay-etc') : g('trq-pay');
   var it = { docNo: '(신청하면 번호)', name: g('trq-name') || leaveUser.name, position: g('trq-pos') || leaveUser.position || '', dept: leaveUser.dept || '', contact: g('trq-contact'),
-    passengers: (tripPassengers || []).slice(), purpose: g('trq-purpose'), start: s, end: e || s, days: n > 0 ? n : '', to: g('trq-to'), transport: g('trq-transport'),
+    line: tripLineDept(), passengers: (tripPassengers || []).slice(), purpose: g('trq-purpose'), start: s, end: e || s, days: n > 0 ? n : '', to: g('trq-to'), transport: g('trq-transport'),
     deputy: g('trq-deputy'), payment: pay, note: g('trq-note'), date: new Date().toISOString().split('T')[0] };
   try { pvDraw('trip-pv', tripReqHTML(it)); } catch (er) {}
 }
@@ -6726,6 +6749,7 @@ function openTripForm(it) {
     document.getElementById('trip-form-title').style.display = it ? '' : 'none';   // 새로 쓸 때는 제목 없이, 고칠 때만 '고치기' 표시
     var today = localDateStr(new Date());
     document.getElementById('trq-name').value = leaveUser.name;
+    fillTripLine();
     document.getElementById('trq-pos').value = leaveUser.position || '';
     document.getElementById('trq-contact').value = it ? it.contact : (leaveUser.contact || '');
     tripPassengers = it ? it.passengers.slice() : [];
@@ -6843,8 +6867,8 @@ function printTripReq(it) {
   w.document.write(tripReqHTML(it)); w.document.close(); w.focus();
   setTimeout(function() { w.print(); }, 600);
 }
-function tripReqHTML(it) {   // 출장신청서 모양 (휴가신청서와 같은 틀). 아래 수신처는 그 부서 결재설정(센터 · 법인)대로
-  var cfg = getDeptConfig(it.dept);
+function tripReqHTML(it) {   // 출장신청서 모양 (휴가신청서와 같은 틀). 결재란·수신처는 고른 결재라인(본인) / 그 문서 부서(남의 것)
+  var cfg = getDeptConfig(it.line || tripLineFor(it));
   var period = it.start === it.end ? tripKDate(it.start) + ' ( 1 일 )' : tripKDate(it.start) + ' ~ ' + tripKDate(it.end) + ' ( ' + it.days + ' 일 )';
   var ymd = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : (v || ''); };
   var e = function(v) { return esc(v == null ? '' : String(v)); };
@@ -7036,7 +7060,7 @@ function saveTripReportForm() {
 function printTripReportFrom(arr, row) { var it = arr.filter(function(x) { return x.row === row; })[0]; if (it) printTripReport(it); }
 // 출장복명서 모양: 출장신청서와 같은 틀. 여비지급명세서 줄은 출장 인원(출장인 + 동행자)만큼만
 function tripRepHTML(it) {
-  var rep = it.rep || {}, cfg = getDeptConfig(it.dept);
+  var rep = it.rep || {}, cfg = getDeptConfig(it.line || tripLineFor(it));
   var e = function(v) { return esc(v == null ? '' : String(v)); };
   var money = function(n) { return n ? Number(n).toLocaleString('ko-KR') : ''; };
   var ymd = function(v) { var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : (v || ''); };

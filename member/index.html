@@ -94,6 +94,7 @@ function setTab(id) { document.querySelectorAll('#topNav button[data-tab]').forE
 
 // ===== 회원관리 =====
 let ME = null, LIST = [];
+const FOUND_YEAR = 1982;   // 도협회 창립 연도 (1982.4.9) — 회비 내역은 이 해부터 고를 수 있음
 const STATUS = ['활동', '휴회', '탈퇴', '전출', '사망'];
 let MSORT = 'name';   // 명단 정렬: name(이름) / no(회원번호) / join(가입일)
 function noKey(v) { return String(v || '').replace(/\d+/g, d => d.padStart(10, '0')); }   // 회원번호 안의 숫자는 숫자 크기대로
@@ -197,7 +198,7 @@ async function loadFees(id) {
 }
 function feeTable(f, withName) {
   return `<div style="overflow-x:auto"><table class="t"><thead><tr><th>납부일</th>${withName ? '<th>이름</th>' : ''}<th>종류</th><th>연도</th><th>금액</th><th>방법</th><th>메모</th><th>상태</th>${ME.can_write ? '<th></th>' : ''}</tr></thead><tbody>${
-    f.map(x => `<tr><td>${esc(x.paid_date)}</td>${withName ? `<td>${esc(x.name)}</td>` : ''}<td>${esc(x.kind)}</td><td>${x.year}</td><td style="text-align:right">${won(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.note)}</td>
+    f.map(x => `<tr><td>${esc(x.paid_date)}</td>${withName ? `<td>${esc(x.name)}</td>` : ''}<td>${esc(x.kind)}</td><td>${x.year}</td><td>${won(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.note)}</td>
       <td><span class="badge ${x.status === '취소' ? 'cancel' : 'ok'}">${esc(x.status)}</span></td>${ME.can_write ? `<td>${x.status === '납부' ? `<button class="sub" style="padding:4px 8px;font-size:13px" onclick="cancelFee(${x.id},${withName ? 'null' : x.member_id})">취소</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 }
 async function addFee(id) {
@@ -235,7 +236,7 @@ async function saveMember(id) {
 // ---- 회비 내역 ----
 async function showFees(y) { const VT = vtok();
   setTab('fees'); msg(''); y = y || ME.year;
-  vw(VT).innerHTML = `<div class="tbar"><select id="feeY" onchange="showFees(this.value)">${[0, 1, 2, 3].map(i => { const v = ME.year - i; return `<option ${String(v) === String(y) ? 'selected' : ''} value="${v}">${v}년</option>`; }).join('')}</select></div><div id="feeBody"><p>불러오는 중…</p></div>`;
+  vw(VT).innerHTML = `<div class="tbar"><select id="feeY" onchange="showFees(this.value)">${Array.from({ length: Math.max(1, ME.year - FOUND_YEAR + 1) }, (_, i) => i).map(i => { const v = ME.year - i; return `<option ${String(v) === String(y) ? 'selected' : ''} value="${v}">${v}년</option>`; }).join('')}</select></div><div id="feeBody"><p>불러오는 중…</p></div>`;
   try {
     const f = await rpc('member_fee_list', { p_member: null, p_year: Number(y) });
     const ok = f.filter(x => x.status === '납부'), sum = k => ok.filter(x => !k || x.kind === k).reduce((a, x) => a + Number(x.amount), 0);
@@ -359,7 +360,7 @@ function xlkPrev(rows, cols, title) {
   return `<div style="margin:10px 0 6px">${title ? `<b>${esc(title)}</b> · ` : ''}<b>${rows.length}줄</b> 읽음 · <span style="color:#15803d;font-weight:700">저장할 줄 ${n.ok}</span> · <span style="color:#6b7280">건너뜀 ${n.skip}</span> · <span style="color:#b91c1c;font-weight:700">오류 ${n.err}</span></div>
     ${n.err ? '<div style="font-size:13px;color:#b91c1c;margin-bottom:6px">빨간 줄은 저장하지 않습니다. 엑셀에서 고친 뒤 다시 올리거나, 나머지만 먼저 저장하세요.</div>' : ''}
     <div style="overflow:auto;max-height:420px;border:1px solid #e5e7eb;border-radius:8px"><table style="border-collapse:collapse;width:100%"><thead><tr style="background:#f1f5f9;position:sticky;top:0"><th style="${td}">줄</th><th style="${td}">결과</th>${cols.map((c) => `<th style="${td};white-space:nowrap">${esc(c[0])}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r) => `<tr style="${r._st === 'err' ? 'background:#fef2f2' : r._st === 'skip' ? 'color:#9ca3af' : ''}"><td style="${td}">${r._row}</td><td style="${td};white-space:nowrap">${r._st === 'ok' ? '✅ 저장' : r._st === 'skip' ? '건너뜀' : '❌ 오류'}${r._why ? `<div style="font-size:12px;color:${r._st === 'err' ? '#b91c1c' : '#6b7280'};white-space:normal;min-width:120px">${esc(r._why)}</div>` : ''}</td>${cols.map((c) => `<td style="${td}">${esc(c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    <tbody>${rows.map((r) => `<tr style="${r._st === 'err' ? 'background:#fef2f2' : r._st === 'skip' ? 'color:#9ca3af' : ''}"><td style="${td}">${r._row}</td><td style="${td};white-space:nowrap">${r._st === 'ok' ? '☑ 저장 예정' : r._st === 'skip' ? '건너뜀' : '❌ 오류'}${r._why ? `<div style="font-size:12px;color:${r._st === 'err' ? '#b91c1c' : '#6b7280'};white-space:normal;min-width:120px">${esc(r._why)}</div>` : ''}</td>${cols.map((c) => `<td style="${td}">${esc(c[1](r))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 const xlkBad = (r, why) => { r._st = 'err'; r._why = (r._why ? r._why + ' · ' : '') + why; };
 // ---- 과거 자료 올리기 (회원명단·회비 엑셀) ----

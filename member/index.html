@@ -146,7 +146,7 @@ async function showMember(id) { const VT = vtok();
   const m = LIST.find(x => x.id === id); if (!m) return;
   msg('');
   const rows = [['회원번호', m.member_no], ['이름', m.name], ['생년월일', m.birth], ['성별', m.gender], ['연락처', m.phone], ['주소', m.address], ['구분', m.category], ['가입일', m.join_date], ['상태', m.status], ['탈퇴일', m.leave_date], ['비고', m.note]];
-  vw(VT).innerHTML = `<div class="card" style="cursor:default">${rows.map(r => `<div class="row"><span>${r[0]}</span><span>${esc(r[1] || '')}</span></div>`).join('')}
+  vw(VT).innerHTML = `<div class="card" style="cursor:default">${rows.map(r => `<div class="row" style="justify-content:flex-start"><span style="flex:0 0 6.5em">${r[0]}</span><span>${esc(r[1] || '')}</span></div>`).join('')}
     <div class="actions">${ME.can_write ? `<button onclick="editMember(${id})">수정</button>` : ''}<button class="sub" onclick="openPrint(${id}, 'cert')">🧾 회비 납부 증명서</button><button class="sub" onclick="openPrint(${id}, 'card')">🪪 회원관리카드</button><button class="sub" onclick="showList()">목록</button></div></div>
     <div class="card" style="cursor:default"><b>입회비·회비 납부</b>
     ${ME.can_write ? `<div class="grid2">
@@ -240,7 +240,7 @@ async function showFees(y) { const VT = vtok();
   try {
     const f = await rpc('member_fee_list', { p_member: null, p_year: Number(y) });
     const ok = f.filter(x => x.status === '납부'), sum = k => ok.filter(x => !k || x.kind === k).reduce((a, x) => a + Number(x.amount), 0);
-    $('feeBody').innerHTML = `<div class="card" style="cursor:default">합계 <b>${won(sum())}</b> · 입회비 ${won(sum('입회비'))} · 회비 ${won(sum('회비'))} · 기타 ${won(sum('기타'))}</div>` + (!f.length ? '<p>내역이 없습니다.</p>' : feeTable(f, true));
+    $('feeBody').innerHTML = `<div class="card" style="cursor:default">회원 <b>${new Set(ok.map(x => x.member_id || x.name)).size}명</b> (${ok.length}건) · 합계 <b>${won(sum())}</b> · 입회비 ${won(sum('입회비'))} · 회비 ${won(sum('회비'))} · 기타 ${won(sum('기타'))}</div>` + (!f.length ? '<p>내역이 없습니다.</p>' : feeTable(f, true));
   } catch (e) { $('feeBody').innerHTML = `<p>${esc(e.message)}</p>`; }
 }
 // ---- 회비 한꺼번에 입력: 회원 목록에서 체크만 하면 같은 금액·날짜로 한 번에 기록 ----
@@ -267,7 +267,7 @@ async function showFeeIn(y) { const VT = vtok();
       <select id="fiShow" onchange="fiDraw()"><option value="unpaid">안 낸 회원만</option><option value="all">모든 활동 회원</option></select>
       <label style="display:flex;align-items:center;gap:4px;margin:0;white-space:nowrap;flex:none"><input type="checkbox" id="fiAll" onchange="fiCheckAll(this.checked)" style="width:auto"> 보이는 회원 모두 선택</label></div>
     <div id="fiList"></div>
-    <div class="actions" style="position:sticky;bottom:0;background:#fff;padding:8px 0"><span id="fiSum" class="hint" style="flex:1"></span><button onclick="fiSave()">선택한 회원 납부 기록</button></div></div>`;
+    <div class="actions" style="position:sticky;bottom:0;background:#fff;padding:8px 0"><button onclick="fiSave()">선택한 회원 납부 기록</button><span id="fiSum" class="hint" style="flex:1"></span></div></div>`;
   fiDraw();
 }
 function fiDraw() {
@@ -278,7 +278,7 @@ function fiDraw() {
       const p = FI.paid[m.id];
       return `<tr><td><input type="checkbox" class="fiC" data-id="${m.id}" style="width:auto" onchange="fiCount()"></td><td class="fo">${esc(m.member_no || '')}</td><td><b>${esc(m.name)}</b></td><td class="fo">${esc(m.phone || '')}</td><td class="fo">${esc(m.category || '')}</td>
         <td><input type="number" class="fiA" data-id="${m.id}" value="${esc(amt)}" min="1" style="width:110px"></td>
-        <td>${p ? '✓ ' + p.map(x => won(x.amount) + ' (' + esc(String(x.paid_date).slice(5)) + ')').join(', ') : '<span class="hint">-</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
+        <td>${p ? '✓ ' + p.map(x => won(x.amount) + ' (' + esc(String(x.paid_date).slice(0, 4) === String(FI.y) ? String(x.paid_date).slice(5) : String(x.paid_date).slice(0, 10)) + ')').join(', ') : '<span class="hint">-</span>'}</td></tr>`; }).join('')}</tbody></table></div>`;
   fiCount();
 }
 function fiSyncAmt() { const v = $('fiAmt').value; document.querySelectorAll('.fiA').forEach(i => { i.value = v; }); fiCount(); }

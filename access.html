@@ -232,7 +232,7 @@ function staffForm(s, mgr){
        <div class="perm cols">${Object.keys(groups).map(sys=>`<div class="pg"><b>${SYS[sys]||sys}</b>${groups[sys].map(c=>{ const k = c.system+"."+c.perm;
          return `<label><input type="checkbox" class="e_pm" value="${k}" ${s.grants.includes(k)?"checked":""} ${c.system==="core"&&!mgr?"disabled":""}>${esc(permTxt(c.label))}</label>`; }).join("")}</div>`).join("")}</div></div>`;
   const attBox = attOn ? `
-      <div>${lb("역할")}<select id="e_arole"><option ${a.role!=="선임"?"selected":""}>일반</option><option ${a.role==="선임"?"selected":""}>선임</option></select></div>
+      <div>${lb("역할")}<select id="e_arole"><option ${a.role!=="선임"&&a.role!=="근로지원인"?"selected":""}>일반</option><option ${a.role==="선임"?"selected":""}>선임</option><option ${a.role==="근로지원인"?"selected":""}>근로지원인</option></select></div>
       <div>${lb("담당 선임 (시간외·대체휴무 승인자)")}<select id="e_asup"><option value="">(없음)</option>${seniors.map(n=>`<option ${n===a.supervisor?"selected":""}>${esc(n)}</option>`).join("")}</select></div>
       <div class="full" id="e_aleave_box" style="${s.hire_date?'display:none':''}">${lb("기본 연차 (일 · 입사일이 없는 직원만)")}<input id="e_aleave" inputmode="decimal" value="${esc(Number(a.annualLeave)?a.annualLeave:"")}" placeholder="예: 15"></div>
       <div class="full" id="e_aextra_box" style="${s.hire_date?'':'display:none'}">${lb("매년 가산 연차 (일 · 경력 인정 등으로 해마다 더 주는 날, 없으면 비움)")}<input id="e_aextra" inputmode="decimal" value="${esc(a.annualExtra||"")}" placeholder="예: 2" oninput="annHint()"></div>

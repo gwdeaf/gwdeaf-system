@@ -14,6 +14,19 @@
   nav { background: #fff; border-bottom: 1px solid #dde3ea; padding: 8px 12px; display: flex; gap: 6px; flex-wrap: wrap; }
   main { padding: 16px; max-width: 860px; margin: 0 auto; } main:has(#screenStats.on), main:has(#screenList.on), main:has(#screenSheet.on), main:has(#screenCSheet.on) { max-width: 1500px; }
   .screen { display: none; } .screen.on { display: block; }
+  /* PC 넓은 화면: 통역일지 쓰기 오른쪽에 내 기록 */
+  .wside { display: none; }
+  @media (min-width: 1200px) {
+    main:has(#screenWrite.on) { max-width: 1380px; }
+    #screenWrite.on { display: grid; grid-template-columns: minmax(0, 1fr) 430px; column-gap: 16px; align-items: start; }
+    #screenWrite > * { grid-column: 1; }
+    #screenWrite > .wside { display: block; grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; margin: 0; }
+  }
+  .wside .shd { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; } .wside .shd b { flex: 1; font-size: 14px; }
+  .wside .it { border-top: 1px solid #e5e9f0; padding: 8px 2px; font-size: 13px; } .wside .it.ed { background: #fff8e1; }
+  .wside .it .t1 { display: flex; gap: 6px; align-items: baseline; } .wside .it .t1 b { white-space: nowrap; } .wside .it .t1 span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wside .it .t2 { color: #667085; font-size: 12px; margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .wside .it .t3 { margin-top: 4px; display: flex; gap: 4px; }
   h2 { font-size: 18px; margin: 4px 0 12px; }
   .card { background: #fff; border: 1px solid #dde3ea; border-radius: 8px; padding: 16px; margin-bottom: 14px; }
   button { font: inherit; cursor: pointer; border: 1px solid #2f5bd6; background: #fff; color: #2f5bd6; border-radius: 6px; padding: 7px 12px; margin: 2px; }
@@ -128,6 +141,7 @@
   }
 </style>
 <link rel="stylesheet" href="/ui.css?v=1">
+<script src="/draft.js" defer></script>
 </head>
 <body>
 <header><h1>수어통역</h1><div class="who" id="whoText"></div></header>
@@ -188,18 +202,20 @@
     <div class="card"><b style="font-size:13px">⭐ 지금 입력한 내용을 즐겨찾기에 저장</b>
       <div><button onclick="savePreset(1)">1번에 저장</button><button onclick="savePreset(2)">2번에 저장</button><button onclick="savePreset(3)">3번에 저장</button></div>
       <div id="favMsg" class="msg"></div></div>
+    <aside class="card wside" id="wSide"><div class="shd"><button class="sm" onclick="sideMove(-1)" title="이전 달">◀</button><b id="sideTtl">내 기록</b><button class="sm" onclick="sideMove(1)" title="다음 달">▶</button></div><div id="sideBody" class="muted">불러오는 중…</div></aside>
   </section>
 
   <section id="screenSheet" class="screen">
     <h2>통역일지 · 시트 입력</h2>
     <div class="card">
       <div class="hint" style="margin:0 0 6px">한 줄에 통역 한 건씩 적고 맨 아래 <b>💾 한번에 저장</b>을 누르세요. 엑셀·구글 시트에서 여러 칸을 <b>복사</b>해 칸을 누르고 <b>Ctrl+V</b> 하면 그 칸부터 채워집니다.<br>
-        칸 순서는 통역 시트와 같아요: 날짜 · 시작 · 종료 · 구분 · 의뢰방법 · 의뢰자 · 장소 · 종류 · 방법 · 대상 · 농인 · 청인 · 내용. 날짜는 '11월 9일', '2026-11-09', '11/9' 모두 됩니다. 쓰던 내용은 이 기기에 임시로 남아요.</div>
+        칸 순서는 통역 시트와 같아요: 날짜 · 시작 · 종료 · 통역 · 의뢰방법 · 의뢰자 · 통역장소 · 통역종류 · 통역방법 · 통역대상 · 농인 · 청인 · 통역내용 · 통역사. 통역사 칸을 비우면 내 이름으로 저장돼요. 날짜는 '11월 9일', '2026-11-09', '11/9' 모두 됩니다. 쓰던 내용은 이 기기에 임시로 남아요.</div>
       <div class="row" style="align-items:flex-end">
         <div class="narrow"><label>연도 ('11월 9일'처럼 쓸 때)</label><input id="shYear" inputmode="numeric" style="width:90px"></div>
         <div style="flex:1;display:flex;gap:6px;flex-wrap:wrap"><button onclick="shAdd(1)">+ 줄 추가</button><button onclick="shAdd(10)">+ 10줄</button><button onclick="shClear()">모두 지우기</button></div>
       </div>
-      <div style="overflow-x:auto;margin-top:8px"><table class="sheet"><thead><tr><th>#</th><th>날짜</th><th>시작</th><th>종료</th><th>구분</th><th>의뢰방법</th><th>의뢰자</th><th>장소</th><th>종류</th><th>방법</th><th>대상</th><th>농인</th><th>청인</th><th>내용</th><th></th></tr></thead><tbody id="shBody"></tbody></table></div>
+      <div style="overflow-x:auto;margin-top:8px"><table class="sheet"><thead><tr><th>#</th><th>날짜</th><th>시작</th><th>종료</th><th>통역</th><th>의뢰방법</th><th>의뢰자</th><th>통역장소</th><th>통역종류</th><th>통역방법</th><th>통역대상</th><th>농인</th><th>청인</th><th>통역내용</th><th>통역사</th><th></th></tr></thead><tbody id="shBody"></tbody></table></div>
+      <datalist id="dl_names"></datalist>
       <datalist id="dl_type"><option>출장</option><option>내방</option><option>전화</option></datalist>
       <datalist id="dl_method"><option>내방</option><option>인터넷</option><option>문자</option><option>영상전화</option><option>전화</option><option>기타(문서)</option></datalist>
       <datalist id="dl_cat"><option>일상생활</option><option>행사</option><option>법률</option><option>교육</option><option>의료</option><option>방송</option><option>취업알선</option></datalist>
@@ -367,7 +383,7 @@ function sheetCellPrep(root) {
     if (i.dataset.prep) return; i.dataset.prep = '1';
     const k = SH_KIND[i.dataset.k];
     if (k) { i.setAttribute('inputmode', 'numeric'); i.placeholder = k === 'date' ? '11-09' : k === 'time' ? '09:30' : '0'; }
-    if (i.getAttribute('list')) { i.dataset.list = i.getAttribute('list'); i.removeAttribute('list'); i.autocomplete = 'off'; i.placeholder = '고르거나 입력'; }
+    if (i.getAttribute('list')) { i.dataset.list = i.getAttribute('list'); i.removeAttribute('list'); i.autocomplete = 'off'; i.placeholder = i.dataset.free ? (i.dataset.ph || '내 이름') : '고르거나 입력'; }
   });
 }
 document.addEventListener('input', (e) => {
@@ -378,7 +394,7 @@ document.addEventListener('input', (e) => {
 }, true);
 document.addEventListener('focusout', (e) => {
   const i = e.target; if (!i.closest || !i.closest('#shBody, #cshBody') || !i.dataset.k) return;
-  if (i.dataset.list) comboFix(i);
+  if (i.dataset.list && !i.dataset.free) comboFix(i);
   const k = SH_KIND[i.dataset.k];
   if (k === 'time' && i.value) i.value = shTime(i.value);
 });
@@ -499,7 +515,7 @@ function setTab(t) {
     loadStats(); return;
   }
   if (t === 'write') {
-    showScreen('screenWrite');
+    showScreen('screenWrite'); loadSide();
     if (!me.can_write) msg('writeMsg', '통역일지 입력 권한이 없습니다. 센터 담당자에게 요청하세요. (기록 조회는 가능)');
     return;
   }
@@ -972,12 +988,10 @@ async function loadList() {
   if (error) return msg('listMsg', errText(error));
   const all = tab === 'all';
   data = byName(data, 'interpreter_name'); LIST = data || [];
-  $('listHead').innerHTML = '<tr><th>날짜</th><th>시간</th>' + (all ? '<th>통역사</th>' : '') + '<th>구분</th><th>의뢰자</th><th>장소</th><th>종류</th><th>대상</th><th>인원(농/청)</th><th>내용</th><th>시트</th><th class="noprint">관리</th></tr>';
-  const st = { ok: ['ok', '기록됨'], skip: ['wait', '연결 안 됨'], error: ['err', '실패'], edited: ['wait', '시스템에서 고침'] };
+  $('listHead').innerHTML = '<tr><th>날짜</th><th>시간</th><th>통역</th><th>의뢰방법</th><th>의뢰자</th><th>통역장소</th><th>통역종류</th><th>통역방법</th><th>통역대상</th><th>농인</th><th>청인</th><th>통역내용</th><th>통역사</th><th class="noprint">관리</th></tr>';   // 통역 시트와 같은 순서
   $('listBody').innerHTML = (data || []).map((r) => {
-    const s = st[r.sheet_status] || ['wait', '대기'];
-    return `<tr><td>${esc(r.log_date)}</td><td>${esc(r.start_time)}~${esc(r.end_time)}</td>${all ? '<td>' + esc(r.interpreter_name) + '</td>' : ''}<td>${esc(r.type)}</td><td>${esc(r.client)}</td><td>${esc(r.location)}</td><td>${esc(r.category)}</td><td>${esc(r.target)}</td><td>${r.deaf_count}/${r.hearing_count}</td><td>${esc(r.content)}</td><td><span class="badge ${s[0]}">${s[1]}</span></td><td class="noprint" style="white-space:nowrap"><button class="sm" onclick="editLog('${r.id}')">수정</button> <button class="sm" onclick="delLog('${r.id}')">삭제</button></td></tr>`;
-  }).join('') || '<tr><td colspan="13" class="muted">기록이 없습니다.</td></tr>';
+    return `<tr><td>${esc(r.log_date)}</td><td>${esc(r.start_time)}~${esc(r.end_time)}</td><td>${esc(r.type)}</td><td>${esc(r.method)}</td><td>${esc(r.client)}</td><td>${esc(r.location)}</td><td>${esc(r.category)}</td><td>${esc(r.way)}</td><td>${esc(r.target)}</td><td>${r.deaf_count}</td><td>${r.hearing_count}</td><td>${esc(r.content)}</td><td>${esc(r.interpreter_name)}</td><td class="noprint" style="white-space:nowrap"><button class="sm" onclick="editLog('${r.id}')">수정</button> <button class="sm" onclick="delLog('${r.id}')">삭제</button></td></tr>`;
+  }).join('') || '<tr><td colspan="14" class="muted">기록이 없습니다.</td></tr>';
 }
 
 const FIELDS = ['startTime', 'endTime', 'type', 'method', 'client', 'location', 'category', 'way', 'target', 'deafCount', 'hearingCount', 'content'];
@@ -1011,13 +1025,42 @@ async function submitLog() {
     if (r.ok && !r.skipped) note = ' 구글 시트에도 기록했습니다.';
     else if (r.skipped) note = ' (구글 시트가 연결되지 않아 시스템에만 저장했습니다.)';
     else note = ' 단, 구글 시트 기록은 실패했습니다: ' + (r.msg || '');
-    msg('writeMsg', '저장 완료!' + note, r.ok !== false);
+    msg('writeMsg', '저장 완료!' + note, r.ok !== false); loadSide();
     ['client', 'location', 'content'].forEach((f) => { $(f).value = ''; });
     $('deafCount').value = 1; $('hearingCount').value = 0;
   } catch (e) { msg('writeMsg', errText(e)); }
   finally { $('saveBtn').disabled = false; }
 }
 
+// ===== PC 쓰기 화면 오른쪽: 내 기록 (달별, 고치기·복사해서 쓰기) =====
+let SIDE = [], SIDE_YM = '';
+function sideOn() { return window.matchMedia('(min-width: 1200px)').matches; }
+function sideMove(d) { const [y, m] = (SIDE_YM || today().slice(0, 7)).split('-').map(Number), t = new Date(y, m - 1 + d, 1); SIDE_YM = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); loadSide(); }
+async function loadSide() {
+  if (!sideOn() || !me) return;
+  if (!SIDE_YM) SIDE_YM = today().slice(0, 7);
+  const [y, m] = SIDE_YM.split('-').map(Number), last = new Date(y, m, 0).getDate();
+  $('sideTtl').textContent = `내 기록 · ${y}년 ${m}월`;
+  const { data, error } = await sb.rpc('interp_list', { p_from: SIDE_YM + '-01', p_to: SIDE_YM + '-' + String(last).padStart(2, '0'), p_all: false });
+  if (error) { $('sideBody').innerHTML = `<span class="err">${esc(errText(error))}</span>`; return; }
+  SIDE = data || [];
+  const wd = '일월화수목금토';
+  $('sideBody').innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px">${SIDE.length}건${SIDE.length ? ' · 농인 ' + SIDE.reduce((a, r) => a + (Number(r.deaf_count) || 0), 0) + '명' : ''}</div>` + (SIDE.map((r) => {
+    const d = new Date(r.log_date + 'T00:00:00');
+    return `<div class="it${EDIT_I === r.id ? ' ed' : ''}"><div class="t1"><b>${+r.log_date.slice(5, 7)}/${+r.log_date.slice(8, 10)}(${wd[d.getDay()]})</b><span>${esc(r.start_time)}~${esc(r.end_time)} · ${esc(r.client)}</span></div>`
+      + `<div class="t2">${esc([r.type, r.category, r.location].filter(Boolean).join(' · '))}${r.content ? ' — ' + esc(r.content) : ''}</div>`
+      + `<div class="t3"><button class="sm" onclick="editLog('${r.id}')">수정</button><button class="sm" title="이 기록 내용으로 새로 쓰기 (날짜는 오늘)" onclick="sideCopy('${r.id}')">복사해서 쓰기</button></div></div>`;
+  }).join('') || '<div class="muted" style="padding:10px 0">이 달 기록이 없습니다.</div>');
+}
+function sideCopy(id) {
+  const r = SIDE.find((x) => x.id === id); if (!r) return;
+  if (EDIT_I) endEdit();
+  const v = { startTime: r.start_time, endTime: r.end_time, type: r.type, method: r.method, client: r.client, location: r.location, category: r.category, way: r.way, target: r.target, deafCount: r.deaf_count, hearingCount: r.hearing_count, content: r.content };
+  FIELDS.forEach((f) => { if (v[f] != null) $(f).value = v[f]; });
+  $('date').value = today(); try { $('date').dispatchEvent(new Event('change')); } catch (e) {}
+  msg('writeMsg', '복사했습니다. 날짜·시간을 확인하고 저장하세요.', true); window.scrollTo(0, 0);
+}
+window.addEventListener('resize', () => { if (tab === 'write' && sideOn() && !SIDE_YM) loadSide(); });
 function drawFav() {
   $('favLoad').innerHTML = [1, 2, 3].map((n) => { const d = presets[n]; return `<button onclick="loadPreset(${n})" ${d ? '' : 'class="empty" title="비어 있음"'}>⭐ ${n}번${d ? ': ' + esc(d.client || d.location || '저장건') : ''}</button>`; }).join('');
 }
@@ -1071,12 +1114,10 @@ async function loadCList() {
   let { data, error } = await sb.rpc('counsel_list', { p_from: $('from').value || null, p_to: $('to').value || null, p_all: all });
   if (error) return msg('listMsg', errText(error));
   data = byName(data, 'counselor_name'); LIST = data || [];
-  $('listHead').innerHTML = '<tr><th>날짜</th><th>시간</th>' + (all ? '<th>상담자</th>' : '') + '<th>의뢰자</th><th>상담내용</th><th>장소</th><th>구분</th><th>상담구분</th><th>인원</th><th>종류</th><th>의뢰방법</th><th>대상</th><th>비고</th><th>시트</th><th class="noprint">관리</th></tr>';
-  const st = { ok: ['ok', '기록됨'], skip: ['wait', '연결 안 됨'], error: ['err', '실패'], edited: ['wait', '시스템에서 고침'] };
+  $('listHead').innerHTML = '<tr><th>날짜</th><th>시간</th>' + (all ? '<th>상담자</th>' : '') + '<th>의뢰자</th><th>상담내용</th><th>장소</th><th>구분</th><th>상담구분</th><th>인원</th><th>종류</th><th>의뢰방법</th><th>대상</th><th>비고</th><th class="noprint">관리</th></tr>';
   $('listBody').innerHTML = (data || []).map((r) => {
-    const s = st[r.sheet_status] || ['wait', '대기'];
-    return `<tr><td>${esc(r.log_date)}</td><td>${esc(r.log_time)}</td>${all ? '<td>' + esc(r.counselor_name) + '</td>' : ''}<td>${esc(r.client)}</td><td style="white-space:normal;min-width:180px">${esc(r.content)}</td><td>${esc(r.place)}</td><td>${esc(r.gubun)}</td><td>${esc(r.ctype)}</td><td>${r.people}</td><td>${esc(r.kind)}</td><td>${esc(r.method)}</td><td>${esc(r.target)}</td><td>${esc(r.note)}</td><td><span class="${s[0]}">${s[1]}</span></td><td class="noprint" style="white-space:nowrap"><button class="sm" onclick="editCLog('${r.id}')">수정</button> <button class="sm" onclick="delCLog('${r.id}')">삭제</button></td></tr>`;
-  }).join('') || `<tr><td colspan="15" class="muted">기록이 없습니다.</td></tr>`;
+    return `<tr><td>${esc(r.log_date)}</td><td>${esc(r.log_time)}</td>${all ? '<td>' + esc(r.counselor_name) + '</td>' : ''}<td>${esc(r.client)}</td><td style="white-space:normal;min-width:180px">${esc(r.content)}</td><td>${esc(r.place)}</td><td>${esc(r.gubun)}</td><td>${esc(r.ctype)}</td><td>${r.people}</td><td>${esc(r.kind)}</td><td>${esc(r.method)}</td><td>${esc(r.target)}</td><td>${esc(r.note)}</td><td class="noprint" style="white-space:nowrap"><button class="sm" onclick="editCLog('${r.id}')">수정</button> <button class="sm" onclick="delCLog('${r.id}')">삭제</button></td></tr>`;
+  }).join('') || `<tr><td colspan="14" class="muted">기록이 없습니다.</td></tr>`;
 }
 function drawCFav() {
   $('cfavLoad').innerHTML = [1, 2, 3].map((n) => { const d = cpresets[n]; return `<button onclick="loadCPreset(${n})" ${d ? '' : 'class="empty" title="비어 있음"'}>⭐ ${n}번${d ? ': ' + esc(d.client || d.place || '저장건') : ''}</button>`; }).join('');
@@ -1095,14 +1136,15 @@ async function saveCPreset(n) {
   cpresets[n] = d; drawCFav(); msg('cfavMsg', n + '번에 저장했습니다.', true);
 }
 // ============ 시트 입력 (여러 줄 한 번에) ============
-const SH_COLS = [['date', 92], ['startTime', 58], ['endTime', 58], ['type', 56, 'dl_type'], ['method', 80, 'dl_method'], ['client', 110], ['location', 110], ['category', 76, 'dl_cat'], ['way', 96, 'dl_way'], ['target', 68, 'dl_target'], ['deafCount', 46], ['hearingCount', 46], ['content', 260]];
+const SH_COLS = [['date', 92], ['startTime', 58], ['endTime', 58], ['type', 56, 'dl_type'], ['method', 80, 'dl_method'], ['client', 110], ['location', 110], ['category', 76, 'dl_cat'], ['way', 96, 'dl_way'], ['target', 68, 'dl_target'], ['deafCount', 46], ['hearingCount', 46], ['content', 260], ['interp', 80, 'dl_names']];
 const shKey = () => 'interp-sheet:' + (me && me.email);
 function shRowHtml(v) {
   v = v || {};
-  return `<tr><td class="n"></td>${SH_COLS.map((c) => `<td><input data-k="${c[0]}" style="width:${c[1]}px" ${c[2] ? `list="${c[2]}"` : ''} value="${esc(v[c[0]] || '')}"></td>`).join('')}<td class="n" style="white-space:nowrap"><button class="sm" title="이 줄 복사" onclick="shDup(this)">⧉</button> <button class="sm" title="이 줄 지우기" onclick="shDel(this)">✕</button></td></tr>`;
+  return `<tr><td class="n"></td>${SH_COLS.map((c) => `<td><input data-k="${c[0]}" style="width:${c[1]}px" ${c[2] ? `list="${c[2]}"` : ''} ${c[0] === 'interp' ? `data-free="1" data-ph="${esc(me ? me.name : '')}"` : ''} value="${esc(v[c[0]] || '')}"></td>`).join('')}<td class="n" style="white-space:nowrap"><button class="sm" title="이 줄 복사" onclick="shDup(this)">⧉</button> <button class="sm" title="이 줄 지우기" onclick="shDel(this)">✕</button></td></tr>`;
 }
 function shNum() { [...$('shBody').rows].forEach((r, i) => { r.cells[0].textContent = i + 1; }); const n = shRows().length; $('shCount').textContent = n ? `${n}줄 입력됨` : ''; }
 function shInit() {
+  loadNames().then(() => { const dl = $('dl_names'); if (dl && NAMES) dl.innerHTML = NAMES.map((n) => `<option value="${esc(n)}">`).join(''); }).catch(() => {});
   if (!$('shYear').value) $('shYear').value = new Date().getFullYear();
   if ($('shBody').rows.length) return;
   let saved = []; try { saved = JSON.parse(localStorage.getItem(shKey()) || '[]'); } catch (e) {}
@@ -1115,7 +1157,7 @@ function shDup(btn) { const tr = btn.closest('tr'), v = {}; tr.querySelectorAll(
 function shDel(btn) { btn.closest('tr').remove(); if (!$('shBody').rows.length) shAdd(1); shNum(); shKeep(); }
 function shClear() { if (!confirm('입력한 줄을 모두 지울까요?')) return; $('shBody').innerHTML = ''; shAdd(5); shKeep(); msg('shMsg', ''); }
 function shRaw() { return [...$('shBody').rows].map((tr) => { const v = {}; tr.querySelectorAll('input').forEach((i) => { v[i.dataset.k] = i.value.trim(); }); return v; }); }
-function shRows() { return shRaw().filter((v) => Object.values(v).some((x) => x)); }
+function shRows() { return shRaw().filter((v) => Object.keys(v).some((k) => k !== 'interp' && v[k])); }
 let shT = null;
 function shKeep() { clearTimeout(shT); shT = setTimeout(() => { try { localStorage.setItem(shKey(), JSON.stringify(shRows())); } catch (e) {} shNum(); }, 300); }
 document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#shBody')) shKeep(); });
@@ -1169,6 +1211,9 @@ async function shSave() {
     bad.forEach((n) => { if (filled[n - 1]) filled[n - 1].classList.add('bad'); });
     return msg('shMsg', '저장하지 않았습니다. 빨간 줄을 고쳐 주세요.\n' + errText(error));
   }
+  // 통역사 칸에 다른 사람 이름을 쓴 줄은 이름을 바꿔 둠 (시트에 적기 전에)
+  const nm = rows.map((v) => (v.interp && v.interp !== (me && me.name)) ? v.interp : '');
+  if (nm.some((x) => x)) { const r2 = await sb.rpc('interp_set_names', { p_ids: data.ids, p_names: nm }); if (r2.error) msg('shMsg', '통역사 이름을 바꾸지 못했습니다: ' + errText(r2.error)); }
   // 구글 시트(통역 탭)에도 한 줄씩 기록
   let ok = 0, skip = 0, fail = 0;
   for (let i = 0; i < data.ids.length; i++) {
@@ -1235,7 +1280,7 @@ async function cshSave() {
 // ============ 내 기록 수정 · 삭제 ============
 let EDIT_BACK = null;
 function editLog(id) {
-  const r = LIST.find((x) => x.id === id); if (!r) return;
+  const r = LIST.find((x) => x.id === id) || SIDE.find((x) => x.id === id); if (!r) return;
   EDIT_BACK = tab; setTab('write'); EDIT_I = id;
   const v = { startTime: r.start_time, endTime: r.end_time, type: r.type, method: r.method, client: r.client, location: r.location, category: r.category, way: r.way, target: r.target, deafCount: r.deaf_count, hearingCount: r.hearing_count, content: r.content };
   $('date').value = r.log_date; FIELDS.forEach((f) => { if (v[f] != null) $(f).value = v[f]; });
@@ -1243,7 +1288,7 @@ function editLog(id) {
   if (!$('cancelEdit')) $('saveBtn').insertAdjacentHTML('afterend', ' <button id="cancelEdit" onclick="endEdit()">고치기 취소</button>');
   msg('writeMsg', r.log_date + ' 기록을 고치는 중입니다' + (r.interpreter_name ? ' (통역사: ' + r.interpreter_name + ')' : '') + '.', true); window.scrollTo(0, 0);
 }
-function endEdit() { EDIT_I = null; $('saveBtn').textContent = '💾 통역일지 저장'; if ($('cancelEdit')) $('cancelEdit').remove(); ['client', 'location', 'content'].forEach((f) => { $(f).value = ''; }); $('date').value = today(); msg('writeMsg', ''); }
+function endEdit() { EDIT_I = null; if ($('sideBody')) loadSide(); $('saveBtn').textContent = '💾 통역일지 저장'; if ($('cancelEdit')) $('cancelEdit').remove(); ['client', 'location', 'content'].forEach((f) => { $(f).value = ''; }); $('date').value = today(); msg('writeMsg', ''); }
 async function delLog(id) {
   const r = LIST.find((x) => x.id === id); if (!r) return;
   if (!confirm(`${r.log_date} ${r.client} 통역 기록을 삭제할까요? 되돌릴 수 없습니다.\n(구글 시트에 이미 적힌 줄은 시트에서 따로 지워 주세요)`)) return;
@@ -1276,11 +1321,15 @@ function maskName(v) {
   if (!/^[가-힣]{2,3}$/.test(t) || ORG_WORDS.includes(t)) return t;
   return t.length === 2 ? t[0] + '*' : t[0] + '*' + t[2];
 }
+// 출력물 통역사 칸: 도협회 수어문화원 부서 직원·근로지원인은 '외부'
+let OUTS = null;
+async function loadOuts() { if (OUTS) return; try { const { data } = await sb.rpc('interp_outside_names'); OUTS = data || []; } catch (e) { OUTS = []; } }
+function outName(n) { n = String(n || '').trim(); return n && OUTS && OUTS.includes(n) ? '외부' : n; }
 function korDate(d) { const m = String(d || '').match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${+m[1]}월 ${+m[2]}일` : esc(d); }
 function interpSheet(rows) {
   const list = (rows || []).slice().sort((a, b) => (String(a.log_date) + String(a.start_time)).localeCompare(String(b.log_date) + String(b.start_time)));
   const n0 = (v) => (Number(v) ? Number(v) : '');
-  const body = list.map((r, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${korDate(r.log_date)}</td><td>${esc(r.start_time)}</td><td>${esc(r.end_time)}</td><td>${esc(r.type)}</td><td>${esc(r.method)}</td><td>${esc(maskName(r.client))}</td><td>${esc(r.location)}</td><td>${esc(r.category)}</td><td>${esc(r.way)}</td><td>${esc(r.target)}</td><td>${n0(r.deaf_count)}</td><td>${n0(r.hearing_count)}</td><td class="l">${esc(r.content)}</td><td>${esc(r.interpreter_name)}</td></tr>`).join('')
+  const body = list.map((r, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${korDate(r.log_date)}</td><td>${esc(r.start_time)}</td><td>${esc(r.end_time)}</td><td>${esc(r.type)}</td><td>${esc(r.method)}</td><td>${esc(maskName(r.client))}</td><td>${esc(r.location)}</td><td>${esc(r.category)}</td><td>${esc(r.way)}</td><td>${esc(r.target)}</td><td>${n0(r.deaf_count)}</td><td>${n0(r.hearing_count)}</td><td class="l">${esc(r.content)}</td><td>${esc(outName(r.interpreter_name))}</td></tr>`).join('')
     || '<tr><td colspan="15">기록이 없습니다.</td></tr>';
   return `<table class="pr-log"><thead><tr><th rowspan="2" style="width:3%">번호</th><th rowspan="2" style="width:7%">날짜</th><th rowspan="2" colspan="2" style="width:9%">시간</th><th rowspan="2" style="width:4%">통역</th><th rowspan="2" style="width:7%">의뢰방법</th><th rowspan="2" style="width:10%">의뢰자</th><th rowspan="2" style="width:9%">통역장소</th><th rowspan="2" style="width:6%">통역종류</th><th rowspan="2" style="width:8%">통역방법</th><th rowspan="2" style="width:6%">통역대상</th><th colspan="2" style="width:5%">인원</th><th rowspan="2">통역내용</th><th rowspan="2" style="width:6%">통역사</th></tr><tr><th>농인</th><th>청인</th></tr></thead><tbody>${body}</tbody></table>`;
 }
@@ -1292,6 +1341,7 @@ async function printMonth() {
   const who = $('q').value;
   $('prHead').innerHTML = `<h2 style="margin:0 0 6px">${esc(me.center_name || me.chapter_name)} ${isC(tab) ? '상담일지' : '통역일지'} · ${y}년 ${mo}월${who ? ' · ' + esc(who) : ''}</h2><div style="font-size:12px;margin-bottom:6px">${LIST.length}건 · 출력일 ${today()}</div>`;
   $('prSheet').innerHTML = '';
+  if (!isC(tab)) await loadOuts();
   if (!isC(tab)) {   // 통역일지: 종이 일지와 같은 표 (가로 A4, 날짜·시간 순, 개인 의뢰자 이름 가리기)
     $('prSheet').innerHTML = interpSheet(LIST);
     document.body.classList.add('pr-month');

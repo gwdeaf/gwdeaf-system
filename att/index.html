@@ -631,6 +631,7 @@
   .la-hist{margin-top:0;position:sticky;top:56px;max-height:calc(100vh - 80px);overflow:auto}
 }
 </style>
+<script src="/draft.js" defer></script>
 </head>
 <body>
 
@@ -4961,11 +4962,14 @@ function loadLeaveApplyInfo() {
 var LINE_KIND = { leave: '휴가', sisu: '시수', alt: '대체시수', comp: '대체휴무', trip: '출장' };
 function lineKey(c) { return c.id ? 'L' + c.id : c.dept; }
 function lineBasic(c) { return !c.name || c.name === '기본'; }
-function linesFor(kind) { return (APPROVAL_CONFIG || []).filter(function(c) { return c.dept && (lineBasic(c) || (c.kinds || []).indexOf(kind) >= 0); }); }
+/* 휴가·시수(병가 시수 포함)·대체시수·대체휴무는 한 묶음: 휴가 신청서에서 고른 결재라인을 모두 같이 씀 */
+var LEAVE_FAMILY = ['휴가', '시수', '대체시수', '대체휴무'];
+function lineGroup(kind) { return LEAVE_FAMILY.indexOf(kind || '휴가') >= 0 ? '휴가' : kind; }
+function linesFor(kind) { var ks = lineGroup(kind) === '휴가' ? LEAVE_FAMILY : [kind]; return (APPROVAL_CONFIG || []).filter(function(c) { return c.dept && (lineBasic(c) || (c.kinds || []).some(function(k) { return ks.indexOf(k) >= 0; })); }); }
 function lineLabel(c) { return (c.dept === '기본' ? '공통' : c.dept) + (lineBasic(c) ? ' · 기본' : ' · ' + c.name) + ' — ' + (c.approvers || []).join(' → '); }
 function lineObj(key) { return (APPROVAL_CONFIG || []).find(function(c) { return lineKey(c) === key; }) || null; }
 function lineDeptOf(key) { var c = lineObj(key); return c ? c.dept : (/^L\d+$/.test(String(key || '')) ? (leaveUser && leaveUser.dept || '') : (key || '')); }   // 기록에 넣을 부서 이름
-function leaveLineKey(kind) { return 'line:' + (leaveUser && leaveUser.name || '') + ':' + (kind || '휴가'); }
+function leaveLineKey(kind) { return 'line:' + (leaveUser && leaveUser.name || '') + ':' + lineGroup(kind || '휴가'); }
 function leaveLineKeyOld() { return 'leaveLine:' + (leaveUser && leaveUser.name || ''); }   // 예전(부서 이름 하나) 저장값
 // 그 업무에서 내가 쓸 결재라인: 저장한 것 → 예전 부서 선택 → 내 부서 기본(이름이 조금 달라도) → 첫째
 function myLineKey(kind) {
@@ -4986,7 +4990,7 @@ function fillLineSelect(boxId, selId, kind) {
   var cur = myLineKey(kind);
   sel.dataset.kind = kind;
   sel.innerHTML = list.map(function(c) { var k = lineKey(c); return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(lineLabel(c)) + '</option>'; }).join('');
-  var lab = box.querySelector('label'); if (lab) lab.innerHTML = '결재라인 <span style="font-weight:400;color:#888;font-size:0.8rem">— ' + esc(kind) + ' 신청서 · 고른 것은 다음에도 그대로 쓰입니다</span>';
+  var lab = box.querySelector('label'); if (lab) lab.innerHTML = '결재라인 <span style="font-weight:400;color:#888;font-size:0.8rem">— ' + esc(lineGroup(kind) === '휴가' ? '휴가·시수·대체시수·대체휴무 공통' : kind + ' 신청서') + ' · 고른 것은 다음에도 그대로 쓰입니다</span>';
   box.style.display = '';
 }
 function fillLeaveLine() {
@@ -6474,7 +6478,7 @@ function loadAnnualMgr() {
         + '<td><input type="text" value="'+esc(bal.note||'')+'" data-name="'+esc(s.name)+'" class="annual-note-input" placeholder="메모"></td></tr>';
     }).join('');
   }
-  gasRun('getAdminStaff', null, function(rows) { staff = Array.isArray(rows) ? rows : []; tryRender(); }, function(){ tryRender(); });
+  gasRun('getAdminStaff', null, function(rows) { staff = (Array.isArray(rows) ? rows : []).filter(function(r){ return String(r.role || '').trim() !== '근로지원인'; }); tryRender(); }, function(){ tryRender(); });   /* 근로지원인은 연차 관리 대상 아님 */
   gasRun('getAnnualAuto', JSON.stringify({year: Number(year)}), function(list) {
     if (Array.isArray(list)) list.forEach(function(r){ autoMap[r.name] = r; });
     tryRender();
@@ -6691,14 +6695,15 @@ document.addEventListener('DOMContentLoaded', function(){
 // ============================================================
 // 출장 신청 (직원: 신청·내역·인쇄 / 선임: 승인 / 관리자: 목록·문서번호 규칙)
 // ============================================================
-var tripMine = [], tripEditRow = 0, tripPassengers = [], tripCfg = { payOptions: [] }, tripStaffNames = [], tripCfgLoaded = false;
+var tripMine = [], tripEditRow = 0, tripPassengers = [], tripCfg = { payOptions: [] }, tripStaffNames = [], tripSuppNames = [], tripCfgLoaded = false;
 var admTripData = [], tripAdmCfg = null;
 function tripAlert(msg, type) { showLeaveAlert(msg, type || 'info', 'alert-area-trip'); }
 function tripLoadCfg(cb) {
   if (tripCfgLoaded) { cb(); return; }
   var left = 2; function done() { if (--left === 0) { tripCfgLoaded = true; cb(); } }
   gasRun('getTripFormConfig', JSON.stringify({ auth: myAuth() }), function(r) { if (r && r.ok) tripCfg = r; done(); }, function() { done(); });
-  gasRun('getStaffNames', null, function(l) { tripStaffNames = Array.isArray(l) ? l : []; done(); }, function() { done(); });
+  var oldNames = function() { gasRun('getStaffNames', null, function(l) { tripStaffNames = Array.isArray(l) ? l : []; done(); }, function() { done(); }); };
+  gasRun('getTripPeople', null, function(r) { if (r && r.ok) { tripStaffNames = r.staff || []; tripSuppNames = r.supp || []; done(); } else oldNames(); }, oldNames);   /* 동행자: 직원 + 근로지원인 */
 }
 // 출장 신청 / 출장 내역 화면 (왼쪽 메뉴에서 따로 들어옴)
 var TRIP_MODE = '';
@@ -6782,7 +6787,7 @@ function openTripForm(it) {
     document.getElementById('trq-contact').value = it ? it.contact : (leaveUser.contact || '');
     tripPassengers = it ? it.passengers.slice() : [];
     var others = tripStaffNames.filter(function(n) { return n !== leaveUser.name; });
-    document.getElementById('trq-pass-sel').innerHTML = tripOptHTML(others, '', '직원 선택');
+    document.getElementById('trq-pass-sel').innerHTML = tripOptHTML(others, '', '직원 선택') + (tripSuppNames.length ? '<optgroup label="근로지원인">' + tripSuppNames.filter(function(n) { return n !== leaveUser.name; }).map(function(n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('') + '</optgroup>' : '');
     document.getElementById('trq-deputy').innerHTML = tripOptHTML(others, it ? it.deputy : '', '선택 안 함');
     if (it && it.deputy && others.indexOf(it.deputy) < 0) document.getElementById('trq-deputy').innerHTML += '<option selected>' + esc(it.deputy) + '</option>';
     var pays = (tripCfg.payOptions || []).slice();

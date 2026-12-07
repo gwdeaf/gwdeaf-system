@@ -227,7 +227,7 @@ function showLocalDraftStatus() {
 }
 
 function saveLocalDraft() {
-  if (activeAccountAtLoad === 'guest' || !draft.date) return;
+  if (!draft.date) return;   // 통합 시스템은 계정 키가 'guest'로 잡혀도 자동 임시 보관 (예전엔 여기서 멈춰 작성 내용이 사라졌음)
   const snapshot = {
     entry: {...draft, author: $('entryAuthor').value, dept: $('entryDept').value},
     detail: $('taskDetail').value,
@@ -260,6 +260,7 @@ function restoreLocalDraft(date) {
     return false;
   }
   if (saved?.entry?.date !== date || !Array.isArray(saved.entry.tasks)) return false;
+  if (window.WL_ME && WL_ME.name && saved.entry.author && saved.entry.author !== WL_ME.name) return false;   // 같은 컴퓨터를 쓰는 다른 직원의 임시 내용은 불러오지 않음
   draft = {...saved.entry, id: activeId};
   editingTaskId = draft.tasks.some(task => task.id === saved.editingTaskId) ? saved.editingTaskId : null;
   $('addTaskBtn').textContent = editingTaskId ? '✓ 변경 저장' : '＋ 계획 추가';

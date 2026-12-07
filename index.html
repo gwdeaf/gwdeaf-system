@@ -546,13 +546,18 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
     html.ndh #view-home #todaycard{grid-column:2;grid-row:1;height:100%}
     html.ndh #view-home #card-att{grid-column:3;grid-row:1;align-self:start}
     html.ndh #view-home #card-att .ndarw{display:none}
-    /* 오늘의 현황 → 가운데 일정 아래, 뉴스 통역(도협회만) → 내 근태 아래 */
-    html.ndh #view-home .grid{grid-template-rows:auto minmax(0,1fr) auto}
-    html.ndh #view-home .col:first-child{display:contents}
-    html.ndh #view-home #card-notice{grid-column:1;grid-row:1 / 4;min-height:0}
-    html.ndh #view-home #todaycard{grid-column:2;grid-row:1 / 3;height:auto;min-height:0}
-    html.ndh #view-home #card-board{grid-column:2;grid-row:3;align-self:end;max-height:42vh}
-    html.ndh #view-home #newscard{grid-column:3;grid-row:2;align-self:start;max-height:100%}
+    /* 오늘의 현황 → 가운데 일정 아래(#ndw2), 뉴스 통역(도협회만) → 내 근태 아래(#ndw3) — 화면 스크립트가 카드를 옮김 */
+    html.ndh #view-home .ndw{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+    html.ndh #view-home #ndw2{grid-column:2;grid-row:1}
+    html.ndh #view-home #ndw3{grid-column:3;grid-row:1}
+    html.ndh #view-home .ndw > .card:not(.hide){display:flex;flex-direction:column;min-height:0}
+    html.ndh #view-home .ndw > .card > .ctitle{flex:none}
+    html.ndh #view-home .ndw > .card > div:last-child{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+    html.ndh #view-home #ndw2 > #todaycard{flex:1 1 0;height:auto;grid-column:auto;grid-row:auto}
+    html.ndh #view-home #ndw2 > #card-board{flex:none;max-height:42%}
+    html.ndh #view-home #ndw3 > #card-att{flex:none;max-height:none;grid-column:auto;grid-row:auto;align-self:auto}
+    html.ndh #view-home #ndw3 > #newscard{flex:0 1 auto}
+    html.ndh #view-home #ndw3 > #newscard.fold{flex:none}
   }
   html.ndh.dense body{font-size:14px}
   html.ndh.dense #view-home .card{padding:10px 12px}
@@ -1811,8 +1816,27 @@ function ndAcc(){   // 왼쪽 열에서 펼쳐 둔 카드 (하나만)
   var v = ndLs('gw-acc'), vis = ND_LEFT.filter(function(id){ var c = $(id); return c && !c.classList.contains('hide'); });
   return vis.indexOf(v) >= 0 ? v : (vis[0] || '');
 }
+// 넓은 화면(3칸): 오늘의 현황은 일정 아래, 뉴스 통역은 내 근태 아래로 옮김 / 좁아지면 원래 자리로
+function ndPlace(wide){
+  var g = document.querySelector('#view-home .grid'); if (!g) return;
+  var cols = g.querySelectorAll(':scope > .col'), c1 = cols[0], c2 = cols[1];
+  var nt = $('card-notice'), bd = $('card-board'), nw = $('newscard'), tc = $('todaycard'), at = $('card-att'), cc = $('calcard');
+  if (!c1 || !c2 || !bd || !nw || !tc || !at) return;
+  var w2 = $('ndw2'), w3 = $('ndw3');
+  if (wide) {
+    if (!w2) { w2 = document.createElement('div'); w2.id = 'ndw2'; w2.className = 'ndw'; g.appendChild(w2); }
+    if (!w3) { w3 = document.createElement('div'); w3.id = 'ndw3'; w3.className = 'ndw'; g.appendChild(w3); }
+    if (tc.parentNode !== w2) { w2.appendChild(tc); w2.appendChild(bd); }
+    if (at.parentNode !== w3) { w3.appendChild(at); w3.appendChild(nw); }
+  } else if (w2 || w3) {
+    c1.appendChild(bd); c1.appendChild(nw);
+    c2.insertBefore(at, cc || null); c2.insertBefore(tc, at);
+    if (w2) w2.remove(); if (w3) w3.remove();
+  }
+}
 function ndCards(){
-  var on = window.innerWidth > 860, acc = ndAcc();
+  var on = window.innerWidth > 860, wide = on && window.innerWidth >= 1600;
+  ndPlace(wide);
   ND_CARDS.forEach(function(id){
     var c = $(id); if (!c) return;
     var t = c.querySelector('.ctitle'), lab = t && t.firstElementChild;
@@ -1821,13 +1845,13 @@ function ndCards(){
       lab.insertAdjacentHTML('beforeend', '<span class="ndsum"></span>');
       t.addEventListener('click', function(e){
         if (window.innerWidth <= 860 || (e.target.closest && e.target.closest('button,a,select,input'))) return;
-        if (ND_LEFT.indexOf(id) >= 0) { ndLs('gw-acc', id); ndCards(); }
-        else if (id === 'card-att') { ndLs('gw-att-open', c.classList.contains('fold') ? '1' : null); ndCards(); }
+        if (id === 'card-board' || id === 'newscard') { ndLs('gw-open-' + id, c.classList.contains('fold') ? '1' : null); ndCards(); }   // 오늘의 현황·뉴스 통역은 따로따로 열고 닫음 (공지사항은 늘 열림)
+        else if (id === 'card-att' && !(window.innerWidth >= 1600)) { ndLs('gw-att-open', c.classList.contains('fold') ? '1' : null); ndCards(); }
       });
     }
     var fold = false;
-    if (on && ND_LEFT.indexOf(id) >= 0) fold = id !== acc;
-    if (on && id === 'card-att') fold = ndLs('gw-att-open') !== '1' && window.innerWidth < 1600;
+    if (on && (id === 'card-board' || id === 'newscard')) fold = ndLs('gw-open-' + id) !== '1';
+    if (on && id === 'card-att') fold = ndLs('gw-att-open') !== '1' && !wide;
     c.classList.toggle('fold', fold);
     var sm = c.querySelector('.ndsum'); if (sm) sm.textContent = ndSum(id);
   });

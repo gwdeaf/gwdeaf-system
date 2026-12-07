@@ -808,7 +808,7 @@ function kidHtml(kind, adm, tab, label){
 }
 function topHtml(id, ic, label, call){ return '<a class="top" data-id="' + id + '" data-lb="' + esc(label) + '" onclick="' + call + '"><span class="ic">' + ic + '</span>' + esc(label) + '</a>'; }
 function grpHtml(ic, label){ return '<div class="grp"><span class="ic">' + ic + '</span>' + esc(label) + '</div>'; }
-function isSupp(){ return !!(ATT && ATT.staff && ATT.staff.role === '근로지원인'); }   // 근로지원인: 근태 메뉴·출퇴근·내 근태 숨김
+function isSupp(){ return !!(ATT && ATT.staff && (ATT.staff.role === '근로지원인' || String(ATT.staff.position || '').trim() === '근로지원인' || String((ME && ME.position) || '').trim() === '근로지원인')); }   // 근로지원인: 근태 메뉴·출퇴근·내 근태 숨김
 function renderNav(){
   var h = topHtml('notice:s:', '📢', '공지사항', 'goNotice()').replace('</a>', '<span class="nbadge hide" id="nt-badge"></span></a>');   // 홈 공지사항으로 바로
   h += topHtml('inq:s:', '💬', '문의함', "go('inq')").replace('</a>', '<span class="nbadge hide" id="inq-badge"></span></a>');

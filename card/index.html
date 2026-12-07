@@ -55,7 +55,7 @@ details{margin-top:10px;font-size:14px;color:#555}
 .bcard.t-vert .org span{position:relative;left:50%;transform:translateX(-50%) scale(var(--org-scale,1));transform-origin:center}
 .bcard .line{font-size:14px;margin-top:6px;word-break:break-all}
 .photo{display:block;width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb}
-#f_logoPreview{object-fit:contain}
+#f_logoPreview,#f_logo2Preview{object-fit:contain}
 .bcard .info{flex:1;min-width:0}
 .bcard{--logo-size:56px}
 .bcard .logo{position:absolute;top:18px;right:18px;width:var(--logo-size);height:var(--logo-size);object-fit:contain}
@@ -67,6 +67,9 @@ details{margin-top:10px;font-size:14px;color:#555}
 .bcard.t-vert .row{flex-direction:column;text-align:center}
 .bcard.t-vert .ph{width:84px;height:84px}
 .bcard.t-vert.has-logo .row{padding:calc(var(--logo-size) + 8px) 0 0}
+.bcard .logos{display:flex;gap:10px;align-items:center;margin-bottom:12px}.bcard .logos img{height:var(--logo-size);max-width:45%;object-fit:contain}
+.bcard.t-vert .logos{justify-content:center}
+.bcard .line .lb{display:inline-block;min-width:1.6em;opacity:.85}.bcard.t-white .line .lb{color:#2563eb}.bcard .line.addr{font-size:12.5px;opacity:.9}
 .tplrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tplbtn[aria-pressed="true"]{background:#eaf1ff;border-color:#2563eb;color:#1d4ed8}
 .draft-preview{margin-top:14px}
@@ -185,6 +188,12 @@ body.embed .wrap{padding-top:8px}body.embed h1{display:none}
       <input type="tel" id="f_phone" placeholder="010-0000-0000">
       <label for="f_email">이메일</label>
       <input type="email" id="f_email">
+      <label for="f_office">사무실 전화 (선택)</label>
+      <input type="tel" id="f_office" placeholder="033-000-0000">
+      <label for="f_fax">팩스 (선택)</label>
+      <input type="tel" id="f_fax" placeholder="033-000-0000">
+      <label for="f_address">주소 (선택)</label>
+      <input type="text" id="f_address" maxlength="300" placeholder="예) 강원특별자치도 춘천시 …">
       <div role="group" aria-labelledby="templateLabel">
         <label id="templateLabel">명함 디자인</label>
         <div class="tplrow">
@@ -203,10 +212,17 @@ body.embed .wrap{padding-top:8px}body.embed h1{display:none}
           </div>
         </div>
         <div class="asset-option">
-          <button class="btn gray" id="btnPickLogo">로고 선택</button>
+          <button class="btn gray" id="btnPickLogo">로고 1 선택</button>
           <div class="asset-current">
             <img id="f_logoPreview" class="photo hidden" alt="기관 로고 미리보기">
-            <button class="btn gray hidden" id="btnRemoveLogo">로고 제거</button>
+            <button class="btn gray hidden" id="btnRemoveLogo">로고 1 제거</button>
+          </div>
+        </div>
+        <div class="asset-option">
+          <button class="btn gray" id="btnPickLogo2">로고 2 선택 (선택)</button>
+          <div class="asset-current">
+            <img id="f_logo2Preview" class="photo hidden" alt="두 번째 로고 미리보기">
+            <button class="btn gray hidden" id="btnRemoveLogo2">로고 2 제거</button>
           </div>
         </div>
       </div>
@@ -228,6 +244,7 @@ body.embed .wrap{padding-top:8px}body.embed h1{display:none}
 <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="photoInput" accept="image/*" class="hidden">
 <input type="file" id="logoInput" accept="image/*" class="hidden">
+<input type="file" id="logo2Input" accept="image/*" class="hidden">
 
 <script>
 const transparentArtworkCache = new Map();
@@ -339,13 +356,14 @@ const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsIn
 const sb = supabase.createClient(SB_URL, SB_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
 const EMBED = new URLSearchParams(location.search).get('embed') === '1';
 if (EMBED) document.body.classList.add('embed');
-let UID = '', ME = null, loadedPhoto = '', loadedLogo = '';
+let UID = '', ME = null, loadedPhoto = '', loadedLogo = '', loadedLogo2 = '';
 const $ = id => document.getElementById(id);
-const FIELDS = ['name', 'title', 'company', 'department', 'orgEn', 'phone', 'email'];
+const FIELDS = ['name', 'title', 'company', 'department', 'orgEn', 'phone', 'email', 'office', 'fax', 'address'];
 const DEFAULT_ORG = 'Gangwon Sign Language Culture Center';
 let myCard = loadCard({});
 let pendingPhoto = myCard.photo || '';
 let pendingLogo = myCard.logo || '';
+let pendingLogo2 = myCard.logo2 || '';
 let pendingTpl = myCard.template;
 let scanAttempt = 0;
 let ocrScript;
@@ -395,22 +413,25 @@ async function syncAsset(kind, dataUrl, loaded, oldPath) {
   const blob = await (await fetch(dataUrl)).blob();
   await remove();
   const { error } = await sb.storage.from('card-assets').upload(path, blob, { contentType: isPng ? 'image/png' : 'image/jpeg', upsert: true });
-  if (error) throw new Error((kind === 'photo' ? '사진' : '로고') + ' 올리기 실패 - ' + error.message);
+  if (error) throw new Error((kind === 'photo' ? '사진' : kind === 'logo2' ? '로고 2' : '로고') + ' 올리기 실패 - ' + error.message);
   return path;
 }
 async function saveCard(c) {
-  const { data: old } = await sb.from('business_cards').select('photo_path,logo_path').eq('user_id', UID).maybeSingle();
+  const { data: old } = await sb.from('business_cards').select('photo_path,logo_path,logo2_path').eq('user_id', UID).maybeSingle();
   const photoPath = await syncAsset('photo', hasCardPhoto(c) ? c.photo : '', loadedPhoto, old && old.photo_path);
   const logoPath = await syncAsset('logo', hasCardLogo(c) ? c.logo : '', loadedLogo, old && old.logo_path);
+  const logo2Path = await syncAsset('logo2', hasCardLogo({ logo: c.logo2 }) ? c.logo2 : '', loadedLogo2, old && old.logo2_path);
   const row = {
     user_id: UID, name: c.name, title: c.title || null, company: c.company || null, department: c.department || null,
     org_en: c.orgEn || null, phone: c.phone, email: c.email || null, template: getTemplate(c.template),
-    photo_path: photoPath, logo_path: logoPath, updated_at: new Date().toISOString()
+    office_phone: c.office || null, fax: c.fax || null, address: c.address || null,
+    photo_path: photoPath, logo_path: logoPath, logo2_path: logo2Path, updated_at: new Date().toISOString()
   };
   const { error } = await sb.from('business_cards').upsert(row, { onConflict: 'user_id' });
   if (error) throw new Error(error.message);
   loadedPhoto = hasCardPhoto(c) ? c.photo : '';
   loadedLogo = hasCardLogo(c) ? c.logo : '';
+  loadedLogo2 = hasCardLogo({ logo: c.logo2 }) ? c.logo2 : '';
 }
 function gate(html) {
   $('gate').innerHTML = html;
@@ -429,16 +450,17 @@ async function boot() {
   const { data: row, error } = await sb.from('business_cards').select('*').eq('user_id', UID).maybeSingle();
   if (error) { gate('명함을 불러오지 못했어요.<br>' + esc(error.message)); return; }
   if (row) {
-    const [photo, logo] = await Promise.all([downloadAsset(row.photo_path), downloadAsset(row.logo_path)]);
-    loadedPhoto = photo; loadedLogo = logo;
+    const [photo, logo, logo2] = await Promise.all([downloadAsset(row.photo_path), downloadAsset(row.logo_path), downloadAsset(row.logo2_path)]);
+    loadedPhoto = photo; loadedLogo = logo; loadedLogo2 = logo2;
     myCard = loadCard({ name: row.name, title: row.title || '', company: row.company || '', department: row.department || '',
-      orgEn: row.org_en == null ? '' : row.org_en, phone: row.phone, email: row.email || '', template: row.template, photo, logo });
+      orgEn: row.org_en == null ? '' : row.org_en, phone: row.phone, email: row.email || '', template: row.template, photo, logo, logo2,
+      office: row.office_phone || '', fax: row.fax || '', address: row.address || '' });
   } else {
     // 처음: 직원 정보로 미리 채워 둠 (저장 전까지는 없는 명함)
     myCard = loadCard({ name: '', title: ME.position || '', company: ME.chapter_name || '', department: ME.dept || '', email: ME.email || '' });
     myCard.draftName = ME.name || '';
   }
-  pendingPhoto = myCard.photo || ''; pendingLogo = myCard.logo || ''; pendingTpl = myCard.template;
+  pendingPhoto = myCard.photo || ''; pendingLogo = myCard.logo || ''; pendingLogo2 = myCard.logo2 || ''; pendingTpl = myCard.template;
   $('gate').classList.add('hidden');
   renderMy();
   show('home');
@@ -463,7 +485,10 @@ function buildMessage(c) {
   if (c.name) lines.push('[명함] ' + [c.name, c.title].filter(Boolean).join(' '));
   lines.push(...organizationLines(c).map(line => line.text));
   if (c.phone) lines.push('☎ ' + c.phone);
+  if (c.office) lines.push('사무실 ' + c.office);
+  if (c.fax) lines.push('팩스 ' + c.fax);
   if (c.email) lines.push('✉ ' + c.email);
+  if (c.address) lines.push(c.address);
   if (c.orgEn) lines.push(c.orgEn);
   return lines.join('\n');
 }
@@ -487,18 +512,18 @@ function hasCardLogo(card) {
 function cardHtml(c) {
   const photo = hasCardPhoto(c) ? '<img class="ph" src="' + c.photo + '" alt="">' : '';
   const template = getTemplate(c.template);
-  const logo = hasCardLogo(c) ? '<img class="logo" src="' + c.logo + '" alt="기관 로고">' : '';
+  const logos = [c.logo, c.logo2].filter(src => hasCardLogo({ logo: src }));
+  const logo = logos.length ? '<div class="logos">' + logos.map(src => '<img src="' + src + '" alt="기관 로고">').join('') + '</div>' : '';
+  const contacts = cardContacts(c).map(r => '<div class="line"><b class="lb">' + r[0] + '</b> ' + esc(r[1]) + '</div>').join('');
   const info = '<div class="info">' +
     '<div class="nm"><span class="nm-row"><span>' + esc(c.name) + '</span>' +
     (c.title ? '<span class="tt">' + esc(c.title) + '</span>' : '') + '</span></div>' +
     organizationLines(c).map(line => '<div class="co ' + line.kind + '">' + esc(line.text) + '</div>').join('') +
-    (c.phone ? '<div class="line">☎ ' + esc(c.phone) + '</div>' : '') +
-    (c.email ? '<div class="line">✉ ' + esc(c.email) + '</div>' : '') +
+    contacts + (c.address ? '<div class="line addr">' + esc(c.address) + '</div>' : '') +
     '</div>';
   const org = c.orgEn ? '<div class="org" lang="en"><span>' + esc(c.orgEn) + '</span></div>' : '';
   const classes = template === 'white-vert' ? 't-white t-vert' : 't-' + template;
-  return '<div class="bcard ' + classes + (logo ? ' has-logo' : '') + '">' +
-    logo + '<div class="row">' + photo + info + '</div>' + org + '</div>';
+  return '<div class="bcard ' + classes + '">' + logo + '<div class="row">' + photo + info + '</div>' + org + '</div>';
 }
 function renderMy() {
   const has = myCard.name && myCard.phone;
@@ -554,7 +579,7 @@ async function renderLandscapePreview(container, card, white) {
 function styleLandscapePreview(canvas, card, white) {
   canvas.className = 'landscape-preview' + (white ? ' white' : '');
   canvas.setAttribute('role', 'img');
-  const description = [card.name, card.title, card.company, card.department, card.phone, card.email, card.orgEn]
+  const description = [card.name, card.title, card.company, card.department, card.phone, card.office, card.fax, card.email, card.address, card.orgEn]
     .filter(Boolean).join(' · ');
   canvas.setAttribute('aria-label', description);
 }
@@ -588,6 +613,15 @@ function cardFont(size, weight) {
   return weight + ' ' + size + 'px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 }
 
+function wrapWords(context, text, width) {   // 띄어쓰기 단위로 줄 바꿈 (주소용)
+  const out = []; let line = '';
+  String(text).replace(/\s+/g, ' ').trim().split(' ').forEach(w => {
+    const t = line ? line + ' ' + w : w;
+    if (line && context.measureText(t).width > width) { out.push(line); line = w; } else line = t;
+  });
+  if (line) out.push(line);
+  return out.length ? out : [''];
+}
 function wrapCardText(context, text, width) {
   const lines = [];
   let line = '';
@@ -615,15 +649,17 @@ async function createCardCanvas(card) {
   const vertical = template === 'vert' || template === 'white-vert';
   const white = template === 'white' || template === 'white-vert';
   const artwork = async src => loadCardImage(white ? src : await transparentCardSource(src));
-  const [photo, logo] = await Promise.all([
+  const [photo, logo, logo2] = await Promise.all([
     artwork(hasCardPhoto(card) ? card.photo : ''),
-    artwork(hasCardLogo(card) ? card.logo : '')
+    artwork(hasCardLogo(card) ? card.logo : ''),
+    artwork(hasCardLogo({ logo: card.logo2 }) ? card.logo2 : '')
   ]);
+  const logos = [logo, logo2].filter(Boolean);
   const canvas = document.createElement('canvas');
   canvas.width = vertical ? 760 : landscapeWidth;
   if (!vertical) {
     canvas.height = landscapeHeight;
-    drawLandscapeCard(canvas, card, photo, logo, white);
+    drawLandscapeCard(canvas, card, photo, logos, white);
     return canvas;
   }
   const context = canvas.getContext('2d');
@@ -635,13 +671,13 @@ async function createCardCanvas(card) {
       text: line.text, font: cardFont(line.size, line.weight), lineHeight: line.lineHeight,
       gap: index === lines.length - 1 ? 40 : 0, color: line.kind === 'institution' ? ink : muted
     })),
-    { text: card.phone, font: cardFont(44, '600'), lineHeight: 56, gap: 8, color: ink },
-    { text: card.email, font: cardFont(38, '400'), lineHeight: 49, gap: 0, color: muted }
+    ...cardContacts(card).map(r => ({ text: r[0] + ' ' + r[1], font: cardFont(r[0] === 'M.' ? 42 : 36, r[0] === 'M.' ? '600' : '400'), lineHeight: 52, gap: 0, color: r[0] === 'M.' ? ink : muted })),
+    { text: card.address, font: cardFont(32, '400'), lineHeight: 44, gap: 0, color: muted, words: true }
   ].filter(block => block.text);
   const padding = 80;
   const logoSize = 138;
   const tile = 210;
-  const logoSpace = logo ? logoSize + 30 : 0;
+  const logoSpace = logos.length ? logoSize + 30 : 0;
   const textWidth = canvas.width - padding * 2;
   let textHeight = 0;
   for (const block of blocks) {
@@ -649,7 +685,7 @@ async function createCardCanvas(card) {
       block.lines = [block.text];
     } else {
       context.font = block.font;
-      block.lines = wrapCardText(context, block.text, textWidth);
+      block.lines = block.words ? wrapWords(context, block.text, textWidth) : wrapCardText(context, block.text, textWidth);
     }
     textHeight += block.lines.length * block.lineHeight + block.gap;
   }
@@ -668,8 +704,9 @@ async function createCardCanvas(card) {
     context.fillStyle = '#2563eb';
     context.fillRect(0, 0, 18, canvas.height);
   }
-  if (logo) {
-    drawContainedImage(context, logo, canvas.width - padding - logoSize, padding, logoSize);
+  if (logos.length) {   // 로고 1~2개: 위 가운데에 나란히
+    const gapL = 28, total = logos.length * logoSize + (logos.length - 1) * gapL;
+    logos.forEach((img, i) => drawContainedImage(context, img, (canvas.width - total) / 2 + i * (logoSize + gapL), padding, logoSize));
   }
   const tileX = (canvas.width - tile) / 2;
   const tileTop = padding + logoSpace;
@@ -701,39 +738,87 @@ async function createCardCanvas(card) {
   return canvas;
 }
 
-function drawLandscapeCard(canvas, card, photo, logo, white) {
-  const context = canvas.getContext('2d');
-  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-  gradient.addColorStop(0, '#172d6d');
-  gradient.addColorStop(1, '#2563eb');
-  context.fillStyle = white ? '#fff' : gradient;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  if (white) {
-    context.fillStyle = '#2563eb';
-    context.fillRect(0, 0, 18, canvas.height);
+function cardContacts(card) {   // 명함 연락처 줄: T. 사무실 · M. 휴대폰 · F. 팩스 · E. 이메일 (있는 것만)
+  return [['T.', card.office], ['M.', card.phone], ['F.', card.fax], ['E.', card.email]].filter(r => r[1]);
+}
+function drawLogoH(context, image, x, y, height, maxWidth) {   // 로고를 높이에 맞춰 그림 (가로로 긴 로고도 그대로), 그린 너비를 돌려줌
+  const fit = Math.min(height / image.naturalHeight, maxWidth / image.naturalWidth);
+  const w = image.naturalWidth * fit, h = image.naturalHeight * fit;
+  context.drawImage(image, x, y + (height - h) / 2, w, h);
+  return w;
+}
+function drawLandscapeCard(canvas, card, photo, logos, white) {
+  // 사진·로고(0~2개) 있고 없고에 따라: 위 = 로고 + 기관명 · 가운데 = (사진) 이름·직함 + 연락처 · 아래 = 주소 · 영문 단체명
+  const ctx = canvas.getContext('2d');
+  const margin = 80, W = canvas.width, right = W - margin;
+  const ink = white ? '#111827' : '#fff', muted = white ? '#374151' : '#dbeafe', accent = white ? '#2563eb' : '#bfdbfe';
+  const rule = white ? '#e5e7eb' : 'rgba(255, 255, 255, 0.35)';
+  const org = organizationLines(card), rows = cardContacts(card);
+  const logoH = logos.length ? 96 : 0;
+  const orgH = org.reduce((a, l) => a + l.lineHeight, 0);
+  const headH = Math.max(logoH, orgH);
+  const headTop = 64, bodyTop = headTop + headH + (headH ? 56 : 0);
+  const rowH = 60, tile = 260;
+  // 가운데 칸 높이
+  let bodyH;
+  if (photo) bodyH = Math.max(tile, 112 + rows.length * rowH);
+  else bodyH = Math.max(card.title ? 170 : 120, rows.length * rowH);
+  const address = (card.address || '').trim();
+  const footer = (card.orgEn || '').replace(/\s+/g, ' ').trim();
+  let H = bodyTop + bodyH + (address ? 80 : 0) + (footer ? 120 : 0) + 60;
+  canvas.height = Math.max(landscapeHeight, H);
+  const extra = (canvas.height - H) / 2;   // 내용이 적으면 위아래 가운데로
+  // 바탕
+  const gradient = ctx.createLinearGradient(0, 0, W, canvas.height);
+  gradient.addColorStop(0, '#172d6d'); gradient.addColorStop(1, '#2563eb');
+  ctx.fillStyle = white ? '#fff' : gradient; ctx.fillRect(0, 0, W, canvas.height);
+  if (white) { ctx.fillStyle = '#2563eb'; ctx.fillRect(0, 0, 18, canvas.height); }
+  ctx.textAlign = 'left';
+  // 위: 로고 + 기관명
+  const top = headTop + extra;
+  let x = margin;
+  logos.forEach(img => { x += drawLogoH(ctx, img, x, top + (headH - logoH) / 2, logoH, 260) + 22; });
+  ctx.textBaseline = 'middle';
+  let oy = top + (headH - orgH) / 2;
+  org.forEach(line => { drawFittedCardLine(ctx, line.text, line.size, line.weight, line.kind === 'institution' ? ink : muted, x, oy + line.lineHeight / 2, right - x); oy += line.lineHeight; });
+  // 가운데
+  const bTop = bodyTop + extra;
+  const name = (card.name || '').trim();
+  if (photo) {   // 2단: 왼쪽 단 가운데에 사진 · 오른쪽 단에 이름·연락처 (위아래 가운데 맞춤)
+    const split = 500;
+    drawContainedImage(ctx, photo, (margin + split) / 2 - tile / 2, bTop + (bodyH - tile) / 2, tile);
+    ctx.fillStyle = rule; ctx.fillRect(split, bTop + 10, 2, bodyH - 20);
+    const cx = split + 48, tb = 112 + rows.length * rowH, ty = bTop + (bodyH - tb) / 2;
+    drawCardHeading(ctx, card, ink, accent, cx, ty + 70, right - cx, false);
+    rows.forEach((r, i) => {
+      const y = ty + 112 + rowH / 2 + i * rowH;
+      drawFittedCardLine(ctx, r[0], 38, '700', accent, cx, y, 64);
+      drawFittedCardLine(ctx, r[1], 38, r[0] === 'M.' ? '600' : '400', ink, cx + 72, y, right - cx - 72);
+    });
+  } else {
+    const split = rows.length ? 560 : right;
+    ctx.textBaseline = 'alphabetic';
+    const nameY = bTop + bodyH / 2 + (card.title ? 0 : 34);
+    drawFittedCardLine(ctx, name.split('').join(' '), 92, '800', ink, margin, nameY, split - margin - 40);
+    if (card.title) drawFittedCardLine(ctx, card.title, 36, '500', accent, margin, nameY + 60, split - margin - 40);
+    ctx.textBaseline = 'middle';
+    if (rows.length) {
+      ctx.fillStyle = rule; ctx.fillRect(split, bTop + 10, 2, bodyH - 20);
+      const cx = split + 40, y0 = bTop + (bodyH - rows.length * rowH) / 2 + rowH / 2;
+      rows.forEach((r, i) => {
+        drawFittedCardLine(ctx, r[0], 40, '700', accent, cx, y0 + i * rowH, 70);
+        drawFittedCardLine(ctx, r[1], 40, r[0] === 'M.' ? '600' : '400', ink, cx + 80, y0 + i * rowH, right - cx - 80);
+      });
+    }
   }
-  const margin = 80;
-  if (photo) drawContainedImage(context, photo, margin, 139, 246);
-  if (logo) drawContainedImage(context, logo, 1002, 62, 118);
-  const ink = white ? '#111827' : '#fff';
-  const muted = white ? '#374151' : '#dbeafe';
-  const x = photo ? 390 : margin;
-  context.textBaseline = 'middle';
-  drawCardHeading(context, card, ink, muted, x, 149, (logo ? 970 : 1120) - x, false);
-  const lines = [
-    ...organizationLines(card).map((line, index) => [
-      line.text, line.size, line.weight, 214 + index * 51, line.kind === 'institution' ? ink : muted, 1120
-    ]),
-    [card.phone, 44, '600', 358, ink, 1120],
-    [card.email, 38, '400', 420, muted, 1120]
-  ];
-  for (const [text, size, weight, y, color, edge] of lines) {
-    if (text) drawFittedCardLine(context, text, size, weight, color, x, y, edge - x);
-  }
-  if (card.orgEn) {
-    context.fillStyle = white ? '#d1d5db' : 'rgba(255, 255, 255, 0.35)';
-    context.fillRect(margin, 523, 1040, 2);
-    drawFittedCardLine(context, card.orgEn, 36, '500', muted, margin + 16, 587, 1008);
+  // 아래: 주소 · 영문 단체명
+  let y = bTop + bodyH;
+  if (address) { y += 80; ctx.textBaseline = 'middle'; drawFittedCardLine(ctx, address, 34, '500', muted, margin, y - 20, right - margin); }
+  if (footer) {
+    ctx.fillStyle = white ? '#d1d5db' : 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(margin, y + 40, right - margin, 2);
+    ctx.textBaseline = 'middle';
+    drawFittedCardLine(ctx, footer, 36, '500', muted, margin + 16, y + 98, right - margin - 32);
   }
 }
 
@@ -934,6 +1019,21 @@ async function onLogoPicked(event) {
   }
 }
 
+async function onLogo2Picked(event) {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  try { pendingLogo2 = await imageToDataUrl(file, 'image/png'); setFormLogo2(); $('formWarn').textContent = ''; }
+  catch (error) { $('formWarn').textContent = error.message; }
+}
+function setFormLogo2() {
+  const preview = $('f_logo2Preview');
+  const has = hasCardLogo({ logo: pendingLogo2 });
+  if (has) preview.src = pendingLogo2; else preview.removeAttribute('src');
+  preview.classList.toggle('hidden', !has);
+  $('btnRemoveLogo2').classList.toggle('hidden', !has);
+  renderDraftPreview();
+}
 function setFormLogo() {
   const preview = $('f_logoPreview');
   const hasLogo = hasCardLogo({ logo: pendingLogo });
@@ -951,7 +1051,7 @@ function setTplButtons() {
 }
 
 function readDraftCard() {
-  const card = { ...myCard, photo: pendingPhoto, logo: pendingLogo, template: pendingTpl };
+  const card = { ...myCard, photo: pendingPhoto, logo: pendingLogo, logo2: pendingLogo2, template: pendingTpl };
   FIELDS.forEach(field => { card[field] = $('f_' + field).value.trim(); });
   return card;
 }
@@ -960,6 +1060,7 @@ function renderDraftPreview() {
   const draft = readDraftCard();
   const digits = normalizePhone(draft.phone);
   if (isValidPhone(digits)) draft.phone = formatPhone(digits);
+  ['office', 'fax'].forEach(k => { const d = normalizePhone(draft[k]); if (isValidPhone(d)) draft[k] = formatPhone(d); });
   if (!draft.name) draft.name = '이름';
   renderCardPreview($('draftPreview'), draft);
 }
@@ -1258,10 +1359,12 @@ function openMyForm() {
   if (!myCard.name && myCard.draftName) $('f_name').value = myCard.draftName;
   pendingPhoto = myCard.photo || '';
   pendingLogo = myCard.logo || '';
+  pendingLogo2 = myCard.logo2 || '';
   pendingTpl = myCard.template;
   $('formWarn').textContent = '';
   setFormPhoto();
   setFormLogo();
+  setFormLogo2();
   setTplButtons();
   show('mycard');
 }
@@ -1275,6 +1378,12 @@ async function saveMyForm() {
   if (c.email && !$('f_email').validity.valid) {
     $('formWarn').textContent = '이메일 주소를 확인해 주세요.';
     return;
+  }
+  for (const [k, label] of [['office', '사무실 전화'], ['fax', '팩스']]) {   // 선택 칸: 쓴 경우만 확인
+    if (!c[k]) continue;
+    const d = normalizePhone(c[k]);
+    if (!isValidPhone(d)) { $('formWarn').textContent = label + ' 번호를 확인해 주세요.'; return; }
+    c[k] = formatPhone(d);
   }
   c.phone = formatPhone(digits);
   c.companyEnglish = c.orgEn;
@@ -1314,6 +1423,9 @@ $('btnRemovePhoto').onclick = () => { pendingPhoto = ''; setFormPhoto(); };
 $('btnPickLogo').onclick = () => $('logoInput').click();
 $('logoInput').onchange = onLogoPicked;
 $('btnRemoveLogo').onclick = () => { pendingLogo = ''; setFormLogo(); };
+$('btnPickLogo2').onclick = () => $('logo2Input').click();
+$('logo2Input').onchange = onLogo2Picked;
+$('btnRemoveLogo2').onclick = () => { pendingLogo2 = ''; setFormLogo2(); };
 document.querySelectorAll('.tplbtn[data-tpl]').forEach(button => {
   button.onclick = () => {
     pendingTpl = getTemplate(button.dataset.tpl);

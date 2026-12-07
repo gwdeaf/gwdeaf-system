@@ -143,7 +143,7 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .bs.tp{background:var(--pri-soft);color:var(--pri)}
 .bsec{font-size:.78rem;font-weight:800;color:var(--mute);margin:12px 0 4px}
 .stsum{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.stsum button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 11px;font-size:.8rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;color:var(--text)}
+.stsum button,.stsum span{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 11px;font-size:.8rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;color:var(--text)}
 .stsum button.on{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
 .stsum i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .stgrid{display:flex;flex-wrap:wrap;gap:6px}
@@ -2456,14 +2456,10 @@ async function loadBoard(){
 function boardFilter(k){ BFILTER = BFILTER === k ? '' : k; drawBoard(); }
 function drawBoard(){
   var r = BOARD, el = $('board'); if (!r) return;
-  var ppl = r.people || [], html = '';
+  var ppl = (r.people || []).slice().sort(function(a, b){ return String(a.name).localeCompare(String(b.name), 'ko'); }), html = '';   // 이름 가나다순
   if (ppl.length) {
-    var order = ['출근', '출근 전', '퇴근', '휴가', '출장'];
-    html += '<div class="stsum">' + order.map(function(k){
-      var n = ppl.filter(function(p){ return p.status === k; }).length;
-      return '<button class="' + (BFILTER === k ? 'on' : '') + '" onclick="boardFilter(\'' + k + '\')"><i style="background:' + STC[k] + '"></i>' + k + ' <b>' + n + '</b></button>';
-    }).join('') + '</div>';
-    var shown = BFILTER ? ppl.filter(function(p){ return p.status === BFILTER; }) : ppl;
+    /* 위쪽 상태별 인원 칸은 뺌: 이름 아래에 상태가 보이고, 접으면 제목 줄에 인원이 나옴 */
+    var shown = ppl;
     html += '<div class="stgrid">' + (shown.length ? shown.map(function(p){
       var tip = [p.dept, p.position].filter(Boolean).join(' · ');
       var sub = p.status + (p.time ? ' ' + p.time : '') + (p.note ? ' · ' + p.note : '');

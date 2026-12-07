@@ -6478,7 +6478,7 @@ function loadAnnualMgr() {
         + '<td><input type="text" value="'+esc(bal.note||'')+'" data-name="'+esc(s.name)+'" class="annual-note-input" placeholder="메모"></td></tr>';
     }).join('');
   }
-  gasRun('getAdminStaff', null, function(rows) { staff = (Array.isArray(rows) ? rows : []).filter(function(r){ return String(r.role || '').trim() !== '근로지원인'; }); tryRender(); }, function(){ tryRender(); });   /* 근로지원인은 연차 관리 대상 아님 */
+  gasRun('getAdminStaff', null, function(rows) { staff = (Array.isArray(rows) ? rows : []).filter(function(r){ return String(r.role || '').trim() !== '근로지원인' && String(r.position || '').trim() !== '근로지원인'; }); tryRender(); }, function(){ tryRender(); });   /* 근로지원인은 연차 관리 대상 아님 */
   gasRun('getAnnualAuto', JSON.stringify({year: Number(year)}), function(list) {
     if (Array.isArray(list)) list.forEach(function(r){ autoMap[r.name] = r; });
     tryRender();

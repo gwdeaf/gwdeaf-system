@@ -1172,14 +1172,13 @@ var CAL_MORE = false, CAL_TIP = [];
 function calFoot(more, html){   // 카드 아래: + 일정 추가 · 구글 캘린더 열기
   return '<div class="calfoot"><span class="mute">' + (html && more ? more : esc(more || '일정을 누르면 구글 캘린더에서 열립니다')) + '</span>'
     + '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (CAL_W.length ? '<button class="calopen" style="cursor:pointer" onclick="calForm(null)">＋ 일정 추가</button>' : '')
-    + '<button class="calopen" style="cursor:pointer" title="마이페이지에서 내 구글 캘린더를 연결해요" onclick="openMy(\'cal\')">👤 내 캘린더 연결</button>'
     + '<a class="calopen" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">📅 구글 캘린더 열기 ↗</a></span></div>';
 }
 /* ---- 대시보드에서 일정 넣기·고치기 (우리 지회 캘린더에만, 고치기는 대시보드에서 넣은 일정만) ---- */
 var CAL_W = [], CAL_ED = {};
 function calKeep(j){ CAL_W = (j.cals || []).filter(function(c){ return c.w; }); (j.items || []).forEach(function(x){ if (x.edit) CAL_ED[x.ci + '|' + x.eid] = x; }); }
 function calPen(x){ return x.edit ? '<button class="calpen" title="이 일정 고치기" onclick="event.preventDefault();event.stopPropagation();calForm(\'' + x.ci + '|' + esc(x.eid) + '\')">✏️</button>' : ''; }
-function calForm(key, day){
+function calForm(key, day, pick){
   var x = key ? CAL_ED[key] : null, t = seoulToday();
   if (key && !x) return toast('일정 정보를 찾지 못했어요. 새로고침 후 다시 해 주세요.');
   if (!CAL_W.length) return toast('일정을 넣을 수 있는 캘린더가 없어요.');
@@ -1187,7 +1186,7 @@ function calForm(key, day){
   var t1 = x && !x.allDay ? String(x.start).slice(11, 16) : '', t2 = x && !x.allDay && x.end ? String(x.end).slice(11, 16) : '', allDay = x ? !!x.allDay : true;
   $('modal').innerHTML = '<div class="modal nform"><h3>' + (x ? '일정 고치기' : '＋ 일정 추가') + '</h3>'
     + '<label>캘린더</label><select id="cf-cal" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit"' + (x ? ' disabled' : '') + '>'
-    + CAL_W.map(function(c){ return '<option value="' + c.ci + '"' + (x && String(x.ci) === String(c.ci) ? ' selected' : '') + '>' + (c.mine ? '👤 ' : '') + esc(c.name) + '</option>'; }).join('') + '</select>'
+    + CAL_W.map(function(c){ return '<option value="' + c.ci + '"' + ((x ? String(x.ci) === String(c.ci) : (pick != null && String(pick) === String(c.ci))) ? ' selected' : '') + '>' + (c.mine ? '👤 ' : '') + esc(c.name) + '</option>'; }).join('') + '</select>'
     + '<label>제목</label><input type="text" id="cf-t" maxlength="200" value="' + esc(x ? x.title : '') + '" placeholder="예: 센터 운영회의">'
     + '<label>참여자 <span style="font-weight:400;color:#6b7280">(고르면 그 사람의 내 일정에도 보여요)</span></label>'
     + '<div style="display:flex;gap:6px"><select id="cf-ws" style="flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit" onchange="calWhoAdd(this.value);this.value=\'\'"><option value="">직원 고르기…</option></select>'
@@ -1267,6 +1266,7 @@ async function calDel(key){
 })();
 function seoulToday(){ return new Date().toLocaleDateString('sv-SE', { timeZone:'Asia/Seoul' }); }
 function dRange(a, b){ return !b || a === b ? md(a) : md(a) + '~' + md(b); }
+function isMineCal(ci){ return /^u\d+$/.test(String(ci || '')); }
 var CAL_J = null, CAL_ONLY = null;   // 캘린더 하나만 보기 (null = 전체)
 try { CAL_ONLY = localStorage.getItem('gw-cal-only') || null; } catch(e) {}
 function calOnly(ci){ CAL_ONLY = (ci === null || String(CAL_ONLY) === String(ci)) ? null : String(ci); try { if (CAL_ONLY) localStorage.setItem('gw-cal-only', CAL_ONLY); else localStorage.removeItem('gw-cal-only'); } catch(e) {} loadCal(true); }
@@ -1292,6 +1292,7 @@ async function loadCal(reuse){
     card.classList.remove('hide'); $('calname').textContent = j.calendar_name || '구글 캘린더'; calKeep(j);
     CAL_ALL = j.items || [];
     CAL_TODAY = CAL_ALL.filter(function(x){ var sd = String(x.start).slice(0, 10), ed = String(x.end || x.start).slice(0, 10); return sd <= from && ed >= from; }); renderToday();
+    j = Object.assign({}, j, { cals: (j.cals || []).filter(function(c){ return !c.mine; }), items: (j.items || []).filter(function(x){ return !isMineCal(x.ci); }) });   // 내 캘린더는 '내 일정'에만
     var PAL = ['#3b6fd4','#d9534f','#2e9d6a','#e08a1e','#8a5bd0','#1aa0b8','#c2487f','#7a8a2a'], multi = (j.cals || []).length > 1, cidx = {};
     (j.cals || []).forEach(function(c, i){ cidx[c.ci] = PAL[i % PAL.length]; });
     if (CAL_ONLY && !(j.cals || []).some(function(c){ return String(c.ci) === CAL_ONLY; })) CAL_ONLY = null;   // 없어진 캘린더면 전체로
@@ -1978,12 +1979,19 @@ async function ndCalShow(ym, target){
     el.innerHTML = '<div class="empty">달력을 불러오지 못했어요.<br><span class="mute">' + esc(e && e.message || e) + '</span><br><br><button class="btn sm" onclick="ndCalShow(\'' + ym + '\',\'' + target + '\')">다시 시도</button></div>';
   }
 }
+var ND_VIEW = (function(){ try { return localStorage.getItem('gw-cal-view') || 'all'; } catch(e) { return 'all'; } })();
+function ndView(v, target){ ND_VIEW = v; try { localStorage.setItem('gw-cal-view', v); } catch(e) {} ndCalShow(ND_CAL.ym, target); }
+function ndMine(x){ var nm = (ATT && ATT.staffName) || (ME && ME.name) || ''; return isMineCal(x.ci) || (nm && (String(x.title || '').indexOf(nm) >= 0 || String(x.who || '').split(',').indexOf(nm) >= 0)); }
 async function ndCalDraw(ym, target, items){
   var el = $(target); if (!el) return;
+  items = (items || []).filter(function(x){ return ND_VIEW === 'me' ? ndMine(x) : ND_VIEW === 'of' ? !isMineCal(x.ci) : true; });   // 전체 / 내 일정 / 사무실
   var y = +ym.slice(0, 4), m = +ym.slice(5, 7), first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate(), today = seoulToday();
   if (!ND_CAL.sel || ND_CAL.sel.slice(0, 7) !== ym) ND_CAL.sel = today.slice(0, 7) === ym ? today : ym + '-01';
   var big = target !== 'ndcal', h = '<div class="ndcal-h"><button onclick="ndCalMove(-1,\'' + target + '\')">‹</button><span class="sp">' + y + '년 ' + m + '월</span><button onclick="ndCalMove(1,\'' + target + '\')">›</button>'
-    + (big ? '' : '<button onclick="ndCalBig()" title="크게 보기">⤢</button>') + '</div><div class="ndcal-g">' + '일월화수목금토'.split('').map(function(w){ return '<span class="w">' + w + '</span>'; }).join('');
+    + (big ? '' : '<button onclick="ndCalBig()" title="크게 보기">⤢</button>') + '</div>'
+    + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 8px">' + [['all', '전체'], ['me', '👤 내 일정'], ['of', '🏢 사무실']].map(function(v){ var on = ND_VIEW === v[0];
+        return '<button type="button" onclick="ndView(\'' + v[0] + '\',\'' + target + '\')" style="cursor:pointer;font:inherit;font-size:.8rem;font-weight:700;padding:3px 11px;border-radius:99px;border:1px solid ' + (on ? 'var(--pri,#2f5bd6)' : 'var(--line,#ddd)') + ';background:' + (on ? '#eef2ff' : '#fff') + ';color:' + (on ? 'var(--pri,#2f5bd6)' : 'var(--text,#333)') + '">' + v[1] + '</button>'; }).join('') + '</div>'
+    + '<div class="ndcal-g">' + '일월화수목금토'.split('').map(function(w){ return '<span class="w">' + w + '</span>'; }).join('');
   for (var i = 0; i < first; i++) h += '<span class="d x"></span>';
   for (var d = 1; d <= days; d++) {
     var ds = ym + '-' + String(d).padStart(2, '0'), its = ndDayItems(items, ds), wd = (first + d - 1) % 7;
@@ -1995,13 +2003,13 @@ async function ndCalDraw(ym, target, items){
   h += '<div class="ndcal-l"><div class="mute" style="padding:2px">' + (sd.getMonth() + 1) + '월 ' + sd.getDate() + '일 (' + '일월화수목금토'.charAt(sd.getDay()) + ') 일정 ' + sel.length + '건</div>'
     + (sel.length ? sel.map(function(x){ var tm = x.allDay ? '종일' : String(x.start).slice(11, 16) + (x.end ? '~' + String(x.end).slice(11, 16) : '');
         return (x.link ? '<a class="it" href="' + esc(x.link) + '" target="_blank" rel="noopener">' : '<div class="it">') + '<b>' + tm + '</b><span>' + esc(x.title) + calPen(x) + (x.place ? ' <small class="mute">' + esc(x.place) + '</small>' : '') + '</span>' + (x.link ? '</a>' : '</div>'); }).join('')
-      : '<div class="empty" style="padding:10px">일정이 없습니다.</div>') + (CAL_W.length ? '<div style="text-align:right;padding:6px 2px 0"><button class="btn sm" onclick="calForm(null,\'' + ND_CAL.sel + '\')">＋ 이 날 일정 추가</button></div>' : '') + '</div>';
+      : '<div class="empty" style="padding:10px">일정이 없습니다.</div>') + (CAL_W.length ? '<div style="text-align:right;padding:6px 2px 0"><button class="btn sm" onclick="calForm(null,\'' + ND_CAL.sel + '\'' + (ND_VIEW === 'me' && CAL_W.some(function(c){ return c.mine; }) ? ',\'' + CAL_W.filter(function(c){ return c.mine; })[0].ci + '\'' : '') + ')">＋ 이 날 일정 추가</button></div>' : '') + '</div>';
   el.innerHTML = h;
 }
 function ndCalMove(n, target){ var y = +ND_CAL.ym.slice(0, 4), m = +ND_CAL.ym.slice(5, 7) + n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } ND_CAL.sel = ''; ndCalShow(y + '-' + String(m).padStart(2, '0'), target); }
 function ndCalPick(d, target){ ND_CAL.sel = d; ndCalShow(ND_CAL.ym, target); }
 function ndCalBig(){
-  $('modal').innerHTML = '<div class="modal ntpop ndcal-big"><h3>📅 사무실 일정</h3><div id="ndcalbig"></div><div class="mfoot"><button class="btn pri" onclick="closeModal();ndCalShow(ND_CAL.ym,\'ndcal\')">닫기</button></div></div>';
+  $('modal').innerHTML = '<div class="modal ntpop ndcal-big"><h3>📅 일정 달력</h3><div id="ndcalbig"></div><div class="mfoot"><button class="btn pri" onclick="closeModal();ndCalShow(ND_CAL.ym,\'ndcal\')">닫기</button></div></div>';
   $('modal').classList.remove('hide'); ndCalShow(ND_CAL.ym, 'ndcalbig');
 }
 var ND_T = 0;
@@ -2368,9 +2376,9 @@ async function loadToday(){
 function renderToday(){
   var el = $('todaybox'); if (!el) return;
   var nm = (ATT && ATT.staffName) || (ME && ME.name) || '';
-  var mine = function(x){ return nm && (String(x.title || '').indexOf(nm) >= 0 || String(x.who || '').split(',').indexOf(nm) >= 0); };
-  var cal = (CAL_TODAY || []).filter(function(x){ var t = String(x.title || ''); return mine(x) && !/^\s*\[(휴가|출장)\]/.test(t); })
-    .map(function(x){ return { ic: '📅', at: x.allDay ? '' : String(x.start).slice(11, 16), t: x.title + (x.place ? ' (' + x.place + ')' : ''), link: x.link }; });
+  var mine = function(x){ return isMineCal(x.ci) || (nm && (String(x.title || '').indexOf(nm) >= 0 || String(x.who || '').split(',').indexOf(nm) >= 0)); };
+  var cal = (CAL_TODAY || []).filter(function(x){ var t = String(x.title || ''); return mine(x) && (isMineCal(x.ci) || !/^\s*\[(휴가|출장)\]/.test(t)); })
+    .map(function(x){ return { ic: isMineCal(x.ci) ? '👤' : '📅', at: x.allDay ? '' : String(x.start).slice(11, 16), t: x.title + (x.place ? ' (' + x.place + ')' : ''), link: x.link, pen: calPen(x) }; });
   var items = [].concat((TD_ATT && TD_ATT.items) || [], (TD_DB && TD_DB.items) || [], cal);
   items.sort(function(a, b){ return String(a.at || '00').localeCompare(String(b.at || '00')); });
   var on = !TD_DB || TD_DB.slack_digest !== false, btn = $('dg-btn');
@@ -2379,7 +2387,7 @@ function renderToday(){
   if (TD_ATT === null && !items.length) { el.innerHTML = '<div class="empty">불러오는 중…</div>'; return; }
   var row = function(x){
     var tag = x.link ? 'a href="' + esc(x.link) + '" target="_blank" rel="noopener"' : 'div style="cursor:default"';
-    return '<' + tag + ' class="sch"><div class="dt" style="width:64px">' + esc(x.at || '종일') + '</div><div class="tx">' + esc(x.ic || '') + ' ' + esc(x.t || '') + '</div></' + (x.link ? 'a' : 'div') + '>';
+    return '<' + tag + ' class="sch"><div class="dt" style="width:64px">' + esc(x.at || '종일') + '</div><div class="tx">' + esc(x.ic || '') + ' ' + esc(x.t || '') + (x.pen || '') + '</div></' + (x.link ? 'a' : 'div') + '>';
   };
   // 앞으로 6일 (캘린더에서 제목에 내 이름이 있는 일정: [휴가]·[출장] 자동 입력 포함)
   var week = '', base = new Date(seoulToday() + 'T00:00:00');
@@ -2390,11 +2398,14 @@ function renderToday(){
     if (!its.length) continue;
     its.sort(function(a, b){ return String(a.allDay ? '' : a.start).localeCompare(String(b.allDay ? '' : b.start)); });
     week += '<div class="mute" style="font-weight:700;padding:8px 2px 2px">' + (dd.getMonth() + 1) + '/' + dd.getDate() + ' (' + '일월화수목금토'[dd.getDay()] + ')</div>'
-      + its.map(function(x){ var t = String(x.title || ''); return row({ ic: /^\s*\[휴가\]/.test(t) ? '🌴' : /^\s*\[출장\]/.test(t) ? '🚗' : '📅', at: x.allDay ? '' : String(x.start).slice(11, 16), t: t + (x.place ? ' (' + x.place + ')' : ''), link: x.link }); }).join('');
+      + its.map(function(x){ var t = String(x.title || ''); return row({ pen: calPen(x), ic: isMineCal(x.ci) ? '👤' : /^\s*\[휴가\]/.test(t) ? '🌴' : /^\s*\[출장\]/.test(t) ? '🚗' : '📅', at: x.allDay ? '' : String(x.start).slice(11, 16), t: t + (x.place ? ' (' + x.place + ')' : ''), link: x.link }); }).join('');
   }
   var todayHtml = items.length ? items.map(row).join('') : '<div class="empty" style="padding:10px 6px">오늘 등록된 내 일정이 없어요.</div>';
   el.innerHTML = '<div class="mute" style="font-weight:700;padding:2px 2px 2px">오늘</div>' + todayHtml
-    + (week || '<div class="mute" style="padding:8px 2px 0">앞으로 6일 동안 캘린더에 내 이름이 들어간 일정이 없어요.</div>') + warn;
+    + (week || '<div class="mute" style="padding:8px 2px 0">앞으로 6일 동안 캘린더에 내 이름이 들어간 일정이 없어요.</div>') + warn
+    + '<div class="calfoot"><span class="mute">👤 = 내 캘린더 (나만 보임)</span><span style="display:flex;gap:6px;flex-wrap:wrap">'
+    + (CAL_W.some(function(c){ return c.mine; }) ? '<button class="calopen" style="cursor:pointer" onclick="calForm(null, null, CAL_W.filter(function(c){ return c.mine; })[0].ci)">＋ 내 일정 추가</button>' : '')
+    + '<button class="calopen" style="cursor:pointer" onclick="openMy(\'cal\')">👤 내 캘린더 연결</button></span></div>';
 }
 async function toggleDigest(){   // 홈 카드 🔔: 아침 알림만 켜고 끄기 (나머지는 마이페이지)
   await loadPrefs();

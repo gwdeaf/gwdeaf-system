@@ -546,6 +546,13 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
     html.ndh #view-home #todaycard{grid-column:2;grid-row:1;height:100%}
     html.ndh #view-home #card-att{grid-column:3;grid-row:1;align-self:start}
     html.ndh #view-home #card-att .ndarw{display:none}
+    /* 오늘의 현황 → 가운데 일정 아래, 뉴스 통역(도협회만) → 내 근태 아래 */
+    html.ndh #view-home .grid{grid-template-rows:auto minmax(0,1fr) auto}
+    html.ndh #view-home .col:first-child{display:contents}
+    html.ndh #view-home #card-notice{grid-column:1;grid-row:1 / 4;min-height:0}
+    html.ndh #view-home #todaycard{grid-column:2;grid-row:1 / 3;height:auto;min-height:0}
+    html.ndh #view-home #card-board{grid-column:2;grid-row:3;align-self:end;max-height:42vh}
+    html.ndh #view-home #newscard{grid-column:3;grid-row:2;align-self:start;max-height:100%}
   }
   html.ndh.dense body{font-size:14px}
   html.ndh.dense #view-home .card{padding:10px 12px}
@@ -1153,8 +1160,9 @@ window.addEventListener('message', function(e){
 });
 
 /* ── 출퇴근: 상단 버튼 + 대시보드 카드 ── */
-function calFoot(more){   // 카드 아래: + 일정 추가 · 구글 캘린더 열기
-  return '<div class="calfoot"><span class="mute">' + esc(more || '일정을 누르면 구글 캘린더에서 열립니다') + '</span>'
+var CAL_MORE = false, CAL_TIP = [];
+function calFoot(more, html){   // 카드 아래: + 일정 추가 · 구글 캘린더 열기
+  return '<div class="calfoot"><span class="mute">' + (html && more ? more : esc(more || '일정을 누르면 구글 캘린더에서 열립니다')) + '</span>'
     + '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (CAL_W.length ? '<button class="calopen" style="cursor:pointer" onclick="calForm(null)">＋ 일정 추가</button>' : '')
     + '<a class="calopen" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">📅 구글 캘린더 열기 ↗</a></span></div>';
 }
@@ -1225,6 +1233,29 @@ async function calDel(key){
   var x = CAL_ED[key]; if (!x || !confirm('"' + x.title + '" 일정을 캘린더에서 지울까요?')) return;
   try { await calSend({ action: 'calUserDelete', ci: x.ci, eid: x.eid }); calAfter('일정을 지웠어요.'); } catch(e) { $('cf-msg').textContent = e.message || String(e); }
 }
+// 일정에 마우스를 올리면 전체 내용을 작은 창으로 보여 줌 (마우스가 있는 컴퓨터만)
+(function(){
+  if (!window.matchMedia || !window.matchMedia('(hover:hover)').matches) return;
+  var tip = null;
+  function hide(){ if (tip) tip.style.display = 'none'; }
+  document.addEventListener('mouseover', function(e){
+    var el = e.target.closest && e.target.closest('#calbox .sch[data-tip]');
+    if (!el) return hide();
+    var x = CAL_TIP[Number(el.dataset.tip)]; if (!x) return hide();
+    if (!tip) { tip = document.createElement('div'); tip.id = 'caltip'; tip.style.cssText = 'position:fixed;z-index:9000;max-width:340px;background:#fff;border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.18);padding:10px 12px;font-size:.88rem;line-height:1.5;pointer-events:none;white-space:normal;word-break:keep-all;overflow-wrap:anywhere'; document.body.appendChild(tip); }
+    tip.innerHTML = '<div style="font-weight:800;margin-bottom:4px">' + (x.color ? '<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + x.color + ';margin-right:5px"></i>' : '') + esc(x.title) + '</div>'
+      + '<div>🕒 ' + esc(x.when) + '</div>'
+      + (x.place ? '<div>📍 ' + esc(x.place) + '</div>' : '')
+      + (x.who ? '<div>👥 ' + esc(String(x.who).split(',').join(', ')) + '</div>' : '')
+      + (x.cal ? '<div style="color:var(--mute,#888);font-size:.8rem;margin-top:2px">' + esc(x.cal) + '</div>' : '');
+    tip.style.display = 'block';
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + 40), window.innerWidth - w - 8), top = r.bottom + 4;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  });
+  document.addEventListener('scroll', hide, true);
+})();
 function seoulToday(){ return new Date().toLocaleDateString('sv-SE', { timeZone:'Asia/Seoul' }); }
 function dRange(a, b){ return !b || a === b ? md(a) : md(a) + '~' + md(b); }
 async function loadCal(){
@@ -1257,14 +1288,15 @@ async function loadCal(){
       return { s: sd, e: ed, title: x.title, tm: tm, allDay: !!x.allDay, st: st, en: en, place: x.place, ci: x.ci, cal: x.cal, link: x.link, edit: x.edit, eid: x.eid, who: x.who };
     }).filter(function(x){ return x.e >= from; });
     if (!items.length) { $('calbox').innerHTML = legend + '<div class="empty">앞으로 14일간 일정이 없습니다.' + (multi ? '' : '<br><span class="mute">연결된 캘린더: ' + esc((j.cals || []).map(function(c){ return c.name; }).join(', ')) + '</span>') + '</div>' + calFoot(''); return; }
-    var shown = items.slice(0, window.matchMedia('(max-width:860px)').matches ? items.length : 8);   // 휴대폰은 2주 일정 모두
+    var shown = items.slice(0, (CAL_MORE || window.matchMedia('(max-width:860px)').matches) ? items.length : 8);   // 휴대폰은 2주 일정 모두, '더 보기' 누르면 PC도 모두
+    CAL_TIP = shown.map(function(x){ var d = new Date(x.s + 'T00:00:00'); return { title: x.title, when: dRange(x.s, x.e) + '(' + wd.charAt(d.getDay()) + ') ' + x.tm, place: x.place, who: x.who, cal: multi ? (((j.cals || []).filter(function(c){ return c.ci === x.ci; })[0] || {}).name || x.cal || '') : '', color: multi ? cidx[x.ci] : '' }; });
     $('calbox').innerHTML = legend + shown.map(function(x){
       var d = new Date(x.s + 'T00:00:00'), now = Date.now();
       var state = x.allDay ? '' : (x.en && x.en < now ? 'done' : (x.st <= now ? 'ing' : ''));   // 시간 일정만: 지금 하는 중 / 끝남
       var tag = x.link ? 'a href="' + esc(x.link) + '" target="_blank" rel="noopener" title="구글 캘린더에서 열기"' : 'div style="cursor:default"';
-      return '<' + tag + ' class="sch"' + (state === 'done' ? ' style="opacity:.55"' : '') + '><div class="dt"><span class="cd">' + dRange(x.s, x.e) + '<small class="cw">(' + wd.charAt(d.getDay()) + ')</small></span><small class="ct">' + x.tm + '</small></div>'
+      return '<' + tag + ' class="sch" data-tip="' + shown.indexOf(x) + '"' + (state === 'done' ? ' style="opacity:.55"' : '') + '><div class="dt"><span class="cd">' + dRange(x.s, x.e) + '<small class="cw">(' + wd.charAt(d.getDay()) + ')</small></span><small class="ct">' + x.tm + '</small></div>'
         + '<div class="tx">' + (multi ? '<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + cidx[x.ci] + ';margin-right:5px"></i>' : '') + esc(x.title) + calPen(x) + (x.place || x.who ? '<small>' + esc([x.place, x.who ? '👥 ' + String(x.who).split(',').join(', ') : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</div></' + (x.link ? 'a' : 'div') + '>';
-    }).join('') + calFoot(items.length > shown.length ? '그 외 ' + (items.length - shown.length) + '건' : '');
+    }).join('') + calFoot(items.length > shown.length ? '<a href="#" onclick="CAL_MORE=true;loadCal();return false" style="color:var(--pri);font-weight:700">그 외 ' + (items.length - shown.length) + '건 더 보기 ▾</a>' : '', true);
   } catch(e) { $('calbox').innerHTML = '<div class="note">캘린더를 불러오지 못했습니다. (' + esc(e.message || e) + ')</div>'; }
 }
 function openPunch(){

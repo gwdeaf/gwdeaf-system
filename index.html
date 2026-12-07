@@ -283,7 +283,7 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .sch .dt{flex:none;width:122px;font-weight:800;font-size:.86rem}
 .sch .dt small{display:block;color:var(--mute);font-weight:600;font-size:.75rem}
 #calbox .sch .dt,#todaybox .sch .dt{width:auto;white-space:nowrap;display:flex;align-items:baseline}#calbox .sch .dt small,#todaybox .sch .dt small{display:inline-block;margin-left:0}
-#calbox .sch .dt .cd,#todaybox .sch .dt .cd{display:inline-block;width:134px}#calbox .sch .dt .cw,#todaybox .sch .dt .cw{margin-left:2px}#calbox .sch .dt .ct,#todaybox .sch .dt .ct{width:92px}#calbox .sch .tx small,#todaybox .sch .tx small{display:inline;margin-left:6px}#calbox .sch .tx small::before,#todaybox .sch .tx small::before{content:'📍 '}
+#calbox .sch .dt .cd,#todaybox .sch .dt .cd{display:inline-block;width:164px}#calbox .sch .dt .cw,#todaybox .sch .dt .cw{margin-left:2px}#calbox .sch .dt .ct,#todaybox .sch .dt .ct{width:92px}#calbox .sch .tx small,#todaybox .sch .tx small{display:inline;margin-left:6px}#calbox .sch .tx small::before,#todaybox .sch .tx small::before{content:'📍 '}
 #calbox a.sch,#todaybox a.sch{color:inherit;text-decoration:none}#calbox a.sch:hover .tx,#todaybox a.sch:hover .tx{color:var(--pri);text-decoration:underline}
 .calfoot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .calopen{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;font-size:.85rem;font-weight:700;color:var(--text);text-decoration:none}.calopen:hover{background:var(--pri-soft);border-color:var(--pri);color:var(--pri)}
@@ -384,7 +384,7 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
   .col{display:contents}
   .mbox{padding:11px}
   .sch .dt{width:76px}
-  #calbox .sch .dt .cd,#todaybox .sch .dt .cd{width:108px;font-size:.8rem}#calbox .sch .dt .ct,#todaybox .sch .dt .ct{width:78px}
+  #calbox .sch .dt,#todaybox .sch .dt{flex-direction:column;align-items:flex-start;width:136px;white-space:normal}#calbox .sch .dt .cd,#todaybox .sch .dt .cd{width:auto;font-size:.82rem;white-space:nowrap}#calbox .sch .dt .ct,#todaybox .sch .dt .ct{width:auto;margin-top:2px}   /* 휴대폰: 날짜 아래 줄에 시간 (기간 일정도 안 겹침) */
   .mbox .n{font-size:1.05rem}
   .mbox .l{word-break:keep-all;font-size:.76rem}
   .mlogout{display:none!important}
@@ -1267,6 +1267,8 @@ async function calDel(key){
 })();
 function seoulToday(){ return new Date().toLocaleDateString('sv-SE', { timeZone:'Asia/Seoul' }); }
 function dRange(a, b){ return !b || a === b ? md(a) : md(a) + '~' + md(b); }
+function dwk(v){ return '일월화수목금토'.charAt(new Date(v + 'T00:00:00').getDay()); }
+function dRangeW(a, b, html){ var w = function(v){ return html ? '<small class="cw">(' + dwk(v) + ')</small>' : '(' + dwk(v) + ')'; }; return !b || a === b ? md(a) + w(a) : md(a) + w(a) + '~' + md(b) + w(b); }   // 기간이면 앞뒤 날짜 모두 요일
 function isMineCal(ci){ return /^u\d+$/.test(String(ci || '')); }
 var CAL_J = null, CAL_ONLY = null;   // 캘린더 하나만 보기 (null = 전체)
 try { CAL_ONLY = localStorage.getItem('gw-cal-only') || null; } catch(e) {}
@@ -1309,12 +1311,12 @@ async function loadCal(reuse){
     }).filter(function(x){ return x.e >= from && (!CAL_ONLY || String(x.ci) === CAL_ONLY); });
     if (!items.length) { $('calbox').innerHTML = legend + '<div class="empty">앞으로 90일 동안 일정이 없습니다.' + (multi ? '' : '<br><span class="mute">연결된 캘린더: ' + esc((j.cals || []).map(function(c){ return c.name; }).join(', ')) + '</span>') + '</div>' + calFoot(''); return; }
     var shown = items.slice(0, CAL_N);   // 10줄씩
-    CAL_TIP = shown.map(function(x){ var d = new Date(x.s + 'T00:00:00'); return { title: x.title, when: dRange(x.s, x.e) + '(' + wd.charAt(d.getDay()) + ') ' + x.tm, place: x.place, who: x.who, cal: multi ? (((j.cals || []).filter(function(c){ return c.ci === x.ci; })[0] || {}).name || x.cal || '') : '', color: multi ? cidx[x.ci] : '' }; });
+    CAL_TIP = shown.map(function(x){ var d = new Date(x.s + 'T00:00:00'); return { title: x.title, when: dRangeW(x.s, x.e) + ' ' + x.tm, place: x.place, who: x.who, cal: multi ? (((j.cals || []).filter(function(c){ return c.ci === x.ci; })[0] || {}).name || x.cal || '') : '', color: multi ? cidx[x.ci] : '' }; });
     $('calbox').innerHTML = legend + shown.map(function(x){
       var d = new Date(x.s + 'T00:00:00'), now = Date.now();
       var state = x.allDay ? '' : (x.en && x.en < now ? 'done' : (x.st <= now ? 'ing' : ''));   // 시간 일정만: 지금 하는 중 / 끝남
       var tag = x.link ? 'a href="' + esc(x.link) + '" target="_blank" rel="noopener" title="구글 캘린더에서 열기"' : 'div style="cursor:default"';
-      return '<' + tag + ' class="sch" data-tip="' + shown.indexOf(x) + '"' + (state === 'done' ? ' style="opacity:.55"' : '') + '><div class="dt"><span class="cd">' + dRange(x.s, x.e) + '<small class="cw">(' + wd.charAt(d.getDay()) + ')</small></span><small class="ct">' + x.tm + '</small></div>'
+      return '<' + tag + ' class="sch" data-tip="' + shown.indexOf(x) + '"' + (state === 'done' ? ' style="opacity:.55"' : '') + '><div class="dt"><span class="cd">' + dRangeW(x.s, x.e, true) + '</span><small class="ct">' + x.tm + '</small></div>'
         + '<div class="tx">' + (multi ? '<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + cidx[x.ci] + ';margin-right:5px"></i>' : '') + esc(x.title) + calPen(x) + (x.place || x.who ? '<small>' + esc([x.place, x.who ? '👥 ' + String(x.who).split(',').join(', ') : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</div></' + (x.link ? 'a' : 'div') + '>';
     }).join('') + calFoot(items.length > shown.length ? '<a href="#" onclick="CAL_N+=10;loadCal(true);return false" style="color:var(--pri);font-weight:700">10건 더 보기 ▾ <span class="mute" style="font-weight:400">(남은 ' + (items.length - shown.length) + '건)</span></a>' : (CAL_N > 10 ? '<a href="#" onclick="CAL_N=10;loadCal(true);return false" style="color:var(--pri);font-weight:700">접기 ▴</a>' : ''), true);
   } catch(e) { $('calbox').innerHTML = '<div class="note">캘린더를 불러오지 못했습니다. (' + esc(e.message || e) + ')</div>'; }
@@ -2399,7 +2401,7 @@ function renderToday(){
   var row = function(x){   // x: { s, e, tm, ic, t, place, link, pen, ci }
     var d = new Date(x.s + 'T00:00:00'), tag = x.link ? 'a href="' + esc(x.link) + '" target="_blank" rel="noopener"' : 'div style="cursor:default"';
     var dot = isMineCal(x.ci) && myCals.length >= 2 ? '<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + mcol[x.ci] + ';margin-right:5px"></i>' : '';
-    return '<' + tag + ' class="sch"><div class="dt"><span class="cd">' + (x.s === today && (!x.e || x.e === today) ? '오늘' : dRange(x.s, x.e)) + '<small class="cw">(' + wd.charAt(d.getDay()) + ')</small></span><small class="ct">' + esc(x.tm || '종일') + '</small></div>'
+    return '<' + tag + ' class="sch"><div class="dt"><span class="cd">' + (x.s === today && (!x.e || x.e === today) ? '오늘<small class="cw">(' + dwk(x.s) + ')</small>' : dRangeW(x.s, x.e, true)) + '</span><small class="ct">' + esc(x.tm || '종일') + '</small></div>'
       + '<div class="tx">' + dot + esc(x.ic || '') + ' ' + esc(x.t || '') + (x.pen || '') + (x.place ? '<small>' + esc(x.place) + '</small>' : '') + '</div></' + (x.link ? 'a' : 'div') + '>';
   };
   var tmOf = function(x){ return x.allDay ? '종일' : String(x.start).slice(11, 16) + (x.end ? '~' + String(x.end).slice(11, 16) : ''); };

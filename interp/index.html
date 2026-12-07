@@ -17,10 +17,10 @@
   /* PC 넓은 화면: 통역일지 쓰기 오른쪽에 내 기록 */
   .wside { display: none; }
   @media (min-width: 1200px) {
-    main:has(#screenWrite.on) { max-width: 1380px; }
-    #screenWrite.on { display: grid; grid-template-columns: minmax(0, 1fr) 430px; column-gap: 16px; align-items: start; }
-    #screenWrite > * { grid-column: 1; }
-    #screenWrite > .wside { display: block; grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; margin: 0; }
+    main:has(#screenWrite.on), main:has(#screenCWrite.on) { max-width: 1380px; }
+    #screenWrite.on, #screenCWrite.on { display: grid; grid-template-columns: minmax(0, 1fr) 430px; column-gap: 16px; align-items: start; }
+    #screenWrite > *, #screenCWrite > * { grid-column: 1; }
+    #screenWrite > .wside, #screenCWrite > .wside { display: block; grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; margin: 0; }
   }
   .wside .shd { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; } .wside .shd b { flex: 1; font-size: 14px; }
   .wside .it { border-top: 1px solid #e5e9f0; padding: 8px 2px; font-size: 13px; } .wside .it.ed { background: #fff8e1; }
@@ -278,6 +278,7 @@
     <div class="card"><b style="font-size:13px">⭐ 지금 입력한 내용을 즐겨찾기에 저장</b>
       <div><button onclick="saveCPreset(1)">1번에 저장</button><button onclick="saveCPreset(2)">2번에 저장</button><button onclick="saveCPreset(3)">3번에 저장</button></div>
       <div id="cfavMsg" class="msg"></div></div>
+    <aside class="card wside" id="cSide"><div class="shd"><button class="sm" onclick="cSideMove(-1)" title="이전 달">◀</button><b id="cSideTtl">내 기록</b><button class="sm" onclick="cSideMove(1)" title="다음 달">▶</button></div><div id="cSideBody" class="muted">불러오는 중…</div></aside>
   </section>
 
   <section id="screenDash" class="screen">
@@ -499,7 +500,7 @@ function setTab(t) {
     return;
   }
   if (t === 'cwrite') {
-    showScreen('screenCWrite');
+    showScreen('screenCWrite'); loadCSide();
     if (!me.can_cwrite) msg('cwriteMsg', '상담일지 입력 권한이 없습니다. 센터 담당자에게 요청하세요. (직원·권한 관리 → 상담일지 입력)');
     return;
   }
@@ -1060,7 +1061,34 @@ function sideCopy(id) {
   $('date').value = today(); try { $('date').dispatchEvent(new Event('change')); } catch (e) {}
   msg('writeMsg', '복사했습니다. 날짜·시간을 확인하고 저장하세요.', true); window.scrollTo(0, 0);
 }
-window.addEventListener('resize', () => { if (tab === 'write' && sideOn() && !SIDE_YM) loadSide(); });
+// 상담일지 쓰기 오른쪽: 내 상담 기록
+let CSIDE = [], CSIDE_YM = '';
+function cSideMove(d) { const [y, m] = (CSIDE_YM || today().slice(0, 7)).split('-').map(Number), t = new Date(y, m - 1 + d, 1); CSIDE_YM = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); loadCSide(); }
+async function loadCSide() {
+  if (!sideOn() || !me) return;
+  if (!CSIDE_YM) CSIDE_YM = today().slice(0, 7);
+  const [y, m] = CSIDE_YM.split('-').map(Number), last = new Date(y, m, 0).getDate();
+  $('cSideTtl').textContent = `내 상담 기록 · ${y}년 ${m}월`;
+  const { data, error } = await sb.rpc('counsel_list', { p_from: CSIDE_YM + '-01', p_to: CSIDE_YM + '-' + String(last).padStart(2, '0'), p_all: false });
+  if (error) { $('cSideBody').innerHTML = `<span class="err">${esc(errText(error))}</span>`; return; }
+  CSIDE = data || [];
+  const wd = '일월화수목금토';
+  $('cSideBody').innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:4px">${CSIDE.length}건</div>` + (CSIDE.map((r) => {
+    const d = new Date(r.log_date + 'T00:00:00');
+    return `<div class="it${EDIT_C === r.id ? ' ed' : ''}"><div class="t1"><b>${+r.log_date.slice(5, 7)}/${+r.log_date.slice(8, 10)}(${wd[d.getDay()]})</b><span>${esc(r.log_time || '')} · ${esc(r.client)}</span></div>`
+      + `<div class="t2">${esc([r.gubun, r.ctype, r.kind, r.place].filter(Boolean).join(' · '))}${r.content ? ' — ' + esc(r.content) : ''}</div>`
+      + `<div class="t3"><button class="sm" onclick="editCLog('${r.id}')">수정</button><button class="sm" title="이 기록 내용으로 새로 쓰기 (날짜는 오늘)" onclick="cSideCopy('${r.id}')">복사해서 쓰기</button></div></div>`;
+  }).join('') || '<div class="muted" style="padding:10px 0">이 달 기록이 없습니다.</div>');
+}
+function cSideCopy(id) {
+  const r = CSIDE.find((x) => x.id === id); if (!r) return;
+  if (EDIT_C) endCEdit();
+  const v = { time: r.log_time, client: r.client, place: r.place, gubun: r.gubun, ctype: r.ctype, people: r.people, kind: r.kind, method: r.method, target: r.target, note: r.note, content: r.content };
+  CFIELDS.forEach((f) => { if (v[f] != null) $('c_' + f).value = v[f]; });
+  $('c_date').value = today(); try { $('c_date').dispatchEvent(new Event('change')); } catch (e) {}
+  msg('cwriteMsg', '복사했습니다. 날짜·시간을 확인하고 저장하세요.', true); window.scrollTo(0, 0);
+}
+window.addEventListener('resize', () => { if (!sideOn()) return; if (tab === 'write' && !SIDE_YM) loadSide(); if (tab === 'cwrite' && !CSIDE_YM) loadCSide(); });
 function drawFav() {
   $('favLoad').innerHTML = [1, 2, 3].map((n) => { const d = presets[n]; return `<button onclick="loadPreset(${n})" ${d ? '' : 'class="empty" title="비어 있음"'}>⭐ ${n}번${d ? ': ' + esc(d.client || d.location || '저장건') : ''}</button>`; }).join('');
 }
@@ -1103,7 +1131,7 @@ async function submitCounsel() {
     if (r.ok && !r.skipped) note = ' 구글 시트에도 기록했습니다.';
     else if (r.skipped) note = ' (구글 시트가 연결되지 않아 시스템에만 저장했습니다.)';
     else note = ' 단, 구글 시트 기록은 실패했습니다: ' + (r.msg || '');
-    msg('cwriteMsg', '저장 완료!' + note, r.ok !== false);
+    msg('cwriteMsg', '저장 완료!' + note, r.ok !== false); loadCSide();
     ['client', 'content', 'note', 'time'].forEach((f) => { $('c_' + f).value = ''; });
     $('c_people').value = 1;
   } catch (e) { msg('cwriteMsg', errText(e)); }
@@ -1297,7 +1325,7 @@ async function delLog(id) {
   msg('listMsg', '삭제했습니다.', true); loadList();
 }
 function editCLog(id) {
-  const r = LIST.find((x) => x.id === id); if (!r) return;
+  const r = LIST.find((x) => x.id === id) || CSIDE.find((x) => x.id === id); if (!r) return;
   EDIT_BACK = tab; setTab('cwrite'); EDIT_C = id;
   const v = { time: r.log_time, client: r.client, place: r.place, gubun: r.gubun, ctype: r.ctype, people: r.people, kind: r.kind, method: r.method, target: r.target, note: r.note, content: r.content };
   $('c_date').value = r.log_date; CFIELDS.forEach((f) => { if (v[f] != null) $('c_' + f).value = v[f]; });
@@ -1305,7 +1333,7 @@ function editCLog(id) {
   if (!$('cCancelEdit')) $('cSaveBtn').insertAdjacentHTML('afterend', ' <button id="cCancelEdit" onclick="endCEdit()">고치기 취소</button>');
   msg('cwriteMsg', r.log_date + ' 기록을 고치는 중입니다.', true); window.scrollTo(0, 0);
 }
-function endCEdit() { EDIT_C = null; $('cSaveBtn').textContent = '💾 상담일지 저장'; if ($('cCancelEdit')) $('cCancelEdit').remove(); ['client', 'content', 'note', 'time'].forEach((f) => { $('c_' + f).value = ''; }); $('c_date').value = today(); msg('cwriteMsg', ''); }
+function endCEdit() { EDIT_C = null; if ($('cSideBody')) loadCSide(); $('cSaveBtn').textContent = '💾 상담일지 저장'; if ($('cCancelEdit')) $('cCancelEdit').remove(); ['client', 'content', 'note', 'time'].forEach((f) => { $('c_' + f).value = ''; }); $('c_date').value = today(); msg('cwriteMsg', ''); }
 async function delCLog(id) {
   const r = LIST.find((x) => x.id === id); if (!r) return;
   if (!confirm(`${r.log_date} ${r.client} 상담 기록을 삭제할까요? 되돌릴 수 없습니다.\n(구글 시트에 이미 적힌 줄은 시트에서 따로 지워 주세요)`)) return;

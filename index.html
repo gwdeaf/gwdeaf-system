@@ -585,6 +585,7 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
 }
 </style>
 <script>document.documentElement.classList.add('ndh');try{if(localStorage.getItem('gw-dense')==='1')document.documentElement.classList.add('dense');if(localStorage.getItem('gw-ui')==='new'){document.documentElement.classList.add('nd');if(localStorage.getItem('gw-mini')==='1')document.documentElement.classList.add('mini');}}catch(e){}</script>
+<script src="/draft.js" defer></script>
 </head>
 <body>
 
@@ -807,11 +808,12 @@ function kidHtml(kind, adm, tab, label){
 }
 function topHtml(id, ic, label, call){ return '<a class="top" data-id="' + id + '" data-lb="' + esc(label) + '" onclick="' + call + '"><span class="ic">' + ic + '</span>' + esc(label) + '</a>'; }
 function grpHtml(ic, label){ return '<div class="grp"><span class="ic">' + ic + '</span>' + esc(label) + '</div>'; }
+function isSupp(){ return !!(ATT && ATT.staff && ATT.staff.role === '근로지원인'); }   // 근로지원인: 근태 메뉴·출퇴근·내 근태 숨김
 function renderNav(){
   var h = topHtml('notice:s:', '📢', '공지사항', 'goNotice()').replace('</a>', '<span class="nbadge hide" id="nt-badge"></span></a>');   // 홈 공지사항으로 바로
   h += topHtml('inq:s:', '💬', '문의함', "go('inq')").replace('</a>', '<span class="nbadge hide" id="inq-badge"></span></a>');
-  h += grpHtml('🏖', '근태 / 휴가 관리');
-  [['leave-apply','휴가(시수) 신청'],['overtime','시간외 신청'],['leave','내 근태현황']].forEach(function(k){ h += kidHtml('att', false, k[0], k[1]); });   // 월별 근태현황은 내 근태현황 안의 탭
+  if (!isSupp()) { h += grpHtml('🏖', '근태 / 휴가 관리');
+  [['leave-apply','휴가(시수) 신청'],['overtime','시간외 신청'],['leave','내 근태현황']].forEach(function(k){ h += kidHtml('att', false, k[0], k[1]); }); }   // 월별 근태현황은 내 근태현황 안의 탭
   if (ATT && ATT.staff && ATT.staff.role === '선임')   // 선임만 보임 (기존 '선임 확인' 권한 그대로)
     h += topHtml(mid('att', false, 'senior:leavemgr'), '✅', '선임 확인', "go('att','senior:leavemgr',false)").replace('class="top"', 'class="top" style="display:flex;align-items:center"').replace('</a>', supB('total') + '</a>');   // 휴가·시간외·대체휴무·출장·시수·대체시수는 화면 위쪽 탭에서
   h += grpHtml('🚌', '출장 관리') + kidHtml('att', false, 'trip-apply', '출장 신청') + kidHtml('att', false, 'trip-hist', '출장 신청 내역');
@@ -1170,6 +1172,7 @@ var CAL_MORE = false, CAL_TIP = [];
 function calFoot(more, html){   // 카드 아래: + 일정 추가 · 구글 캘린더 열기
   return '<div class="calfoot"><span class="mute">' + (html && more ? more : esc(more || '일정을 누르면 구글 캘린더에서 열립니다')) + '</span>'
     + '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (CAL_W.length ? '<button class="calopen" style="cursor:pointer" onclick="calForm(null)">＋ 일정 추가</button>' : '')
+    + '<button class="calopen" style="cursor:pointer" title="마이페이지에서 내 구글 캘린더를 연결해요" onclick="openMy(\'cal\')">👤 내 캘린더 연결</button>'
     + '<a class="calopen" href="https://calendar.google.com/calendar/r" target="_blank" rel="noopener">📅 구글 캘린더 열기 ↗</a></span></div>';
 }
 /* ---- 대시보드에서 일정 넣기·고치기 (우리 지회 캘린더에만, 고치기는 대시보드에서 넣은 일정만) ---- */
@@ -1184,7 +1187,7 @@ function calForm(key, day){
   var t1 = x && !x.allDay ? String(x.start).slice(11, 16) : '', t2 = x && !x.allDay && x.end ? String(x.end).slice(11, 16) : '', allDay = x ? !!x.allDay : true;
   $('modal').innerHTML = '<div class="modal nform"><h3>' + (x ? '일정 고치기' : '＋ 일정 추가') + '</h3>'
     + '<label>캘린더</label><select id="cf-cal" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit"' + (x ? ' disabled' : '') + '>'
-    + CAL_W.map(function(c){ return '<option value="' + c.ci + '"' + (x && String(x.ci) === String(c.ci) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>'
+    + CAL_W.map(function(c){ return '<option value="' + c.ci + '"' + (x && String(x.ci) === String(c.ci) ? ' selected' : '') + '>' + (c.mine ? '👤 ' : '') + esc(c.name) + '</option>'; }).join('') + '</select>'
     + '<label>제목</label><input type="text" id="cf-t" maxlength="200" value="' + esc(x ? x.title : '') + '" placeholder="예: 센터 운영회의">'
     + '<label>참여자 <span style="font-weight:400;color:#6b7280">(고르면 그 사람의 내 일정에도 보여요)</span></label>'
     + '<div style="display:flex;gap:6px"><select id="cf-ws" style="flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit" onchange="calWhoAdd(this.value);this.value=\'\'"><option value="">직원 고르기…</option></select>'
@@ -1276,7 +1279,7 @@ async function loadCal(){
     if (!j || !j.ok) {   // 캘린더가 연결되지 않은 지회: 안내만 표시
       $('calname').textContent = '구글 캘린더';
       $('calbox').innerHTML = '<div class="empty" style="padding:14px 6px">아직 우리 지회 구글 캘린더가 연결되지 않았습니다.'
-        + (ME.role === 'admin' || ME.role === 'lead' ? '<br><a href="#" onclick="go(\'org\',\'' + (ME.role === 'admin' ? 'chapters' : 'drive') + '\');return false">기관 설정 → ' + (ME.role === 'admin' ? '지회 관리' : '드라이브·캘린더 연결') + '</a>에서 캘린더를 연결하세요.' : '<br>지회 담당자에게 연결을 요청하세요.') + '</div>';
+        + (ME.role === 'admin' || ME.role === 'lead' ? '<br><a href="#" onclick="go(\'org\',\'' + (ME.role === 'admin' ? 'chapters' : 'drive') + '\');return false">기관 설정 → ' + (ME.role === 'admin' ? '지회 관리' : '드라이브·캘린더 연결') + '</a>에서 캘린더를 연결하세요.' : '<br>지회 담당자에게 연결을 요청하세요.') + '<br><a href="#" onclick="openMy(\'cal\');return false">👤 내 구글 캘린더 연결하기</a></div>';
       return;
     }
     card.classList.remove('hide'); $('calname').textContent = j.calendar_name || '구글 캘린더'; calKeep(j);
@@ -1311,7 +1314,7 @@ function openPunch(){
 }
 function closePunch(){ $('pmodal').classList.add('hide'); $('pframe').src = 'about:blank'; loadPunch(); loadBoard(); }
 async function loadPunch(){
-  if (!ATT || !ATT.staffName) return;
+  if (!ATT || !ATT.staffName || isSupp()) return;
   try {
     var r = await attCall('getMyAttendToday', JSON.stringify({ auth: { name: ATT.staffName } }));
     if (r && r.ok) { PUNCH_STD = r.std || null; setPunch(r.today); }
@@ -1491,6 +1494,54 @@ async function openMy(focus){
   var have = {}; items.forEach(function(x){ have[x.id] = x; });
   QORD = cur.filter(function(id){ return have[id]; }); QITEMS = have; qordDraw();
   if (focus === 'quick' || focus === 'slack') setTimeout(function(){ var h = $('my-' + focus); if (h) h.scrollIntoView({ block: 'start' }); }, 30);
+}
+/* ── 📅 내 캘린더: 서비스 계정에 공유한 내 구글 캘린더 연결 (30개까지) ── */
+var MYCAL = null;
+async function myCalLoad(){
+  var el = $('my-cl'); if (!el) return;
+  try { MYCAL = await calSend({ action: 'myCalList' }); } catch(e) { el.innerHTML = '<div class="note">' + esc(e.message || e) + '</div>'; return; }
+  myCalDraw();
+}
+function myCalDraw(){
+  var el = $('my-cl'); if (!el || !MYCAL) return;
+  var sa = MYCAL.sa_email || '', L = MYCAL.list || [];
+  var ip = 'padding:9px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;min-width:0';
+  el.innerHTML = (sa ? '<div class="note" style="line-height:1.6"><b>연결 방법</b><br>① 구글 캘린더 → 연결할 캘린더 ⋮ → <b>설정 및 공유</b><br>② <b>특정 사용자와 공유</b>에 아래 주소를 넣고 권한을 <b>"일정 변경"</b>으로 고르기<br>'
+      + '<div style="display:flex;gap:6px;align-items:center;margin:6px 0"><code style="flex:1;min-width:0;overflow-wrap:anywhere;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:.8rem">' + esc(sa) + '</code><button class="btn" onclick="myCalCopy()">복사</button></div>'
+      + '③ 같은 화면 아래 <b>캘린더 통합 → 캘린더 ID</b>를 복사해 아래에 붙여 넣기 (기본 캘린더는 내 구글 계정 주소)</div>' : '<div class="note">서비스 계정이 아직 설정되지 않았어요. 관리자에게 문의하세요.</div>')
+    + (L.length ? '<div class="mylist" style="display:block;max-height:none;overflow:visible;margin-top:8px">' + L.map(function(c){
+        return '<div style="display:flex;align-items:center;gap:6px;padding:8px 4px;border-top:1px solid var(--line);flex-wrap:wrap"><div style="flex:1;min-width:140px"><b>' + esc(c.name) + '</b>'
+          + ' <span style="font-size:.74rem;font-weight:700;padding:2px 8px;border-radius:99px;' + (c.writable ? 'background:#e6f6ec;color:#18794e">보기·고치기' : 'background:#fff4e5;color:#b45309">보기만') + '</span>'
+          + '<div class="mute" style="font-size:.76rem;overflow-wrap:anywhere">' + esc(c.calendar_id) + '</div></div>'
+          + (c.writable ? '' : '<button class="btn" title="공유 권한을 바꾼 뒤 눌러 주세요" onclick="myCalCheck(' + c.id + ')">권한 다시 확인</button>')
+          + '<button class="btn" onclick="myCalRename(' + c.id + ')">이름</button><button class="btn red" onclick="myCalDel(' + c.id + ')">끊기</button></div>';
+      }).join('') + '</div>' : '<div class="mute" style="margin-top:8px">아직 연결한 캘린더가 없어요.</div>')
+    + (sa ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="mc-id" placeholder="캘린더 ID 붙여 넣기" style="flex:2 1 200px;' + ip + '"><input id="mc-nm" placeholder="이름 (선택)" maxlength="40" style="flex:1 1 110px;' + ip + '"><button class="btn pri" id="mc-go" onclick="myCalAdd()">연결</button></div><div id="mc-msg" class="mute" style="margin-top:6px"></div>' : '');
+}
+function myCalCopy(){ var t = (MYCAL && MYCAL.sa_email) || ''; try { navigator.clipboard.writeText(t).then(function(){ toast('복사했어요.'); }, function(){ prompt('아래 주소를 복사하세요.', t); }); } catch(e) { prompt('아래 주소를 복사하세요.', t); } }
+function myCalChanged(){ ND_CAL.cache = {}; ND_CAL.drawn = false; loadCal(); }
+async function myCalAdd(){
+  var id = $('mc-id').value.trim(), btn = $('mc-go'); if (!id) { $('mc-msg').textContent = '캘린더 ID를 붙여 넣어 주세요.'; return; }
+  btn.disabled = true; $('mc-msg').textContent = '연결을 확인하는 중…';
+  try {
+    var r = await calSend({ action: 'myCalAdd', calendarId: id, name: $('mc-nm').value.trim() });
+    toast(r.writable ? '캘린더를 연결했어요.' : '연결했어요. 다만 "보기만" 가능해요 — 공유 권한을 "일정 변경"으로 바꾸면 고칠 수도 있어요.');
+    await myCalLoad(); myCalChanged();
+  } catch(e) { btn.disabled = false; $('mc-msg').textContent = e.message || String(e); }
+}
+async function myCalCheck(id){
+  try { var r = await calSend({ action: 'myCalCheck', id: id }); toast(r.writable ? '이제 일정을 넣고 고칠 수 있어요.' : '아직 "보기만" 가능해요. 공유 권한이 "일정 변경"인지 확인해 주세요.'); await myCalLoad(); myCalChanged(); }
+  catch(e) { toast(e.message || String(e)); }
+}
+async function myCalRename(id){
+  var c = ((MYCAL && MYCAL.list) || []).filter(function(x){ return x.id === id; })[0]; if (!c) return;
+  var nm = prompt('캘린더 이름', c.name); if (nm == null || !nm.trim()) return;
+  try { await calSend({ action: 'myCalRename', id: id, name: nm.trim() }); await myCalLoad(); myCalChanged(); } catch(e) { toast(e.message || String(e)); }
+}
+async function myCalDel(id){
+  var c = ((MYCAL && MYCAL.list) || []).filter(function(x){ return x.id === id; })[0]; if (!c) return;
+  if (!confirm('"' + c.name + '" 캘린더 연결을 끊을까요?\n(구글 캘린더의 일정은 지워지지 않아요)')) return;
+  try { await calSend({ action: 'myCalDel', id: id }); await myCalLoad(); myCalChanged(); } catch(e) { toast(e.message || String(e)); }
 }
 /* ── 🔔 Slack 알림 설정 (user_prefs.slack = {all, off:[]}, 처음엔 모두 켜짐) ── */
 var SLK_CATS = [
@@ -2361,6 +2412,7 @@ async function loadAtt(){
     ATT = w; renderNav(); supBadge();
     if (!w.staffName) { loadCal(); loadToday();
        if ($('punch')) $('punch').innerHTML = '<div class="note">근태 직원목록에 구글 계정이 연결되면 출퇴근을 기록할 수 있습니다.</div>'; el.innerHTML = '<div class="note">근태 직원목록에 내 구글 계정이 아직 연결되어 있지 않습니다.<br>지회 담당자에게 확인을 요청하세요.</div>'; return; }
+    if (isSupp()) { var ca = $('card-att'); if (ca) ca.style.display = 'none'; ['pbtn', 'pstat'].forEach(function(i){ if ($(i)) $(i).classList.add('hide'); }); loadCal(); loadToday(); return; }
     loadPunch(); loadCal(); loadToday();
     var y = new Date().getFullYear();
     var b = await attCall('getMyLeaveBalance', JSON.stringify({ name: w.staffName, year: y }));

@@ -38,7 +38,12 @@
   .t-vert.has-logo .card-heading { padding: calc(var(--logo-size) + .65rem) 0 0; }
   #photo { display: block; width: 5rem; height: 5rem; object-fit: contain; margin-bottom: 1rem; }
   .t-vert #photo { margin-inline: auto; }
-  #logo { position: absolute; top: 1.7rem; right: 1.7rem; width: var(--logo-size); height: var(--logo-size); object-fit: contain; }
+  .logos { display: flex; gap: .6rem; align-items: center; margin-bottom: 1rem; }
+  .t-vert .logos { justify-content: center; }
+  .logos img { height: var(--logo-size); max-width: 45%; object-fit: contain; }
+  .plain { border-radius: .7rem; padding: .55rem .8rem; background: #ffffff1f; }
+  .t-white .plain { background: #f3f4f6; }
+  .plain span { display: block; font-size: .875rem; opacity: .85; }
   a { display: block; min-height: 2.75rem; border-radius: .7rem; padding: .55rem .8rem; background: #fff; color: #153575; font-weight: 650; }
   a:focus-visible { outline: 3px solid #ffd764; outline-offset: 3px; }
   a span { display: block; font-size: .875rem; color: #3c5076; }
@@ -49,7 +54,7 @@
 <main>
   <h1>명함 보기</h1>
   <article id="card" class="card" hidden>
-    <img id="logo" alt="기관 로고" hidden>
+    <div id="logos" class="logos" hidden><img id="logo" alt="기관 로고" hidden><img id="logo2" alt="기관 로고" hidden></div>
     <div class="card-heading">
       <img id="photo" alt="명함 사진" hidden>
       <h2 id="headingName"><span id="nameRow" class="name-row"><span id="name"></span><span id="title" class="position" hidden></span></span></h2>
@@ -60,7 +65,10 @@
     </div>
     <address>
       <a id="phoneLink"><span>전화</span><strong id="phone"></strong></a>
+      <a id="officeLink" hidden><span>사무실 전화</span><strong id="office"></strong></a>
       <a id="emailLink" hidden><span>이메일</span><strong id="email"></strong></a>
+      <div id="faxBox" class="plain" hidden><span>팩스</span><strong id="fax"></strong></div>
+      <div id="addrBox" class="plain" hidden><span>주소</span><strong id="address"></strong></div>
     </address>
     <p id="orgEn" class="org" lang="en" hidden><span id="orgText"></span></p>
   </article>
@@ -178,13 +186,13 @@ function fitEnglishOrganizationLine(line) {
       const encoded = fragment.slice(4).replace(/-/g, '+').replace(/_/g, '/');
       const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
       const fields = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-      if (!Array.isArray(fields) || fields.length < 5 || fields.length > 8 ||
+      if (!Array.isArray(fields) || fields.length < 5 || fields.length > 11 ||
           !fields.every(value => typeof value === 'string' && value.length <= 300)) return null;
-      const [name, phone, title, company, email, companyEnglish = '', template = 'blue', department = ''] = fields;
+      const [name, phone, title, company, email, companyEnglish = '', template = 'blue', department = '', office = '', fax = '', address = ''] = fields;
       if (!['blue', 'white', 'vert', 'white-vert'].includes(template)) return null;
       if (!name.trim() || !/^(?:02\d{7,8}|0[1-9]\d{8,9})$/.test(phone.replace(/-/g, ''))) return null;
       if (email && !/^[^\s@?#&]+@[^\s@?#&]+\.[^\s@?#&]+$/.test(email)) return null;
-      return { name, phone, title, company, email, companyEnglish, template, department };
+      return { name, phone, title, company, email, companyEnglish, template, department, office, fax, address };
     } catch {
       return null;
     }
@@ -233,9 +241,11 @@ function fitEnglishOrganizationLine(line) {
     const signedUrl = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/sign\/card-assets\/[^\s"'<>]+$/;   // 열 때마다 새로 만든 서명 주소(10분)
     const photo = signedUrl.test(shared?.photo || '') ? shared.photo : '';
     const logo = signedUrl.test(shared?.logo || '') ? shared.logo : '';
+    const logo2 = signedUrl.test(shared?.logo2 || '') ? shared.logo2 : '';
     const classes = card.template === 'white-vert' ? 't-white t-vert' : 't-' + card.template;
-    element('card').className = 'card ' + classes + (logo ? ' has-logo' : '');
-    for (const [id, src] of [['photo', photo], ['logo', logo]]) {
+    element('card').className = 'card ' + classes;
+    element('logos').hidden = !logo && !logo2;
+    for (const [id, src] of [['photo', photo], ['logo', logo], ['logo2', logo2]]) {
       element(id).hidden = !src;
       const image = element(id);
       if (src) {
@@ -257,6 +267,12 @@ function fitEnglishOrganizationLine(line) {
     element('emailLink').hidden = !card.email;
     if (card.email) element('emailLink').href = 'mailto:' + encodeURIComponent(card.email).replace('%40', '@');
     else element('emailLink').removeAttribute('href');
+    const telOk = v => /^[0-9-]{9,20}$/.test(v);
+    element('office').textContent = card.office;
+    element('officeLink').hidden = !card.office;
+    if (card.office && telOk(card.office)) element('officeLink').href = 'tel:' + card.office.replace(/-/g, ''); else element('officeLink').removeAttribute('href');
+    element('fax').textContent = card.fax; element('faxBox').hidden = !card.fax;
+    element('address').textContent = card.address; element('addrBox').hidden = !card.address;
     element('orgText').textContent = card.companyEnglish;
     element('orgEn').hidden = !card.companyEnglish;
     fitOrganization();

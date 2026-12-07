@@ -936,7 +936,7 @@ function drawDispatch() {
   const one = x => {
     const rep = (x.회신 || []).map(r => `<div style="font-size:14px;margin:4px 0;padding:6px 8px;border-left:3px solid var(--line)"><b>${r.결과 === '메모' ? '' : esc(r.차수) + '차 · '}${r.결과 === '가능' ? '가능' : r.결과 === '도협회확정' ? '도협회 확정' : r.결과 === '일정변경' ? '일정 변경' : r.결과 === '내용변경' ? '내용 변경' : r.결과 === '메모' ? '💬 ' + esc(r.쪽) + ' 글' : '조정 필요'}</b> <span class="hint" style="margin:0">${esc(r.일시)} ${esc(r.작성자 || '')}</span><br>${r.강사 ? '강사 ' + esc(r.강사) + (r.보조강사 ? ' · 보조 ' + esc(r.보조강사) : '') + '<br>' : ''}${r.희망일 ? '희망 날짜: ' + esc(r.희망일) + '<br>' : ''}${r.사유 ? '사유: ' + esc(r.사유) + '<br>' : ''}${r.메모 ? (r.결과 === '내용변경' ? '<span style="white-space:pre-wrap">' + esc(r.메모) + '</span>' : '메모: ' + esc(r.메모)) : ''}</div>`).join('');
     const sch = (x.일정 || []).map(s => `<span class="tag">${esc(s.일자)}${s.시간 ? ' ' + esc(s.시간) : ''}</span>`).join(' ');
-    const fee = x.강좌ID ? `<span class="badge ${x.강사비상태 === '서명완료' ? 'b-승인' : x.강사비상태 === '미작성' ? 'b-미제출' : 'b-제출완료'}">강사비 ${esc(x.강사비상태 === '서명대기' ? '서명 대기' : x.강사비상태)}</span>` : '';
+    const fee = x.강좌ID ? `<span class="badge ${x.강사비상태 === '서명완료' ? 'b-승인' : x.강사비상태 === '미작성' ? 'b-미제출' : 'b-제출완료'}">강사비 확인증 ${esc(x.강사비상태 === '서명대기' ? '서명 대기' : x.강사비상태)}</span>` : '';
     const open = !!P.open[x.파견ID];
     let act = '';
     if (adm) {
@@ -2567,6 +2567,51 @@ async function renderFee() {
   if (S.tab !== 'fee') return;
   drawFee(H);
 }
+// 강사별 합계 (연말정산용): 확인증을 강사 이름으로 묶어 연도별 합계. 연도 = 확인증 교육기간의 끝날 기준
+function feeSumRows(H) {
+  const f = S.fee, y = String(f.sumY || ''), only = f.sumSigned !== false;
+  const list = H.확인증.filter(c => String(c.기간종료 || c.기간시작).slice(0, 4) === y && (!only || c.상태 === '서명완료'));
+  const by = {};
+  list.forEach(c => {
+    const t = feeTaxCalc(c.원천세, c.총액), o = by[c.강사명] = by[c.강사명] || { 이름: c.강사명, 건: [], 총액: 0, 소득세: 0, 지방세: 0, 실지급: 0, 구분: {} };
+    o.건.push(c); o.총액 += c.총액; o.소득세 += t.inc; o.지방세 += t.loc; o.실지급 += c.실지급액; o.구분[FEE_TAX_LABEL[c.원천세] || c.원천세] = 1;
+  });
+  return Object.values(by).sort((a, b) => a.이름.localeCompare(b.이름, 'ko'));
+}
+function feeSumHtml(H) {
+  const f = S.fee, n = (v) => Number(v || 0).toLocaleString('ko-KR');
+  const years = [...new Set(H.확인증.map(c => String(c.기간종료 || c.기간시작).slice(0, 4)).filter(Boolean))].sort().reverse();
+  const thisY = S.init.today.slice(0, 4);
+  if (years.indexOf(thisY) === -1) years.unshift(thisY);
+  if (!f.sumY) f.sumY = thisY;
+  const rows = feeSumRows(H), tot = rows.reduce((a, r) => ({ 건: a.건 + r.건.length, 총액: a.총액 + r.총액, 소득세: a.소득세 + r.소득세, 지방세: a.지방세 + r.지방세, 실지급: a.실지급 + r.실지급 }), { 건: 0, 총액: 0, 소득세: 0, 지방세: 0, 실지급: 0 });
+  return `<div class="panel"><div class="row" style="flex-wrap:wrap;gap:8px"><b>강사별 합계</b>
+      <select id="fsY" style="width:auto">${years.map(y => `<option value="${y}" ${y === String(f.sumY) ? 'selected' : ''}>${y}년</option>`).join('')}</select>
+      <label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-weight:400"><input type="checkbox" id="fsSigned" style="width:auto" ${f.sumSigned !== false ? 'checked' : ''}> 서명완료만</label>
+      <span class="spacer"></span>${rows.length ? '<button class="btn small" id="fsXls">⬇ 엑셀</button>' : ''}</div>
+    <p class="hint" style="margin:6px 0 8px">확인증의 <b>교육기간 끝날</b>이 고른 연도에 들어가는 것을 강사 이름별로 더했습니다. 이름을 누르면 확인증별 내역이 보입니다. 같은 사람인데 이름을 다르게 적었으면 따로 나옵니다.</p>
+    ${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>강사</th><th class="r">확인증</th><th class="r">강사료 합계</th><th class="r">소득세</th><th class="r">지방소득세</th><th class="r">실지급액 합계</th><th>원천세 구분</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr style="cursor:pointer" data-fsx="${i}"><td><b>${esc(r.이름)}</b> <span class="hint" style="margin:0">▾</span></td><td class="r num">${r.건.length}건</td><td class="r num">${n(r.총액)}</td><td class="r num">${n(r.소득세)}</td><td class="r num">${n(r.지방세)}</td><td class="r num"><b>${n(r.실지급)}</b></td><td>${esc(Object.keys(r.구분).join(', '))}</td></tr>
+        <tr data-fsd="${i}" style="display:none;background:var(--bg,#f8fafc)"><td colspan="7"><div style="font-size:.9em">${r.건.map(c => `<div class="row" style="gap:8px;padding:2px 0"><span class="num">${esc(c.기간시작)} ~ ${esc(c.기간종료)}</span><span class="num">강사료 ${n(c.총액)}</span><span class="num">실지급 ${n(c.실지급액)}</span>${feeBadge(c.상태)}<span class="spacer"></span><button class="btn small" data-fsopen="${esc(c.확인증ID)}">열기</button></div>`).join('')}</div></td></tr>`).join('')}
+      <tr style="border-top:2px solid var(--line,#ddd)"><td><b>합계</b> (${rows.length}명)</td><td class="r num"><b>${tot.건}건</b></td><td class="r num"><b>${n(tot.총액)}</b></td><td class="r num"><b>${n(tot.소득세)}</b></td><td class="r num"><b>${n(tot.지방세)}</b></td><td class="r num"><b>${n(tot.실지급)}</b></td><td></td></tr>
+      </tbody></table></div>` : `<p class="hint">${esc(String(f.sumY))}년에 ${f.sumSigned !== false ? '서명이 끝난 ' : ''}강사비 확인증이 없습니다.</p>`}</div>`;
+}
+function feeSumBind(H) {
+  const f = S.fee;
+  $('#fsY').onchange = () => { f.sumY = $('#fsY').value; drawFee(H); };
+  $('#fsSigned').onchange = () => { f.sumSigned = $('#fsSigned').checked; drawFee(H); };
+  document.querySelectorAll('[data-fsx]').forEach(tr => tr.onclick = (e) => { if (e.target.closest('button')) return; const d = document.querySelector(`[data-fsd="${tr.dataset.fsx}"]`); if (d) d.style.display = d.style.display === 'none' ? '' : 'none'; });
+  document.querySelectorAll('[data-fsopen]').forEach(b => b.onclick = () => act(b, async () => {
+    const c = await call('getFeeCert', b.dataset.fsopen); f.view = ''; f.ed = Object.assign({ id: c.확인증ID }, c); drawFee(H); $('#feeEd').scrollIntoView({ behavior: 'smooth' });
+  }));
+  if ($('#fsXls')) $('#fsXls').onclick = () => {
+    const rows = feeSumRows(H), lab = (r) => Object.keys(r.구분).join(', ');
+    downloadXlsx(`강사비 강사별 합계 ${f.sumY}년`, [
+      { name: '강사별 합계', freeze: 1, rows: [['강사', '확인증 수', '강사료 합계', '소득세', '지방소득세', '실지급액 합계', '원천세 구분'], ...rows.map(r => [r.이름, r.건.length, r.총액, r.소득세, r.지방세, r.실지급, lab(r)])] },
+      { name: '확인증별 내역', freeze: 1, rows: [['강사', '시작일', '종료일', '강사료', '원천세', '소득세', '지방소득세', '실지급액', '상태', '서명일시'], ...rows.flatMap(r => r.건.map(c => { const t = feeTaxCalc(c.원천세, c.총액); return [c.강사명, c.기간시작, c.기간종료, c.총액, FEE_TAX_LABEL[c.원천세] || '', t.inc, t.loc, c.실지급액, c.상태, c.서명일시]; }))] }
+    ]);
+  };
+}
 function feeBadge(s) { return s === '서명완료' ? '<span class="badge b-승인">서명완료</span>' : s === '서명대기' ? '<span class="badge b-제출완료">서명 대기</span>' : '<span class="badge b-미제출">작성</span>'; }
 function drawFee(H) {
   const f = S.fee, ed = f.ed, locked = !!ed && ed.상태 === '서명완료';
@@ -2599,6 +2644,8 @@ function drawFee(H) {
       : `<div class="row" style="margin-top:6px"><button class="btn small primary" id="feeLink" ${locked ? 'disabled' : ''}>서명 링크 만들기</button></div><p class="hint" style="margin:6px 0 0">${locked ? '서명이 끝났습니다.' : '먼저 저장한 뒤 링크를 만드세요. 링크를 만들면 상태가 “서명 대기”가 됩니다.'}</p>`}
       ${ed.서명 ? `<div style="margin-top:8px"><span class="hint" style="margin:0">강사 서명 · ${esc(ed.서명일시)}</span><br><img src="${esc(ed.서명)}" alt="강사 서명" style="height:60px;border:1px solid var(--line);border-radius:8px;background:#fff"></div>` : ''}</div>` : ''}</div>` : '';
   view().innerHTML = `<h2>강사비</h2>
+    <div class="row" style="gap:6px;margin:4px 0 10px"><button class="btn small${f.view === 'sum' ? '' : ' primary'}" id="feeVMake">확인증 만들기·목록</button><button class="btn small${f.view === 'sum' ? ' primary' : ''}" id="feeVSum">📊 강사별 합계 (연말정산)</button></div>
+    ${f.view === 'sum' ? feeSumHtml(H) : `
     <p class="sub">강사 1명의 기간 내 강의를 모아 <b>강사비 확인증</b>을 만듭니다. 링크로 보내 서명받거나, 인쇄해서 직접 서명받습니다. 단가는 강좌 정보의 <b>강사비 기준</b>에 입력해 두면 자동 계산됩니다.</p>
     <div class="panel"><b>① 기간과 강사</b>
       <div class="row" style="margin-top:6px"><input type="date" id="feF" value="${esc(f.from)}" style="width:auto" aria-label="시작일"><span>~</span><input type="date" id="feT" value="${esc(f.to)}" style="width:auto" aria-label="종료일"><button class="btn small" id="feeGo">조회</button></div>
@@ -2608,7 +2655,10 @@ function drawFee(H) {
     <div class="panel"><div class="row"><h3 style="margin:0">확인증 목록</h3><span class="hint" style="margin:0">${H.확인증.length}건</span><span class="spacer"></span>${H.확인증.length ? '<button class="btn small" id="feeXls">⬇ 엑셀</button>' : ''}</div>
       ${H.확인증.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>강사</th><th>기간</th><th class="r">강사료</th><th class="r">실지급액</th><th>상태</th><th></th></tr></thead><tbody>
         ${H.확인증.map(c => `<tr><td><b>${esc(c.강사명)}</b></td><td class="num">${esc(c.기간시작)} ~ ${esc(c.기간종료)}</td><td class="r num">${n(c.총액)}</td><td class="r num">${n(c.실지급액)}</td><td>${feeBadge(c.상태)}</td><td class="r"><button class="btn small" data-fopen="${esc(c.확인증ID)}">열기</button></td></tr>`).join('')}</tbody></table></div>`
-        : '<p class="hint">아직 만든 확인증이 없습니다.</p>'}</div>`;
+        : '<p class="hint">아직 만든 확인증이 없습니다.</p>'}</div>`}`;
+  $('#feeVMake').onclick = () => { f.view = ''; drawFee(H); };
+  $('#feeVSum').onclick = () => { f.view = 'sum'; f.ed = null; drawFee(H); };
+  if (f.view === 'sum') { feeSumBind(H); return; }
   const redraw = async () => { drawFee(await call('getFeeHub', f.from, f.to)); };
   const upSum = () => { if (!ed) return; const t = feeTotals(ed); $('#feeSum').innerHTML = `<div class="row"><span>강사료 합계</span><span class="spacer"></span><b>${n(t.total)}원</b></div><div class="row"><span>소득세</span><span class="spacer"></span><span>- ${n(t.inc)}원</span></div><div class="row"><span>지방소득세</span><span class="spacer"></span><span>- ${n(t.loc)}원</span></div><div class="row" style="font-size:18px"><b>실지급액</b><span class="spacer"></span><b>${n(t.net)}원</b></div>`; };
   $('#feeGo').onclick = () => { f.from = $('#feF').value; f.to = $('#feT').value; if (!f.from || !f.to) return toast('기간을 입력해 주세요.', true); f.ed = null; renderFee(); };

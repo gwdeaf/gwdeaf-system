@@ -39,7 +39,8 @@ async function signed(path) {
 
 // 공유 페이지가 읽는 명함 정보 (#v1.<base64url JSON>) — 명함 앱과 같은 형식
 function fragmentOf(c) {
-  const f = [c.name || '', c.phone || '', c.title || '', c.company || '', c.email || '', c.org_en || '', c.template || 'blue', c.department || ''];
+  const f = [c.name || '', c.phone || '', c.title || '', c.company || '', c.email || '', c.org_en || '', c.template || 'blue', c.department || '',
+             c.office_phone || '', c.fax || '', c.address || ''];   // 9~11번째: 사무실 전화 · 팩스 · 주소 (107 SQL)
   const b = Buffer.from(JSON.stringify(f), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return '#v1.' + b;
 }
@@ -47,8 +48,8 @@ function fragmentOf(c) {
 async function viewCard(token) {
   const card = await rest('/rpc/card_share_lookup', { method: 'POST', body: JSON.stringify({ p_token: token }) });
   if (!card || typeof card !== 'object') return null;
-  const [photo, logo] = await Promise.all([signed(card.photo_path), signed(card.logo_path)]);
-  return { fragment: fragmentOf(card), photo, logo };
+  const [photo, logo, logo2] = await Promise.all([signed(card.photo_path), signed(card.logo_path), signed(card.logo2_path)]);
+  return { fragment: fragmentOf(card), photo, logo, logo2 };
 }
 
 // 로그인한 직원 확인 (구글 계정 · 허용 도메인 · 사용 중인 직원)

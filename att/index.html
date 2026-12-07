@@ -5005,7 +5005,7 @@ function leaveLineChanged(noSave) {
 /* 출장 신청서 결재라인 (업무 '출장') */
 function fillTripLine() { fillLineSelect('trq-line-box', 'trq-line', '출장'); }
 function tripLineChanged() { var v = document.getElementById('trq-line').value; try { localStorage.setItem(leaveLineKey('출장'), v); } catch (e) {}
-  try { tripPreview(); } catch (e) {} }
+  try { tripRenderAlso(null); } catch (e) {} try { tripPreview(); } catch (e) {} }
 function tripLineDept() { return myLineKey('출장'); }
 function tripLineFor(it) { return leaveUser && it && it.name === leaveUser.name ? (lineRecall('출장', it.start) || myLineKey('출장')) : (it && it.dept || ''); }   // 본인 출장이면 고른 결재라인
 // 결재란에 쓸 결재라인: 본인 문서면 그 업무에서 고른 결재라인, 남의 문서(선임이 보는 것 등)면 그 문서의 부서
@@ -5239,7 +5239,7 @@ function tripPreview() {
   var g = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
   var s = g('trq-start'), e = g('trq-end'), n = s && e ? Math.round((new Date(e + 'T00:00:00') - new Date(s + 'T00:00:00')) / 86400000) + 1 : 1;
   var pay = g('trq-pay') === '__etc' ? g('trq-pay-etc') : g('trq-pay');
-  var it = { docNo: '(신청하면 번호)', name: g('trq-name') || leaveUser.name, position: g('trq-pos') || leaveUser.position || '', dept: leaveUser.dept || '', contact: g('trq-contact'),
+  var it = { docNo: '(신청하면 번호)', name: g('trq-name') || leaveUser.name, position: g('trq-pos') || leaveUser.position || '', dept: lineDeptOf(myLineKey('출장')) || leaveUser.dept || '', contact: g('trq-contact'),
     line: tripLineDept(), passengers: (tripPassengers || []).slice(), purpose: g('trq-purpose'), start: s, end: e || s, days: n > 0 ? n : '', to: g('trq-to'), transport: g('trq-transport'),
     deputy: g('trq-deputy'), payment: pay, note: g('trq-note'), date: new Date().toISOString().split('T')[0] };
   try { pvDraw('trip-pv', tripReqHTML(it)); } catch (er) {}
@@ -6802,7 +6802,7 @@ function openTripForm(it) {
     document.getElementById('trq-to').value = it ? it.to : '';
     document.getElementById('trq-transport').value = it ? it.transport : '';
     document.getElementById('trq-note').value = it ? it.note : '';
-    tripRenderPassengers(); tripCalcDays(); tripRenderAlso(it);
+    tripRenderPassengers(); tripCalcDays(); tripRenderAlso(it || false);
     document.getElementById('trip-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   setTimeout(tripPreview, 100);
@@ -6810,11 +6810,13 @@ function openTripForm(it) {
 // 다른 부서 대장에도 기록 (부서마다 체크 + 그 부서에서 쓰는 직위)
 function tripRenderAlso(it) {
   var wrap = document.getElementById('trq-also-wrap'), box = document.getElementById('trq-also');
-  var my = String(leaveUser.dept || '').trim();
-  var depts = (tripCfg.depts || []).filter(function(d) { return d && d !== my; });
-  if (!depts.length) { wrap.style.display = 'none'; box.innerHTML = ''; return; }
+  var my = String(lineDeptOf(myLineKey('출장')) || leaveUser.dept || '').trim();   // 고른 결재라인의 부서는 빼고, 나머지 부서(직원 본래 부서 포함)를 보여 줌
+  var depts = (tripCfg.depts || []).slice(); var home = String(leaveUser.dept || '').trim(); if (home && depts.indexOf(home) < 0) depts.push(home);
+  depts = depts.filter(function(d) { return d && d !== my; });
   var cur = {};
   if (it) tripMine.forEach(function(x) { if (x.linked && x.group === it.id) cur[x.dept] = x.position; });
+  else if (it === null) Array.prototype.forEach.call(document.querySelectorAll('.trq-also-chk'), function(c) { if (c.checked) cur[c.getAttribute('data-dept')] = c.parentNode.querySelector('input[type=text]').value; });   // 결재라인을 바꿔도 체크 유지
+  if (!depts.length) { wrap.style.display = 'none'; box.innerHTML = ''; return; }
   wrap.style.display = '';
   box.innerHTML = depts.map(function(d, i) {
     var on = cur[d] !== undefined, pos = on ? cur[d] : ((tripCfg.myPos || {})[d] || leaveUser.position || '');
@@ -6870,7 +6872,7 @@ function submitTrip() {
     passengers: tripPassengers, purpose: document.getElementById('trq-purpose').value.trim(),
     start: document.getElementById('trq-start').value, end: document.getElementById('trq-end').value,
     to: document.getElementById('trq-to').value.trim(), transport: document.getElementById('trq-transport').value,
-    deputy: document.getElementById('trq-deputy').value, payment: pay, note: document.getElementById('trq-note').value.trim(), also: tripAlsoValue() };
+    deputy: document.getElementById('trq-deputy').value, payment: pay, note: document.getElementById('trq-note').value.trim(), also: tripAlsoValue(), dept: lineDeptOf(myLineKey('출장')) };   /* 부서 = 고른 결재라인의 부서 */
   lineRemember('출장', payload.start, myLineKey('출장'));
   gasRun('submitTripRequest', JSON.stringify(payload), function(res) {
     btn.disabled = false;

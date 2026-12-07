@@ -669,8 +669,8 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
         </div>
       </div>
       <div class="col">
-        <div class="card" id="todaycard" data-mi="📌" data-ml="내 일정 (1주일)" style="order:-1">
-          <div class="ctitle"><span>📌 내 일정 (1주일)</span><button class="btn" id="dg-btn" onclick="toggleDigest()" title="매일 아침(평일 9:00) Slack으로 오늘 일정 받기">🔔 알림 켜짐</button></div>
+        <div class="card" id="todaycard" data-mi="📌" data-ml="내 일정" style="order:-1">
+          <div class="ctitle"><span>📌 내 일정</span><button class="btn" id="dg-btn" onclick="toggleDigest()" title="매일 아침(평일 9:00) Slack으로 오늘 일정 받기">🔔 알림 켜짐</button></div>
           <div id="todaybox"><div class="empty">불러오는 중…</div></div>
         </div>
         <div class="card" id="card-att" data-mi="🗓" data-ml="내 근태" style="order:0">
@@ -1168,7 +1168,7 @@ window.addEventListener('message', function(e){
 });
 
 /* ── 출퇴근: 상단 버튼 + 대시보드 카드 ── */
-var CAL_MORE = false, CAL_TIP = [];
+var CAL_MORE = false, CAL_TIP = [], CAL_N = 10, ME_N = 10;   // 일정은 10줄씩, '더 보기'로 10줄 더
 function calFoot(more, html){   // 카드 아래: + 일정 추가 · 구글 캘린더 열기
   return '<div class="calfoot"><span class="mute">' + (html && more ? more : esc(more || '일정을 누르면 구글 캘린더에서 열립니다')) + '</span>'
     + '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (CAL_W.length ? '<button class="calopen" style="cursor:pointer" onclick="calForm(null)">＋ 일정 추가</button>' : '')
@@ -1277,7 +1277,7 @@ async function loadCal(reuse){
     if (reuse === true && CAL_J) j = CAL_J;
     else {
       var s = await sb.auth.getSession(); var tok = s.data && s.data.session && s.data.session.access_token;
-      var t = new Date(from + 'T00:00:00'); t.setDate(t.getDate() + 14);
+      var t = new Date(from + 'T00:00:00'); t.setDate(t.getDate() + 90);   // 앞으로 90일
       var to = t.toISOString().slice(0, 10);
       var r = await fetch(SB_URL + '/functions/v1/gdrive', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + tok, 'apikey': SB_ANON },
         body: JSON.stringify({ action:'calList', from: from, to: to }) });
@@ -1306,8 +1306,8 @@ async function loadCal(reuse){
       var st = x.allDay ? 0 : Date.parse(x.start), en = x.allDay ? 0 : Date.parse(x.end || x.start);
       return { s: sd, e: ed, title: x.title, tm: tm, allDay: !!x.allDay, st: st, en: en, place: x.place, ci: x.ci, cal: x.cal, link: x.link, edit: x.edit, eid: x.eid, who: x.who };
     }).filter(function(x){ return x.e >= from && (!CAL_ONLY || String(x.ci) === CAL_ONLY); });
-    if (!items.length) { $('calbox').innerHTML = legend + '<div class="empty">앞으로 14일간 일정이 없습니다.' + (multi ? '' : '<br><span class="mute">연결된 캘린더: ' + esc((j.cals || []).map(function(c){ return c.name; }).join(', ')) + '</span>') + '</div>' + calFoot(''); return; }
-    var shown = items.slice(0, (CAL_MORE || window.matchMedia('(max-width:860px)').matches) ? items.length : 8);   // 휴대폰은 2주 일정 모두, '더 보기' 누르면 PC도 모두
+    if (!items.length) { $('calbox').innerHTML = legend + '<div class="empty">앞으로 90일 동안 일정이 없습니다.' + (multi ? '' : '<br><span class="mute">연결된 캘린더: ' + esc((j.cals || []).map(function(c){ return c.name; }).join(', ')) + '</span>') + '</div>' + calFoot(''); return; }
+    var shown = items.slice(0, CAL_N);   // 10줄씩
     CAL_TIP = shown.map(function(x){ var d = new Date(x.s + 'T00:00:00'); return { title: x.title, when: dRange(x.s, x.e) + '(' + wd.charAt(d.getDay()) + ') ' + x.tm, place: x.place, who: x.who, cal: multi ? (((j.cals || []).filter(function(c){ return c.ci === x.ci; })[0] || {}).name || x.cal || '') : '', color: multi ? cidx[x.ci] : '' }; });
     $('calbox').innerHTML = legend + shown.map(function(x){
       var d = new Date(x.s + 'T00:00:00'), now = Date.now();
@@ -1315,7 +1315,7 @@ async function loadCal(reuse){
       var tag = x.link ? 'a href="' + esc(x.link) + '" target="_blank" rel="noopener" title="구글 캘린더에서 열기"' : 'div style="cursor:default"';
       return '<' + tag + ' class="sch" data-tip="' + shown.indexOf(x) + '"' + (state === 'done' ? ' style="opacity:.55"' : '') + '><div class="dt"><span class="cd">' + dRange(x.s, x.e) + '<small class="cw">(' + wd.charAt(d.getDay()) + ')</small></span><small class="ct">' + x.tm + '</small></div>'
         + '<div class="tx">' + (multi ? '<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + cidx[x.ci] + ';margin-right:5px"></i>' : '') + esc(x.title) + calPen(x) + (x.place || x.who ? '<small>' + esc([x.place, x.who ? '👥 ' + String(x.who).split(',').join(', ') : ''].filter(Boolean).join(' · ')) + '</small>' : '') + '</div></' + (x.link ? 'a' : 'div') + '>';
-    }).join('') + calFoot(items.length > shown.length ? '<a href="#" onclick="CAL_MORE=true;loadCal(true);return false" style="color:var(--pri);font-weight:700">그 외 ' + (items.length - shown.length) + '건 더 보기 ▾</a>' : '', true);
+    }).join('') + calFoot(items.length > shown.length ? '<a href="#" onclick="CAL_N+=10;loadCal(true);return false" style="color:var(--pri);font-weight:700">10건 더 보기 ▾ <span class="mute" style="font-weight:400">(남은 ' + (items.length - shown.length) + '건)</span></a>' : (CAL_N > 10 ? '<a href="#" onclick="CAL_N=10;loadCal(true);return false" style="color:var(--pri);font-weight:700">접기 ▴</a>' : ''), true);
   } catch(e) { $('calbox').innerHTML = '<div class="note">캘린더를 불러오지 못했습니다. (' + esc(e.message || e) + ')</div>'; }
 }
 function openPunch(){
@@ -2389,20 +2389,23 @@ function renderToday(){
     var tag = x.link ? 'a href="' + esc(x.link) + '" target="_blank" rel="noopener"' : 'div style="cursor:default"';
     return '<' + tag + ' class="sch"><div class="dt" style="width:64px">' + esc(x.at || '종일') + '</div><div class="tx">' + esc(x.ic || '') + ' ' + esc(x.t || '') + (x.pen || '') + '</div></' + (x.link ? 'a' : 'div') + '>';
   };
-  // 앞으로 6일 (캘린더에서 제목에 내 이름이 있는 일정: [휴가]·[출장] 자동 입력 포함)
-  var week = '', base = new Date(seoulToday() + 'T00:00:00');
-  for (var i = 1; i <= 6; i++) {
+  // 앞으로 일정 (내 캘린더 + 캘린더에서 제목·참여자에 내 이름이 있는 일정) — 10줄씩, 더 보기
+  var week = '', base = new Date(seoulToday() + 'T00:00:00'), cnt = 0, more = 0;
+  for (var i = 1; i <= 90; i++) {
     var dd = new Date(base); dd.setDate(base.getDate() + i);
     var ds = dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0') + '-' + String(dd.getDate()).padStart(2, '0');
     var its = nm ? (CAL_ALL || []).filter(function(x){ var a = String(x.start).slice(0, 10), b = String(x.end || x.start).slice(0, 10); if (b < a) b = a; return a <= ds && b >= ds && mine(x); }) : [];
     if (!its.length) continue;
     its.sort(function(a, b){ return String(a.allDay ? '' : a.start).localeCompare(String(b.allDay ? '' : b.start)); });
+    if (cnt >= ME_N) { more += its.length; continue; }
+    its = its.slice(0, ME_N - cnt); cnt += its.length;
     week += '<div class="mute" style="font-weight:700;padding:8px 2px 2px">' + (dd.getMonth() + 1) + '/' + dd.getDate() + ' (' + '일월화수목금토'[dd.getDay()] + ')</div>'
       + its.map(function(x){ var t = String(x.title || ''); return row({ pen: calPen(x), ic: isMineCal(x.ci) ? '👤' : /^\s*\[휴가\]/.test(t) ? '🌴' : /^\s*\[출장\]/.test(t) ? '🚗' : '📅', at: x.allDay ? '' : String(x.start).slice(11, 16), t: t + (x.place ? ' (' + x.place + ')' : ''), link: x.link }); }).join('');
   }
   var todayHtml = items.length ? items.map(row).join('') : '<div class="empty" style="padding:10px 6px">오늘 등록된 내 일정이 없어요.</div>';
   el.innerHTML = '<div class="mute" style="font-weight:700;padding:2px 2px 2px">오늘</div>' + todayHtml
-    + (week || '<div class="mute" style="padding:8px 2px 0">앞으로 6일 동안 캘린더에 내 이름이 들어간 일정이 없어요.</div>') + warn
+    + (week || '<div class="mute" style="padding:8px 2px 0">앞으로 캘린더에 내 이름이 들어간 일정이 없어요.</div>')
+    + (more ? '<div style="padding:8px 2px 0"><a href="#" onclick="ME_N+=10;renderToday();return false" style="color:var(--pri);font-weight:700">10건 더 보기 ▾ <span class="mute" style="font-weight:400">(남은 ' + more + '건)</span></a></div>' : (ME_N > 10 ? '<div style="padding:8px 2px 0"><a href="#" onclick="ME_N=10;renderToday();return false" style="color:var(--pri);font-weight:700">접기 ▴</a></div>' : '')) + warn
     + '<div class="calfoot"><span class="mute">👤 = 내 캘린더 (나만 보임)</span><span style="display:flex;gap:6px;flex-wrap:wrap">'
     + (CAL_W.some(function(c){ return c.mine; }) ? '<button class="calopen" style="cursor:pointer" onclick="calForm(null, null, CAL_W.filter(function(c){ return c.mine; })[0].ci)">＋ 내 일정 추가</button>' : '')
     + '<button class="calopen" style="cursor:pointer" onclick="openMy(\'cal\')">👤 내 캘린더 연결</button></span></div>';

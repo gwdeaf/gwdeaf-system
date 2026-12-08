@@ -814,7 +814,8 @@ function renderNav(){
   var h = topHtml('notice:s:', '📢', '공지사항', 'goNotice()').replace('</a>', '<span class="nbadge hide" id="nt-badge"></span></a>');   // 홈 공지사항으로 바로
   h += topHtml('inq:s:', '💬', '문의함', "go('inq')").replace('</a>', '<span class="nbadge hide" id="inq-badge"></span></a>');
   if (!isSupp()) { h += grpHtml('🏖', '근태 / 휴가 관리');
-  [['leave-apply','휴가(시수) 신청'],['overtime','시간외 신청'],['leave','내 근태현황']].forEach(function(k){ h += kidHtml('att', false, k[0], k[1]); }); }   // 월별 근태현황은 내 근태현황 안의 탭
+  [['leave-apply','휴가(시수) 신청'],['overtime','시간외 신청'],['leave','내 근태현황']].forEach(function(k){ h += kidHtml('att', false, k[0], k[1]); });
+  h += kidHtml('att', false, 'printreq', '출력 요청').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge' + (PRN ? '' : ' hide') + '" id="pr-badge">' + PRN + '</span></a>'); }   // 센터장·지회장이 부탁한 출력물 (받은 수 빨간 숫자)   // 월별 근태현황은 내 근태현황 안의 탭
   if (ATT && ATT.staff && ATT.staff.role === '선임')   // 선임만 보임 (기존 '선임 확인' 권한 그대로)
     h += topHtml(mid('att', false, 'senior:leavemgr'), '✅', '선임 확인', "go('att','senior:leavemgr',false)").replace('class="top"', 'class="top" style="display:flex;align-items:center"').replace('</a>', supB('total') + '</a>');   // 휴가·시간외·대체휴무·출장·시수·대체시수는 화면 위쪽 탭에서
   if (!isSupp()) h += grpHtml('🚌', '출장 관리') + kidHtml('att', false, 'trip-apply', '출장 신청') + kidHtml('att', false, 'trip-hist', '출장 신청 내역');   // 근로지원인은 출장 메뉴 없음
@@ -1160,6 +1161,7 @@ window.addEventListener('message', function(e){
   if (d.type === 'edu-badge' && e.source === $('frame').contentWindow) { eduBadge(); return; }
   if (d.type === 'book-badge' && e.source === $('frame').contentWindow) { bookBadgeSet(d.n); return; }
   if (d.type === 'char-badge' && e.source === $('frame').contentWindow) { charBadgeSet(d.n); return; }
+  if (d.type === 'pr-badge' && e.source === $('frame').contentWindow) { prBadgeSet(d.n); return; }
   if (d.type === 'nav-go' && e.source === $('frame').contentWindow && d.kind) { go(d.kind, d.tab || '', !!d.adm); return; }
   if (d.type === 'edu-tab' && e.source === $('frame').contentWindow && FR.key === 'edu:s') {
     if (!document.querySelector('#nav [data-id="' + mid('edu', false, d.tab) + '"]')) return;
@@ -2170,7 +2172,7 @@ function homeRefresh(force){
 var INQ = [], INQ_CUR = null, INQ_T = null;
 async function inqBadge(){
   try { var r = await sb.rpc('inq_badge'); var n = r.data || 0, b = $('inq-badge'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } } catch(e){}
-  docBadge(); bookBadge(); charBadge(); eduBadge(); supBadge();
+  docBadge(); bookBadge(); charBadge(); eduBadge(); supBadge(); prBadge();
 }
 // 선임: 후임이 신청해서 내가 처리할 건수 (시간외 사전신청·보고 확인·대체휴무)
 var SUPN = {};   // { total, req(시간외·대체휴무), sisu(시수·병가 시간), alt(대체시수) }
@@ -2182,6 +2184,10 @@ async function supBadge(){
   try { var r = await attCall('getSupervisorPending', JSON.stringify({ auth: { name: ATT.staffName } })); if (!r || !r.ok) return; SUPN = { total: r.total || 0, req: r.req != null ? r.req : (r.total || 0), sisu: r.sisu || 0, alt: r.alt || 0 }; } catch(e){ return; }
   document.querySelectorAll('[data-sup]').forEach(function(b){ var n = SUPN[b.getAttribute('data-sup')] || 0; b.textContent = n; b.classList.toggle('hide', !n); });
 }
+// 출력 요청: 센터장·지회장이 나에게 부탁한 출력물 중 아직 안 한 수
+var PRN = 0;
+function prBadgeSet(n){ PRN = n || 0; var b = $('pr-badge'); if (b) { b.textContent = PRN; b.classList.toggle('hide', !PRN); } }
+async function prBadge(){ if (PV || !ATT || !ATT.staffName || isSupp()) return; try { var r = await attCall('printReqCount', JSON.stringify({})); if (r && r.ok) prBadgeSet(r.count); } catch(e){} }
 async function eduBadge(){ var b = $('edu-badge'); if (!b) return; try { var r = await sb.rpc('edu_confirm_badge'); var n = r.data || 0; b.textContent = n; b.classList.toggle('hide', !n); } catch(e){} }
 // 받은 공문 중 아직 접수 안 된 수 (우리 지회 누군가 접수하면 사라짐)
 var BOOKN = 0;
@@ -2448,7 +2454,7 @@ async function loadAtt(){
   try {
     var w = await attCall('whoami');
     if (!w || !w.ok) { el.innerHTML = '<div class="note">근태 정보를 불러오지 못했습니다.<br>' + esc((w && w.msg) || '') + '</div>'; return; }
-    ATT = w; renderNav(); supBadge();
+    ATT = w; renderNav(); supBadge(); prBadge();
     if (!w.staffName) { loadCal(); loadToday();
        if ($('punch')) $('punch').innerHTML = '<div class="note">근태 직원목록에 구글 계정이 연결되면 출퇴근을 기록할 수 있습니다.</div>'; el.innerHTML = '<div class="note">근태 직원목록에 내 구글 계정이 아직 연결되어 있지 않습니다.<br>지회 담당자에게 확인을 요청하세요.</div>'; return; }
     if (isSupp()) { var ca = $('card-att'); if (ca) ca.style.display = 'none'; ['pbtn', 'pstat'].forEach(function(i){ if ($(i)) $(i).classList.add('hide'); }); loadCal(); loadToday(); return; }

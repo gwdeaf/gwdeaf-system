@@ -93,6 +93,8 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
 .empty{color:var(--mute);text-align:center;padding:26px 6px;font-size:.9rem}
 /* 공지 */
 .nt{border-top:1px solid var(--line)}
+.ntcats{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}.ntcats button{border:1px solid var(--line);background:transparent;color:inherit;border-radius:999px;padding:4px 11px;font-size:.85rem;cursor:pointer}.ntcats button.on{background:#2f5bd6;border-color:#2f5bd6;color:#fff}.ntcats button .nbadge{margin-left:4px}
+.b-cat{background:#eef2ff;color:#2f5bd6}.b-cat.c1{background:#e8f6ee;color:#1f7a4d}.b-cat.c2{background:#fff3e0;color:#b25f00}
 .nt:first-child{border-top:0}
 .nth{display:flex;align-items:center;gap:9px;padding:13px 2px;cursor:pointer}
 .nth .t{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -658,6 +660,7 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
       <div class="col">
         <div class="card" id="card-notice" data-mi="📢" data-ml="공지사항" style="order:1">
           <div class="ctitle"><span>📢 공지사항</span><button class="btn pri hide" id="notice-add" onclick="openNotice()">+ 공지 쓰기</button></div>
+          <div id="ntcats" class="ntcats"></div>
           <div id="notices"><div class="empty">불러오는 중…</div></div>
         </div>
         <div class="card" id="card-board" data-mi="👥" data-ml="오늘의 현황" style="order:2">
@@ -1634,6 +1637,7 @@ var NREAD = {};
 function ntIsNew(n){ return n && !n.mine_sent && !NREAD[n.id] && (Date.now() - new Date(n.created_at).getTime()) < 30 * 864e5; }
 function ntUnread(){ return (NOTICES || []).filter(ntIsNew).length; }
 function ntCount(){
+  if (typeof ntChips === 'function' && NOTICES && NOTICES.length) ntChips();   // 분류 버튼의 안 읽은 수도 같이
   var n = ntUnread(), t = document.querySelector('#card-notice .ctitle span');
   if (t) { var b = t.querySelector('.nbadge'); if (!b) { b = document.createElement('span'); b.className = 'nbadge'; b.style.marginLeft = '6px'; t.appendChild(b); } b.textContent = n; b.classList.toggle('hide', !n); }
   var nb = $('nt-badge'); if (nb) { nb.textContent = n; nb.classList.toggle('hide', !n); }   // 왼쪽 메뉴 '공지사항' 옆 새 글 수
@@ -1645,9 +1649,31 @@ async function loadNotices(){
   var r = await sb.rpc('list_notices', { p_limit: 30 });
   if (r.error) { $('notices').innerHTML = '<div class="empty">공지를 불러오지 못했습니다.<br>' + esc(r.error.message) + '</div>'; return; }
   NOTICES = r.data || [];
+  try { var cr = await sb.rpc('notice_categories', { p_ids: NOTICES.map(function(n){ return n.id; }) }); NCAT = cr.data || {}; } catch(e){ NCAT = {}; }
+  ntDraw();
+}
+// 공지 분류 버튼: 전체 / 업데이트 / 사업·행사 / 기타 (마지막에 고른 버튼 기억)
+var NCAT = {}, NT_CATS = ['업데이트', '사업·행사', '기타'], NT_IC = { '업데이트': '📢', '사업·행사': '🎉', '기타': '📌' };
+var NT_CAT = (function(){ try { var v = localStorage.getItem('ntCat') || ''; return NT_CATS.indexOf(v) >= 0 ? v : ''; } catch(e){ return ''; } })();
+function ntCatOf(n){ return NCAT[String(n.id)] || '기타'; }
+function ntPick(c){ NT_CAT = c; try { localStorage.setItem('ntCat', c); } catch(e){} ntDraw(); }
+function ntChips(){
+  var cb = $('ntcats'); if (!cb) return;
+  cb.innerHTML = [''].concat(NT_CATS).map(function(c){
+    var un = NOTICES.filter(function(n){ return (!c || ntCatOf(n) === c) && ntIsNew(n); }).length;
+    return '<button type="button" class="' + (NT_CAT === c ? 'on' : '') + '" onclick="ntPick(\'' + c + '\')">' + (c ? NT_IC[c] + ' ' + c : '전체') + (un ? '<span class="nbadge">' + un + '</span>' : '') + '</button>';
+  }).join('');
+}
+function ntDraw(){
+  ntChips();
   if (!NOTICES.length) { $('notices').innerHTML = '<div class="empty">등록된 공지가 없습니다.</div>'; return; }
+  var shown = 0;
   $('notices').innerHTML = NOTICES.map(function(n, i){
+    var cat = ntCatOf(n);
+    if (NT_CAT && cat !== NT_CAT) return '';
+    shown++;
     return '<div class="nt"><div class="nth" onclick="toggleNotice(' + i + ')">'
+      + '<span class="badge b-cat c' + NT_CATS.indexOf(cat) + '">' + esc(cat) + '</span>'
       + (ntIsNew(n) ? '<span class="ntnew" id="nn' + i + '" title="안 읽음"></span>' : '')
       + (n.important ? '<span class="badge b-imp">중요</span>' : '')
       + (n.mine_sent ? '<span class="badge b-sent">보낸 공지</span>' : '')
@@ -1657,6 +1683,7 @@ async function loadNotices(){
       + '<span class="t">' + esc(n.title) + ((n.files || []).length ? ' 📎' : '') + '</span><span class="d">' + fmtDate(n.created_at) + '</span></div>'
       + '</div>';
   }).join('');
+  if (!shown) $('notices').innerHTML = '<div class="empty">' + esc(NT_CAT) + ' 공지가 없습니다.</div>';
   ntCount();
 }
 /* 공지 읽은 사람: 쓴 사람·사무국장·관리자에게만 '👁 읽음 n / m명' + 명단 */
@@ -1700,6 +1727,7 @@ function openNotice(i){
   var aud = n ? n.audience : (M.audiences[0] ? M.audiences[0].v : 'all');
   var sc = n ? (n.chapter_ids ? 'pick' : (n.all ? 'all' : 'mine')) : 'mine', picked = (n && n.chapter_ids) || [];
   $('modal').innerHTML = '<div class="modal nform"><h3>' + (n ? '공지 수정' : '공지 쓰기') + '</h3>'
+    + '<label>분류</label><div class="radios">' + NT_CATS.map(function(c){ var cur = n ? ntCatOf(n) : (NT_CAT || '기타'); return '<label><input type="radio" name="nt-cat" value="' + c + '"' + (c === cur ? ' checked' : '') + '> ' + NT_IC[c] + ' ' + c + '</label>'; }).join('') + '</div>'
     + '<label>제목</label><input type="text" id="nt-t" maxlength="100" value="' + esc(n ? n.title : '') + '">'
     + '<label>내용</label><textarea id="nt-b">' + esc(n ? n.body : '') + '</textarea>'
     + bfBox('nt', n ? (n.files || []) : [])
@@ -1792,6 +1820,8 @@ async function saveNotice(id){
     scope: sc, chapter_ids: ids, start_on: $('nt-s').value, end_on: $('nt-e').value, files: files } });
   if (r.error) { if (files.uploaded.length) sb.storage.from('board-files').remove(files.uploaded).catch(function(){}); toast(r.error.message); return; }
   var nid = r.data || id;
+  var catEl = document.querySelector('input[name=nt-cat]:checked');
+  if (catEl && nid) { var cr = await sb.rpc('notice_set_category', { p_id: Number(nid), p_cat: catEl.value }); if (cr.error) toast('공지는 저장했지만 분류는 저장하지 못했습니다: ' + cr.error.message); }
   if (pp || (id && POLLM[id])) {
     var pr = await sb.rpc('poll_save', { p_notice_id: nid, p: pp || null });
     if (pr.error) { closeModal(); toast('공지는 저장했지만 투표는 저장하지 못했습니다: ' + pr.error.message); loadNotices(); SYSNOTE = {}; return; }

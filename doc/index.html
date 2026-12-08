@@ -529,8 +529,8 @@ async function boot() {
   recvBadge();
   if (SUB.go) subGo(SUB.go); else goHome();
   try {   // 저장 안 한 작성 중 문서가 있으면 그 화면으로 다시 엶
-    const last = localStorage.getItem('docDraftLast:' + me.email);
-    if (last && ldGet(last === 'new' ? null : last)) openWrite(last === 'new' ? null : last);
+    const last = localStorage.getItem(ldLastKey());   // 부서마다 따로 (부서를 바꾸면 그 부서 것만)
+    if (last && ldGet(last === 'new' ? null : last)) openWrite(last === 'new' ? null : last, true);
   } catch (e) {}
   subReady();
 }
@@ -740,17 +740,19 @@ document.addEventListener('change', (e) => { if (e.target.id === 'fKind') kindCh
 window.addEventListener('resize', pvSoon);
 /* 작성 중 내용 자동 보관: 저장하지 않고 다른 메뉴로 갔다 와도 그대로 (이 컴퓨터·이 브라우저에만, 7일) */
 const LD_DAYS = 7;
-function ldKey(id) { return 'docDraft:' + (me && me.email || '') + ':' + (id || 'new'); }
+function ldDept() { return (me && me.dept) || ''; }   // 작성 중 보관도 부서마다 따로
+function ldKey(id) { return 'docDraft:' + (me && me.email || '') + ':' + ldDept() + ':' + (id || 'new'); }
+function ldLastKey() { return 'docDraftLast:' + (me && me.email || '') + ':' + ldDept(); }
 function ldSave() {
   if (!$('screenWrite').classList.contains('on') || !me) return;
   try {
     const k = ldKey(current && current.id);
     localStorage.setItem(k, JSON.stringify({ at: Date.now(), kind: $('fKind').value, form: readForm(), steps: readSteps() }));
-    localStorage.setItem('docDraftLast:' + me.email, current && current.id ? current.id : 'new');
+    localStorage.setItem(ldLastKey(), current && current.id ? current.id : 'new');
   } catch (e) {}
 }
 function ldGet(id) { try { const o = JSON.parse(localStorage.getItem(ldKey(id)) || 'null'); return o && Date.now() - o.at < LD_DAYS * 864e5 ? o : null; } catch (e) { return null; } }
-function ldClear(id) { try { localStorage.removeItem(ldKey(id)); localStorage.removeItem(ldKey('new')); localStorage.removeItem('docDraftLast:' + (me && me.email || '')); } catch (e) {} }
+function ldClear(id) { try { localStorage.removeItem(ldKey(id)); localStorage.removeItem(ldKey('new')); localStorage.removeItem(ldLastKey()); } catch (e) {} }
 let ldTimer = null;
 document.addEventListener('input', (e) => { if (e.target.closest && e.target.closest('#screenWrite')) { clearTimeout(ldTimer); ldTimer = setTimeout(ldSave, 600); } });
 document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('#screenWrite')) { clearTimeout(ldTimer); ldTimer = setTimeout(ldSave, 300); } });
@@ -763,7 +765,8 @@ function ldRestore(id) {   // 보관해 둔 내용이 있으면 화면에 다시
   renderPreview();
   return true;
 }
-async function openWrite(id) {
+const DOC_GONE = '다른 부서 문서이거나 삭제된 문서입니다. 위쪽 부서를 확인해 주세요.';
+async function openWrite(id, auto) {   // auto: 화면이 다시 열릴 때 자동으로 연 것 → 못 찾으면 조용히 목록으로
   showScreen('screenWrite');
   msg('writeMsg', ''); msg('stepsMsg', '');
   $('stepsBody').innerHTML = '';
@@ -789,8 +792,9 @@ async function openWrite(id) {
     if (!current) ldRestore(null);
     return;
   }
-  const { data, error } = await sb.from('doc_documents').select('*').eq('id', id).single();
-  if (error) return alert(errText(error));
+  const { data, error } = await sb.from('doc_documents').select('*').eq('id', id).maybeSingle();
+  if (error) { if (auto) { goHome(); return; } return alert(errText(error)); }
+  if (!data) { try { localStorage.removeItem(ldLastKey()); } catch (e) {} goHome(); if (!auto) alert(DOC_GONE); return; }
   current = data;
   $('writeTitle').textContent = `문서 수정 (${data.number || '번호 없음'} · ${data.status})`;
   fillForm(data);
@@ -918,8 +922,9 @@ async function submitClick() {
 async function openDoc(id) {
   showScreen('screenView');
   msg('viewMsg', '');
-  const { data: d, error } = await sb.from('doc_documents').select('*').eq('id', id).single();
+  const { data: d, error } = await sb.from('doc_documents').select('*').eq('id', id).maybeSingle();
   if (error) return alert(errText(error));
+  if (!d) { goHome(); return alert(DOC_GONE); }
   const { data: st } = await sb.from('doc_steps').select('*').eq('doc_id', id).order('seq');
   current = d;
   currentSteps = st || [];

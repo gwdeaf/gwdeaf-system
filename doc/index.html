@@ -1106,12 +1106,23 @@ function coopSig(s, as) {
   const img = s.method === '전자서명' && (s.status === '완료' || s.status === '전결') && as && as.sigs && as.sigs[(s.email || '').toLowerCase()];
   return img ? `<img src="${esc(img)}" style="max-height:9mm;max-width:28mm;vertical-align:middle">` : '';
 }
+// 업무협조전 왼쪽 위 기관명: 칸(폭 46mm) 안에 들어가게 줄 나누기 + 글씨 크기 자동
+//   '사단법인' 등 → 맨 위 작은 줄 / '…농아인협회' + 지회 이름 → 두 줄 / 그래도 길면 글씨를 줄임
+function coopHeadHtml(head) {
+  let t = String(head || '').trim(), corp = '';
+  const cm = t.match(/^(사단법인|사회복지법인|재단법인)\s*(.+)$/); if (cm) { corp = cm[1]; t = cm[2].trim(); }
+  let parts = [t];
+  const am = t.match(/^(.*?농아인협회)\s*(.+)$/), pm = t.match(/^(강원특별자치도|강원도)\s*(.+)$/);
+  if (am) parts = [am[1], am[2]]; else if (pm) parts = [pm[1], pm[2]];
+  const fit = (txt, max) => Math.max(7, Math.min(max, Math.floor(46 / (Math.max(1, String(txt).length) * 0.3528) * 10) / 10));   // 한 글자 ≈ 1em
+  const line = (txt, max, bold) => `<div style="font-size:${fit(txt, max)}pt;${bold ? 'font-weight:800;' : ''}white-space:nowrap;line-height:1.25">${esc(txt)}</div>`;
+  return (corp ? line(corp, 9.5, false) : '') + parts.map((x, i) => line(x, i === parts.length - 1 ? 14 : 11, i === parts.length - 1)).join('');
+}
 // 업무협조전 모양: 위쪽 상자(기관명 · 제목 · 결재칸 / 주소 · 연락처 / 결재라인) → 시행일 · 수신 · 제목 → 본문 → 단체장 + 직인생략
 function buildCoopHtml(d, f, steps, as, minH) {
   as = as || {}; const cfg = as.cfg || {};
   const head = cfg['머리 기관명'] || fullOrg(as.chapter_name || me.chapter_name);
-  const hm = String(head).match(/^(강원특별자치도|강원도)\s*(.+)$/);
-  const headHtml = hm ? `<div style="font-size:11pt">${esc(hm[1])}</div><div style="font-size:14pt;font-weight:800">${esc(hm[2])}</div>` : `<div style="font-size:14pt;font-weight:800">${esc(head)}</div>`;
+  const headHtml = coopHeadHtml(head);
   const chief = f.chief || cfg['협조전 단체장'] || cfg['발신명의'] || (head + '장');
   const chain = f.chain || cfg['협조전 결재라인'] || '';
   const lines = numberLines(parseLines(srcOf(f)));

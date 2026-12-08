@@ -2172,7 +2172,7 @@ function homeRefresh(force){
 var INQ = [], INQ_CUR = null, INQ_T = null;
 async function inqBadge(){
   try { var r = await sb.rpc('inq_badge'); var n = r.data || 0, b = $('inq-badge'); if (b) { b.textContent = n; b.classList.toggle('hide', !n); } } catch(e){}
-  docBadge(); bookBadge(); charBadge(); eduBadge(); supBadge(); prBadge();
+  docBadge(); bookBadge(); charBadge(); eduBadge(); supBadge();
 }
 // 선임: 후임이 신청해서 내가 처리할 건수 (시간외 사전신청·보고 확인·대체휴무)
 var SUPN = {};   // { total, req(시간외·대체휴무), sisu(시수·병가 시간), alt(대체시수) }
@@ -2187,7 +2187,16 @@ async function supBadge(){
 // 출력 요청: 센터장·지회장이 나에게 부탁한 출력물 중 아직 안 한 수
 var PRN = 0;
 function prBadgeSet(n){ PRN = n || 0; var b = $('pr-badge'); if (b) { b.textContent = PRN; b.classList.toggle('hide', !PRN); } }
-async function prBadge(){ if (PV || !ATT || !ATT.staffName || isSupp()) return; try { var r = await attCall('printReqCount', JSON.stringify({})); if (r && r.ok) prBadgeSet(r.count); } catch(e){} }
+var PR_AT = 0;   // 마지막으로 물어본 때 — 근태 서버 부담을 줄이려고 자주 묻지 않음
+async function prBadge(force){
+  if (PV || !ATT || !ATT.staffName || isSupp()) return;
+  if (!force && Date.now() - PR_AT < 60000) return;   // 1분 안에 또 묻지 않음
+  PR_AT = Date.now();
+  try { var r = await attCall('printReqCount', JSON.stringify({})); if (r && r.ok) prBadgeSet(r.count); } catch(e){}
+}
+// 출력 요청 숫자: 홈을 열 때 · 다른 창에 있다가 돌아왔을 때 · 10분마다 한 번 (예전: 2분마다)
+setInterval(function(){ if (!document.hidden) prBadge(true); }, 600000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) prBadge(); });
 async function eduBadge(){ var b = $('edu-badge'); if (!b) return; try { var r = await sb.rpc('edu_confirm_badge'); var n = r.data || 0; b.textContent = n; b.classList.toggle('hide', !n); } catch(e){} }
 // 받은 공문 중 아직 접수 안 된 수 (우리 지회 누군가 접수하면 사라짐)
 var BOOKN = 0;
@@ -2454,7 +2463,7 @@ async function loadAtt(){
   try {
     var w = await attCall('whoami');
     if (!w || !w.ok) { el.innerHTML = '<div class="note">근태 정보를 불러오지 못했습니다.<br>' + esc((w && w.msg) || '') + '</div>'; return; }
-    ATT = w; renderNav(); supBadge(); prBadge();
+    ATT = w; renderNav(); supBadge(); prBadge(true);
     if (!w.staffName) { loadCal(); loadToday();
        if ($('punch')) $('punch').innerHTML = '<div class="note">근태 직원목록에 구글 계정이 연결되면 출퇴근을 기록할 수 있습니다.</div>'; el.innerHTML = '<div class="note">근태 직원목록에 내 구글 계정이 아직 연결되어 있지 않습니다.<br>지회 담당자에게 확인을 요청하세요.</div>'; return; }
     if (isSupp()) { var ca = $('card-att'); if (ca) ca.style.display = 'none'; ['pbtn', 'pstat'].forEach(function(i){ if ($(i)) $(i).classList.add('hide'); }); loadCal(); loadToday(); return; }

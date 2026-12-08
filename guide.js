@@ -75,11 +75,11 @@
     '</ul>' +
     '<p class="hint">투표 결과는 시스템에 저장되어 마감 후에도 공지를 열면 다시 볼 수 있습니다. 공지를 지우거나 <b>투표 추가</b> 체크를 끄고 저장하면 투표 결과도 함께 지워집니다.</p>' },
 
-  { id: 'ask', ic: '🔎', t: '무엇이든 물어보기', show: ALL, b:
+  { id: 'ask', ic: '❓', t: 'FAQ · 무엇이든 물어보기', show: ALL, b:
     '<ol>' +
-    '<li>화면 오른쪽 아래 <b>🔎 무엇이든 물어보기</b>를 누릅니다.</li>' +
-    '<li>궁금한 것을 평소 말투로 적고 <b>찾기</b>를 누릅니다. (예: 시간외 신청은 어떻게 해요?) 아래 <b>휴가 신청 · 시간외 신청 · 출장 복명서 · 취소·삭제 · 슬랙 알림 · 출퇴근 사유 · 인쇄</b> 버튼을 눌러도 됩니다.</li>' +
-    '<li>이 사용 안내에서 맞는 설명을 최대 4개 찾아 줍니다. 찾은 낱말은 노란색으로 표시됩니다. 결과를 누르면 설명 전체가 보입니다.</li>' +
+    '<li>화면 오른쪽 아래 작은 <b>❓</b> 버튼을 누릅니다.</li>' +
+    '<li>처음 화면에 <b>자주 묻는 질문(FAQ)</b>이 분류별로 나옵니다. 질문을 누르면 답이 펼쳐집니다.</li>' +
+    '<li>찾는 질문이 없으면 위 칸에 평소 말투로 적고 <b>찾기</b>를 누릅니다. (예: 시간외 신청은 어떻게 해요?) FAQ와 이 사용 안내에서 맞는 설명을 찾아 주고, 찾은 낱말은 노란색으로 표시됩니다.</li>' +
     '<li>원하는 답이 없으면 아래 <b>💬 문의함에 질문하기</b>를 누릅니다.</li>' +
     '</ol>' +
     '<p class="hint">AI가 아니라 사용 안내에서 찾아 주는 도우미입니다. 내 권한에 맞는 설명만 찾습니다. (휴가 → 연차, 야근 → 시간외처럼 비슷한 말도 찾아요)</p>' },
@@ -567,6 +567,28 @@
     drawList(''); show(cur);
   };
 
+
+  /* ── ❓ 자주 묻는 질문 (지회 문의를 모아 정리) — 새 질문은 여기에 { c: 분류, q: 질문, a: 답(HTML) } 로 추가 ── */
+  var FAQ = [
+    { c: '📍 출퇴근', q: '사무실인데 "근무지 밖"이라고 나와요', a: '<p>휴대폰 위치와 <b>등록된 근무지 좌표</b>를 비교합니다.</p><ul><li>사무실 와이파이로 접속하면 위치 확인 없이 통과하고, <b>데이터(5G·LTE)</b>로 접속하면 위치를 확인합니다. 그래서 와이파이일 때만 되는 경우가 있습니다.</li><li>지회 근태 담당자가 <b>관리자 › 기관 설정 › 출퇴근 설정</b>에서 지도에 빨간 표시가 사무실 위에 있는지 확인해 주세요.</li><li>좌표를 다시 넣을 때는 <b>사무실 안에서 휴대폰으로</b> 📍 현재 위치로 → 저장. PC에서 누르면 위치가 크게 틀립니다.</li></ul>' },
+    { c: '📍 출퇴근', q: 'PC로 출퇴근하면 위치가 이상하게 나와요', a: '<p>PC에는 GPS가 없어 위치가 부정확합니다. 근태 담당자가 출퇴근 설정의 <b>사무실 인터넷 주소</b>에 [🖥️ 지금 이 PC 주소 넣기]로 사무실 주소를 등록하면, 사무실 인터넷으로 찍을 때 위치와 상관없이 근무지 안으로 기록됩니다.</p>' },
+    { c: '📍 출퇴근', q: '출퇴근을 잘못 찍었어요 / 범위 밖으로 기록됐어요', a: '<p>본인은 고칠 수 없습니다. 지회 근태 담당자가 <b>관리자 › 출퇴근 관리</b>에서 그 날짜를 열어 보정합니다. 보정 내용은 수정 이력에 남습니다.</p>' },
+    { c: '🏖 근태 · 휴가 · 출장', q: '선임 확인은 무엇을 해야 하나요?', a: '<p>담당 선임이 확인하는 것은 네 가지입니다.</p><ul><li>시간외 <b>사전신청 수락</b> (수락해야 근무 시계가 열림)</li><li>시계로 재지 않은 시간외 보고(직접 입력·자동 종료) <b>확인</b></li><li><b>시수</b>·병가(시간) 차시 확인</li><li><b>대체시수</b> 발생·사용 확인</li></ul><p>휴가·출장·대체휴무는 신청하면 바로 확정되고, 출력해서 종이로 결재합니다. <b>담당선임 칸이 비어 있는 직원</b>(센터장·지회장 등)은 위 네 가지가 자동으로 확인됩니다.</p>' },
+    { c: '🏖 근태 · 휴가 · 출장', q: '출장 신청서의 부서가 결재라인과 달라요 / 다른 부서 대장에도 올리고 싶어요', a: '<p>출장 신청서의 부서는 <b>고른 결재라인의 부서</b>를 따라갑니다. 결재라인을 다시 골라 보세요.</p><p>다른 부서 출장 대장에도 함께 올리려면 신청서 아래 <b>"다른 부서에도 등록"</b> 체크 칸에서 부서를 고르면 됩니다.</p>' },
+    { c: '🏖 근태 · 휴가 · 출장', q: '근로지원인은 왜 근태·휴가 메뉴가 안 보이나요?', a: '<p>직원목록의 직위나 근태 역할이 <b>근로지원인</b>이면 근태 대상에서 빠집니다(정상). 출장을 함께 갈 때는 직원이 출장 신청서의 <b>동행자</b> 목록에서 근로지원인 이름을 고르면 됩니다.</p>' },
+    { c: '🏖 근태 · 휴가 · 출장', q: '센터장·지회장 문서를 직원에게 출력해 달라고 하려면?', a: '<p>직위나 근태 역할이 센터장·지회장이면 인쇄 버튼을 누를 때 <b>[직접 인쇄] / [출력 요청]</b>을 고를 수 있습니다. 출력 요청 → 직원 고르기 → 보내기.</p><p>받은 직원은 왼쪽 메뉴 <b>근태/휴가 관리 › 출력 요청</b>에 빨간 숫자가 뜨고, [인쇄] → [완료]를 누르면 됩니다.</p>' },
+    { c: '📝 공문', q: '공문 기관명·발신명의가 다른 부서 이름으로 나와요', a: '<p>공문은 <b>지금 사용 중인 부서</b>(화면 위쪽 🏢 부서 칩)의 설정으로 나옵니다.</p><ul><li>위쪽 부서 칩이 맞는 부서인지 확인하세요.</li><li>그 부서로 둔 상태에서 <b>공문 › 공문 설정</b>의 머리 기관명·발신명의가 맞는지 확인하세요. 부서마다 따로 저장됩니다.</li></ul>' },
+    { c: '📝 공문', q: '부서를 바꿨더니 쓰던 문서가 안 보여요', a: '<p>공문 목록·번호·대장은 <b>부서별</b>로 보입니다. 위쪽 부서 칩을 문서를 쓴 부서로 바꾸면 다시 보입니다. 작성 중이던 내용도 그 부서로 돌아가면 이어서 쓸 수 있습니다.</p>' },
+    { c: '📝 공문', q: '업무협조전 아래 단체장 이름을 바꾸고 싶어요', a: '<p>그 부서로 둔 상태에서 <b>공문 › 공문 설정</b>의 <b>협조전 단체장</b> 칸을 고칩니다. 비워 두면 발신명의가 들어갑니다.</p>' },
+    { c: '📂 구글 드라이브 · 캘린더', q: '자동 쌓기 전의 예전 자료는 어떻게 넣나요?', a: '<p>자동 쌓기는 <b>켠 뒤에 새로 저장한 것만</b> 시트에 한 줄씩 붙입니다. 예전 자료는 각 화면의 <b>📊 시트로 저장(내보내기)</b>으로 한 번 넣어 주세요. 자동 쌓기를 켠 뒤 기간까지 내보내면 줄이 겹칠 수 있습니다.</p>' },
+    { c: '📂 구글 드라이브 · 캘린더', q: '시트에서 줄을 지워도 되나요? 시스템에서 지우면 시트에서도 지워지나요?', a: '<ul><li>시트에서 <b>줄(테스트 기록 등)을 지워도 괜찮습니다.</b> 다음 기록은 남은 내용 아래에 이어 붙습니다.</li><li>시스템에서 지우거나 고친 내용은 시트에 <b>반영되지 않습니다.</b> 시트에서도 직접 지우거나 고쳐 주세요.</li><li>시트 <b>파일 자체를 지우거나</b> 탭 이름·첫 줄(제목)을 바꾸면 저장이 안 될 수 있습니다.</li></ul>' },
+    { c: '📂 구글 드라이브 · 캘린더', q: '드라이브 폴더를 옮기거나 이름을 바꿔도 되나요?', a: '<p>괜찮습니다. 폴더와 시트는 고유 번호로 찾기 때문에 옮기거나 이름을 바꿔도 계속 저장됩니다. 단, <b>서비스 계정이 공유되지 않은 곳</b>으로 옮기거나 파일을 지우면 저장이 안 됩니다.</p>' },
+    { c: '📂 구글 드라이브 · 캘린더', q: '근태 자료를 부서별로 내보내려면?', a: '<p>근태 관리자 화면의 <b>출퇴근 관리</b>·<b>전체 직원 대시보드</b> 위쪽 <b>[전체 부서 ▼]</b>에서 부서를 고르면 화면·엑셀·인쇄·시트 저장이 그 부서 직원만 나옵니다. 시트는 그 부서의 근태 폴더에 저장됩니다.</p>' },
+    { c: '📂 구글 드라이브 · 캘린더', q: '내 구글 캘린더를 연결하려면? / 일정이 "(제목 없음)"으로 보여요', a: '<p>사용 안내의 <b>📅 내 캘린더 연결하기</b>를 따라 하세요. (마이페이지 › 내 캘린더)</p><p>"(제목 없음)"으로 보이면 구글 캘린더 공유 권한이 <b>"한가함/바쁨만 보기"</b>로 되어 있는 것입니다. <b>"일정 변경"</b> 이상으로 바꿔 주세요.</p>' },
+    { c: '💰 회계 · 통역 · 기타', q: '회계는 부서별로 따로인가요?', a: '<p>네. 계좌·예산·품의·결의·과목 코드가 모두 <b>부서별</b>로 따로 저장됩니다. 위쪽 부서 칩을 바꾸면 그 부서 회계가 보입니다.</p>' },
+    { c: '💰 회계 · 통역 · 기타', q: '통역일지에 다른 통역사 이름을 넣으려면? "외부"로 나오는 이유는?', a: '<p>시트 입력의 <b>통역사</b> 칸에 목록에서 고르거나 이름을 직접 적으면 됩니다.</p><p>도협회 수어문화원 부서 직원과 근로지원인은 출력할 때 이름 대신 <b>외부</b>로 표시됩니다.</p>' },
+    { c: '💰 회계 · 통역 · 기타', q: '영어로 된 오류 창이 떠요', a: '<ol><li>화면을 <b>새로고침</b>합니다.</li><li>위쪽 <b>부서 칩</b>이 맞는지 확인합니다. (다른 부서 자료는 열리지 않습니다)</li><li>그래도 뜨면 오류 창을 캡처해서 <b>💬 문의함</b>에 남겨 주세요.</li></ol>' }
+  ];
   /* ── 🔎 무엇이든 물어보기 (사용 안내에서 찾아 주는 도우미 · AI 아님, 무료) ── */
   var STOP = /^(어떻게|어떡해|어떻게해|하나요|해요|해야|하면|하려면|방법|뭐|무엇|어디|어디서|어디에|언제|누가|좀|수|있나요|있어요|되나요|돼요|안|싶어요|알려줘|알려주세요|궁금해요|무엇이든|하는|할|합니다|해주세요)$/;
   var SYN = { '내캘린더': ['내 캘린더', '캘린더'], '개인캘린더': ['내 캘린더', '캘린더'], '구글캘린더': ['캘린더'], '휴가': ['연차', '휴가'], '연가': ['연차'], '야근': ['시간외'], '초과근무': ['시간외'], '잔업': ['시간외'], '슬랙': ['슬랙', 'Slack'], 'slack': ['슬랙', 'Slack'],
@@ -577,6 +599,7 @@
   function askItems(ME) {
     ME = ME || {}; var out = [];
     var ok = function (s) { try { return !s.show || s.show(ME); } catch (e) { return false; } };
+    FAQ.forEach(function (f) { out.push({ ic: '❓', t: f.q, w: '자주 묻는 질문 · ' + f.c.replace(/^\S+\s/, ''), b: f.a, faq: true }); });
     SECTIONS.filter(ok).forEach(function (s) { out.push({ ic: s.ic, t: s.t, w: '사용 안내', b: s.b }); });
     var G = window.GUIDE_DETAIL || {};
     Object.keys(G).forEach(function (k) { (G[k].items || []).filter(ok).forEach(function (it) { out.push({ ic: it.ic || '📄', t: it.t, w: G[k].t, b: it.b }); }); });
@@ -603,6 +626,7 @@
         if (!best) hitAll = false; sc += best;
       });
       if (hitAll && groups.length > 1) sc += 8;
+      if (it.faq && sc > 0) sc += 6;   // FAQ 답을 먼저
       return { it: it, sc: sc, hits: hits, groups: groups };
     }).filter(function (r) { return r.sc > 0; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 4);
   }
@@ -621,7 +645,8 @@
     var a = Math.max(0, i - 30), s = (a ? '…' : '') + text.slice(a, a + 110) + (text.length > a + 110 ? '…' : '');
     return askMark('>' + askEsc(s) + '<', r.hits).slice(1, -1);
   }
-  var askCss = '#askBtn{position:fixed;right:18px;bottom:18px;z-index:8000;border:0;border-radius:999px;background:#2f5bd6;color:#fff;font-size:15px;font-weight:700;padding:12px 18px;box-shadow:0 6px 20px rgba(47,91,214,.35);cursor:pointer}' +
+  var askCss = '#askBtn{position:fixed;right:16px;bottom:16px;z-index:8000;border:0;border-radius:50%;width:44px;height:44px;padding:0;background:#2f5bd6;color:#fff;font-size:22px;font-weight:800;line-height:44px;text-align:center;box-shadow:0 4px 14px rgba(47,91,214,.35);cursor:pointer;opacity:.9}#askBtn:hover{opacity:1}' +
+    '.faqCat{margin:10px 0 4px;font-size:13px;font-weight:700;color:#64748b}.faqQ{border:1px solid #e5e9f2;border-radius:10px;margin:0 0 6px;overflow:hidden}.faqQ>b{display:block;padding:9px 12px;font-size:14px;cursor:pointer;font-weight:600}.faqQ>b:before{content:"Q ";color:#2f5bd6;font-weight:800}.faqQ.on{border-color:#2f5bd6}.faqQ.on>b{background:#f3f6ff}.faqQ>div{display:none;padding:2px 12px 10px;font-size:14px;color:#334155}.faqQ.on>div{display:block}' +
     '#askBox{position:fixed;right:18px;bottom:78px;z-index:8001;width:min(400px,calc(100vw - 24px));max-height:min(72vh,640px);background:#fff;border-radius:16px;box-shadow:0 14px 44px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden;font-size:15px;color:#1f2937}' +
     '#askHead{display:flex;align-items:center;gap:8px;padding:14px 16px;background:#2f5bd6;color:#fff}#askHead b{flex:1;font-size:16px}#askHead button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer}' +
     '#askForm{display:flex;gap:6px;padding:12px 14px 6px}#askQ{flex:1;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}#askForm button{border:0;background:#2f5bd6;color:#fff;border-radius:10px;padding:0 14px;font-weight:700;cursor:pointer}' +
@@ -632,11 +657,18 @@
     '#askOut mark{background:#fff3a3}#askOut h4{margin:12px 0 4px;color:#2f5bd6;font-size:15px}#askOut ol,#askOut ul{padding-left:20px;margin:8px 0}#askOut li{margin:0 0 8px}#askOut .hint{color:#64748b;font-size:14px;background:#f8fafc;border-left:3px solid #cbd5e1;padding:6px 10px}' +
     '.askBack{border:1px solid #e5e9f2;background:#fff;border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;margin:2px 0 8px}' +
     '#askFoot{border-top:1px solid #e5e9f2;padding:10px 14px;font-size:13px;color:#64748b}#askFoot a{color:#2f5bd6;font-weight:700;cursor:pointer}' +
-    '@media(max-width:700px){#askBtn{right:12px;bottom:12px;padding:11px 15px;font-size:14px}#askBox{right:0;left:0;bottom:0;width:auto;max-height:82vh;border-radius:16px 16px 0 0}}';
+    '@media(max-width:700px){#askBtn{right:10px;bottom:10px;width:40px;height:40px;line-height:40px;font-size:20px}#askBox{right:0;left:0;bottom:0;width:auto;max-height:82vh;border-radius:16px 16px 0 0}}';
   var askLast = [], askQtxt = '';
   function askDraw() {
     var o = el('askOut'); if (!o) return;
-    if (!askQtxt) { o.innerHTML = '<p style="color:#64748b;font-size:14px">궁금한 것을 적어 보세요. 사용 안내에서 맞는 설명을 찾아 드립니다.</p>'; return; }
+    if (!askQtxt) {   // 처음 화면: 자주 묻는 질문 (분류별, 누르면 답 펼침)
+      var cats = []; FAQ.forEach(function (f) { if (cats.indexOf(f.c) < 0) cats.push(f.c); });
+      o.innerHTML = '<p style="color:#64748b;font-size:13px;margin:0 0 4px">자주 묻는 질문입니다. 찾는 게 없으면 위에 적어서 찾아보세요.</p>' + cats.map(function (c) {
+        return '<div class="faqCat">' + askEsc(c) + '</div>' + FAQ.map(function (f, i) { return f.c === c ? '<div class="faqQ" data-i="' + i + '"><b>' + askEsc(f.q) + '</b><div>' + pretty(f.a) + '</div></div>' : ''; }).join('');
+      }).join('');
+      Array.prototype.forEach.call(o.querySelectorAll('.faqQ>b'), function (q) { q.onclick = function () { q.parentNode.classList.toggle('on'); }; });
+      return;
+    }
     o.innerHTML = askLast.length ? askLast.map(function (r, i) {
       return '<div class="askCard" data-i="' + i + '"><div class="t">' + r.it.ic + ' ' + askEsc(r.it.t) + '</div><div class="w">' + askEsc(r.it.w) + '</div><div class="s">' + askSnip(r) + '</div></div>';
     }).join('') : '<p>찾는 설명이 없습니다. 다른 낱말로 물어보거나, 아래 <b>문의함</b>에 질문으로 남겨 주세요.</p>';
@@ -652,21 +684,21 @@
     if (!el('askStyle')) { var st = document.createElement('style'); st.id = 'askStyle'; st.textContent = askCss; document.head.appendChild(st); }
     if (el('askBox')) { el('askBox').remove(); return; }
     var b = document.createElement('div'); b.id = 'askBox'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', '무엇이든 물어보기');
-    b.innerHTML = '<div id="askHead"><b>🔎 무엇이든 물어보기</b><button id="askX">닫기</button></div>' +
+    b.innerHTML = '<div id="askHead"><b>❓ FAQ · 무엇이든 물어보기</b><button id="askX">닫기</button></div>' +
       '<form id="askForm"><input id="askQ" type="search" placeholder="예: 시간외 신청은 어떻게 해요?" autocomplete="off"><button>찾기</button></form>' +
-      '<div id="askChips">' + ['휴가 신청', '시간외 신청', '출장 복명서', '취소·삭제', '슬랙 알림', '출퇴근 사유', '인쇄'].map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' +
+      '<div id="askChips">' + ['자주 묻는 질문', '휴가 신청', '시간외 신청', '출장 복명서', '취소·삭제', '출퇴근 사유', '인쇄'].map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>' +
       '<div id="askOut"></div><div id="askFoot">원하는 답이 없나요? <a id="askInq">💬 문의함에 질문하기</a></div>';
     document.body.appendChild(b);
     el('askX').onclick = function () { b.remove(); };
     el('askForm').onsubmit = function (e) { e.preventDefault(); askRun(el('askQ').value); };
-    Array.prototype.forEach.call(b.querySelectorAll('#askChips span'), function (c) { c.onclick = function () { askRun(c.textContent); }; });
+    Array.prototype.forEach.call(b.querySelectorAll('#askChips span'), function (c) { c.onclick = function () { askRun(c.textContent === '자주 묻는 질문' ? '' : c.textContent); }; });
     el('askInq').onclick = function () { b.remove(); if (typeof go === 'function') go('inq'); };
     askDraw(); setTimeout(function () { el('askQ').focus(); }, 50);
   };
   function askInit() {
     if (el('askBtn') || /embed=1/.test(location.search)) return;
     if (!el('askStyle')) { var st = document.createElement('style'); st.id = 'askStyle'; st.textContent = askCss; document.head.appendChild(st); }
-    var btn = document.createElement('button'); btn.id = 'askBtn'; btn.type = 'button'; btn.innerHTML = '🔎 무엇이든 물어보기'; btn.onclick = window.openAsk;
+    var btn = document.createElement('button'); btn.id = 'askBtn'; btn.type = 'button'; btn.innerHTML = '?'; btn.title = 'FAQ · 무엇이든 물어보기'; btn.setAttribute('aria-label', 'FAQ · 무엇이든 물어보기'); btn.onclick = window.openAsk;
     document.body.appendChild(btn);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', askInit); else askInit();

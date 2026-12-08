@@ -1673,7 +1673,6 @@ function ntDraw(){
     if (NT_CAT && cat !== NT_CAT) return '';
     shown++;
     return '<div class="nt"><div class="nth" onclick="toggleNotice(' + i + ')">'
-      + '<span class="badge b-cat c' + NT_CATS.indexOf(cat) + '">' + esc(cat) + '</span>'
       + (ntIsNew(n) ? '<span class="ntnew" id="nn' + i + '" title="안 읽음"></span>' : '')
       + (n.important ? '<span class="badge b-imp">중요</span>' : '')
       + (n.mine_sent ? '<span class="badge b-sent">보낸 공지</span>' : '')

@@ -156,7 +156,7 @@ button,input,select,textarea{font:inherit}
       cards(b) + b.notes() + '<div class="sp"></div><div class="ft"><span>' + b.org + '</span>' + b.qr() + '</div></div>';
   } };
   D.ticket = { name: '입장권 티켓', color: '#c8553d', html: function (b) {
-    return '<div class="tk"><div class="top"><div class="adm"><span>ADMIT ONE</span><span>' + (b.badge || 'SIGN LANGUAGE') + '</span></div>' + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+    return '<div class="tk"><div class="top">' + (b.badge ? '<div class="adm"><span>' + b.badge + '</span></div>' : '') + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
       '<div class="gr">' + b.info.map(function (r) { return '<div><b>' + E(r[0]) + '</b>' + E(r[1]) + '</div>'; }).join('') + '</div>' + b.pic('fl') + '</div>' +
       '<div class="perf"><i></i><i></i></div><div class="stub">' + b.cls.map(function (c) { return '<div class="tr"><b>' + E(c.name) + '</b><span>' + b.line1(c) + (b.line2(c) ? ' · ' + b.line2(c) : '') + '</span></div>'; }).join('') +
       b.notes() + '<div class="sp"></div><div class="bot"><div class="bc"></div>' + b.qr() + '</div></div></div><div class="ft">' + b.org + '</div>';

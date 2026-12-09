@@ -135,6 +135,24 @@ function bars(items, unit) {
 function pkind(p) { return p.member_id ? '회원' : /^수어교육/.test(p.note || '') ? '수강생' : '비회원'; }
 function kpi(label, value, sub) { return `<div class="kpi"><span>${esc(label)}</span><b>${value}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`; }
 
+// ===== 부서 칩 (두 부서 이상 맡은 사람만) — 고르면 공문·회계·사업실적이 그 부서 기준으로 바뀜 =====
+var CUR_DEPT = '', MULTI_DEPT = false;
+function deptColor(n) { return /센터/.test(n) ? '#2f6fd6' : /법인|협회|지회/.test(n) ? '#1e7e34' : '#7a5cc4'; }
+async function deptChips() {
+  try {
+    const r = await sb.rpc('my_depts'); if (r.error || !r.data) return;
+    const d = r.data, list = (d.list || []).map((x) => x.name); CUR_DEPT = d.cur || ''; MULTI_DEPT = list.length > 1;
+    if (!MULTI_DEPT) return;
+    let bar = document.getElementById('deptBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'deptBar'; document.querySelector('main').before(bar); }
+    bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid #ddd;font-size:14px';
+    bar.innerHTML = '<b style="color:#444">🏢 지금 부서</b>' + list.map((n) => { const on = n === CUR_DEPT, c = deptColor(n);
+      return `<button type="button" data-d="${esc(n)}" style="border:2px solid ${c};background:${on ? c : '#fff'};color:${on ? '#fff' : c};border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;margin:0">${on ? '✓ ' : ''}${esc(n)}</button>`; }).join('')
+      + '<span style="color:#777;font-size:12px">고르면 공문·회계·사업실적이 그 부서 기준으로 바뀝니다</span>';
+    bar.querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => deptPick(b.dataset.d); });
+  } catch (e) {}
+}
+async function deptPick(n) { if (n === CUR_DEPT) return; const r = await sb.rpc('set_my_dept', { p_dept: n }); if (r.error) return alert(r.error.message); location.reload(); }
+
 // ===== 로그인 =====
 async function loginGoogle() {
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { hd: ALLOWED_DOMAIN, prompt: 'select_account' } } });
@@ -157,7 +175,7 @@ async function boot() {
     $('whoText').textContent = `${ME.chapter_name} · ${ME.name}`;
     $('topNav').style.display = 'flex';
     $('setBtn').style.display = ME.can_review ? '' : 'none';
-    showScreen('screenApp');
+    showScreen('screenApp'); deptChips();
     // 수어교육관리 강좌 실적을 사업실적으로 맞춤 (실패해도 화면은 그대로)
     try { const r = await rpc('perf_edu_sync'); if (r && r.ok === false) console.warn(r.msg); } catch (e) { console.warn(e.message); }
     subGo(SUB.go || 'dash');

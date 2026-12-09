@@ -829,6 +829,7 @@ function renderNav(){
   if (hasPerm('edu.') || bookMgr || charMgr) {
     h += grpHtml('📚', '수어교육관리');
     if (hasPerm('edu.')) [['dash','대시보드'],['courses','강좌'],['students','수강생 관리'],['apply','접수·강사비'],['report','보고·통계'],['files','자료요청']].forEach(function(k){ if (EDU_HIDE.indexOf(k[0]) < 0) { var kh = kidHtml('edu', false, k[0], k[1]); if (k[0] === 'courses') kh = kh.replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="edu-badge"></span></a>'); h += kh; } });
+    if (hasPerm('edu.')) h += kidHtml('poster', false, 'list', '홍보 포스터');   // 수어교육 홍보 포스터 (지회별 함께 보고 고침)
     if (!ME.is_hq) h += kidHtml('book', false, 'order', '교재 주문');   // 도협회는 주문 관리만
     if (bookMgr) h += kidHtml('book', false, 'admin', '교재 주문 관리').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="book-badge"></span></a>');
     if (!ME.is_hq && hasPerm('edu.')) h += kidHtml('char', false, 'apply', '수어캐릭터 신청').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="char-badge"></span></a>');   // 지회
@@ -917,8 +918,8 @@ function wlMark(t){ document.querySelectorAll('#wltabs button').forEach(function
 function wlDate(v){ try { $('frame').contentWindow.postMessage({ type: 'wl-date', date: v }, location.origin); } catch(e){} }
 function toggleSide(){ $('side').classList.toggle('open'); $('scrim').classList.toggle('open'); }
 function closeSide(){ $('side').classList.remove('open'); $('scrim').classList.remove('open'); }
-var SUBAPP = { book:'/book/', char:'/char/', doc:'/doc/', interp:'/interp/', worklog:'/worklog/', acct:'/acct/', cert:'/cert/', perf:'/perf/' };
-var SUBDEF = { book:'order', char:'apply', doc:'write', interp:'log', worklog:'write', acct:'prop', cert:'issue', perf:'dash' };   // 하위 메뉴 없이 열면 첫 메뉴
+var SUBAPP = { book:'/book/', char:'/char/', doc:'/doc/', interp:'/interp/', worklog:'/worklog/', acct:'/acct/', cert:'/cert/', perf:'/perf/', poster:'/poster/' };
+var SUBDEF = { book:'order', char:'apply', doc:'write', interp:'log', worklog:'write', acct:'prop', cert:'issue', perf:'dash', poster:'list' };   // 하위 메뉴 없이 열면 첫 메뉴
 function go(kind, tab, adm){
   tab = tab || ''; adm = !!adm; closeSide();
   $('view-prep').classList.add('hide');

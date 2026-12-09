@@ -110,7 +110,7 @@ const FN = {
   getManage: () => ['acct_manage_get', {}],
   setYear: (y) => ['acct_year_set', { p_year: Number(y) }],
   saveCode: (k, c, n, u) => ['acct_code_save', { p_kind: k, p_code: c, p_name: n, p_use: u }],
-  saveAccount: (i, b, n, h, u) => ['acct_account_save', { p_id: i, p_bank: b, p_number: n, p_holder: h, p_use: u }],
+  saveAccount: (i, b, n, h, u, nm) => ['acct_account_save', { p_id: i, p_bank: b, p_number: n, p_holder: h, p_use: u, p_name: nm || '' }],
   budgetStatus: (y) => ['acct_budget_status', { p_year: y ? Number(y) : null }],
   saveBudget: (y, c, a) => ['acct_budget_save', { p_year: Number(y), p_src: c, p_amt: Number(a) }],
   check: (p) => ['acct_check', { p: p }],
@@ -181,6 +181,30 @@ function todayStr() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+// 작성자: 이메일 대신 이름 (115 SQL)
+let NAMES = {};
+function who(e) { return NAMES[String(e || '').toLowerCase()] || e || ''; }
+// 통장: '이름 · 은행 계좌번호'
+function accLabel(b) { return b ? (b['이름'] ? b['이름'] + ' · ' : '') + (b['은행명'] || '') + ' ' + (b['계좌번호'] || '') : ''; }
+// ===== 부서 칩 (두 부서 이상 맡은 사람만) — 고르면 공문·회계·사업실적이 그 부서 기준으로 바뀜 =====
+let CUR_DEPT = '', MULTI_DEPT = false;
+function deptColor(n) { return /센터/.test(n) ? '#2f6fd6' : /법인|협회|지회/.test(n) ? '#1e7e34' : '#7a5cc4'; }
+async function deptChips() {
+  try {
+    const r = await sb.rpc('my_depts'); if (r.error || !r.data) return;
+    const d = r.data, list = (d.list || []).map(x => x.name); CUR_DEPT = d.cur || ''; MULTI_DEPT = list.length > 1;
+    if (!MULTI_DEPT) return;
+    let bar = $('deptBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'deptBar'; document.querySelector('main').before(bar); }
+    bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid #ddd;font-size:14px';
+    bar.innerHTML = '<b style="color:#444">🏢 지금 부서</b>' + list.map(n => { const on = n === CUR_DEPT, c = deptColor(n);
+      return `<button type="button" data-d="${esc(n)}" style="border:2px solid ${c};background:${on ? c : '#fff'};color:${on ? '#fff' : c};border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;margin:0">${on ? '✓ ' : ''}${esc(n)}</button>`; }).join('')
+      + '<span style="color:#777;font-size:12px">고르면 공문·회계·사업실적이 그 부서 기준으로 바뀝니다</span>';
+    bar.querySelectorAll('button[data-d]').forEach(b => b.onclick = () => deptPick(b.dataset.d));
+  } catch (e) {}
+}
+async function deptPick(n) { if (n === CUR_DEPT) return; const r = await sb.rpc('set_my_dept', { p_dept: n }); if (r.error) return alert(r.error.message); location.reload(); }
+function deptNote(kind) { return MULTI_DEPT && CUR_DEPT ? `<div class="binfo" style="border-left:4px solid ${deptColor(CUR_DEPT)}">🏢 <b>${esc(CUR_DEPT)}</b> ${kind}로 작성합니다. 다른 부서 문서면 위에서 부서를 바꾸세요.</div>` : ''; }
+
 async function loginGoogle() {
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { hd: 'gwdeaf.or.kr', prompt: 'select_account' } } });
   if (error) alert(error.message);
@@ -197,6 +221,8 @@ async function init() { const VT = vtok();
     OPTS = await api('getFormOptions');
     ME = OPTS.user;
     try { const ra = await sb.rpc('approval_lines_for', { p_kind: '회계' }); AP_ACCT = ra.data || null; } catch (e) { AP_ACCT = null; }
+    try { const rn = await sb.rpc('acct_staff_names'); NAMES = rn.data || {}; } catch (e) { NAMES = {}; }
+    deptChips();
     $('who').textContent = `${ME.chapter_name} · ${ME.name || ME.email} · ${OPTS.year}회계연도`;
     $('btnNew').style.display = ME.can_write ? '' : 'none'; $('btnNewRes').style.display = ME.can_write ? '' : 'none'; $('btnSet').style.display = ME.can_manage ? '' : 'none';
     $('topNav').style.display = 'flex';
@@ -254,8 +280,9 @@ async function showDetail(no) { const VT = vtok();
     const rows = [
       ['회계연도', p['회계연도']],
       ['작성일', p['작성일']],
-      ['작성자', p['작성자']],
+      ['작성자', who(p['작성자'])],
       ['사업명', p['사업명']],
+      ['적요', p['적요'] || ''],
       ['사업기간', `${p['사업시작일']} ~ ${p['사업종료일']}`],
       [p['예산항목'] ? '예산 과목' : '목(계정)', nameOf('목', p['목코드'])],
       ['자금원천', nameOf('자금원천', p['자금원천코드'])],
@@ -309,11 +336,15 @@ async function showForm(no) { const VT = vtok();
 
   await loadPick();
   vw(VT).innerHTML = `
-    <h2>${no ? '품의 수정 ' + esc(no) : '품의 작성'}</h2>
+    <h2>${no ? '품의 수정 ' + esc(no) : '품의 작성'}</h2>${deptNote('품의')}
     <input type="hidden" id="f_no" value="${esc(no || '')}">
+    <label>작성일</label>
+    <input type="date" id="f_wdate" value="${esc(p['작성일'] || todayStr())}">
     <label>사업명</label>
     <input id="f_name" value="${esc(p['사업명'] || '')}">
-    <label>사업 시작일</label>
+    <label>적요 <span style="color:#777;font-size:13px;font-weight:normal">결의를 쓸 때 결의서 적요로 들어갑니다 (비우면 사업명)</span></label>
+    <input id="f_memo" value="${esc(p['적요'] || '')}">
+    <label>사업 시작일 <span style="color:#777;font-size:13px;font-weight:normal">예산 과목을 고르면 사업 기간이 자동으로 들어가요 (고칠 수 있음)</span></label>
     <input type="date" id="f_start" value="${esc(p['사업시작일'] || '')}">
     <label>사업 종료일</label>
     <input type="date" id="f_end" value="${esc(p['사업종료일'] || '')}">
@@ -361,6 +392,8 @@ async function warnOk(p) {
 async function save() {
   const data = {
     품의번호: $('f_no').value,
+    작성일: $('f_wdate').value,
+    적요: $('f_memo').value.trim(),
     사업명: $('f_name').value.trim(),
     사업시작일: $('f_start').value,
     사업종료일: $('f_end').value,
@@ -390,7 +423,7 @@ async function loadRes() { RES = await api('getResolutionOptions'); }
 
 function accName(id) {
   const b = ((RES && RES.통장) || []).find(x => x['통장id'] === id);
-  return b ? `${b['은행명']} ${b['계좌번호']}` : (id || '');
+  return b ? accLabel(b) : (id || '');
 }
 
 async function showResList() { const VT = vtok();
@@ -434,7 +467,7 @@ async function showResDetail(no) { const VT = vtok();
       ['적요', r['적요']],
       ['금액', won(r['금액'])],
       ['거래처', r['거래처']],
-      ['작성자', r['작성자']]
+      ['작성자', who(r['작성자'])]
     ];
     if (r['상태'] === '취소') rows.push(['취소사유', r['취소사유']], ['취소일시', r['취소일시']]);
 
@@ -484,13 +517,13 @@ async function showResForm(no, presetKind, presetProp) { const VT = vtok();
     `<option value="${esc(p['품의번호'])}" ${p['품의번호'] === (r['품의번호'] || presetProp) ? 'selected' : ''}>${esc(p['품의번호'])} ${esc(p['사업명'])} (남은 ${won(p['남은금액'])})</option>`
   ).join('');
   const 통장Opts = RES.통장.map(b =>
-    `<option value="${esc(b['통장id'])}" ${b['통장id'] === r['통장id'] ? 'selected' : ''}>${esc(b['은행명'])} ${esc(b['계좌번호'])}</option>`
+    `<option value="${esc(b['통장id'])}" ${b['통장id'] === r['통장id'] ? 'selected' : ''}>${esc(accLabel(b))}</option>`
   ).join('');
   const back = isEdit ? `showResDetail('${esc(no)}')` : 'showResList()';
   let cfg = {}; try { cfg = await printCfg(); } catch (e) {}
 
   vw(VT).innerHTML = `
-    <h2>${isEdit ? '결의 수정 ' + esc(no) : '결의 작성'}</h2>
+    <h2>${isEdit ? '결의 수정 ' + esc(no) : '결의 작성'}</h2>${deptNote('결의')}
     <input type="hidden" id="r_no" value="${esc(no || '')}">
     <label>결의 구분</label>
     <select id="r_kind" onchange="toggleKind()" ${isEdit ? 'disabled' : ''}>
@@ -534,7 +567,7 @@ async function showResForm(no, presetKind, presetProp) { const VT = vtok();
 function pickProp() {
   const p = (RES.품의 || []).find(x => x['품의번호'] === $('r_proposal').value);
   if (p && !$('r_no').value) {
-    $('r_memo').value = p['사업명'] || '';
+    $('r_memo').value = p['적요'] || p['사업명'] || '';   // 품의 적요 → 결의 적요 (비우면 사업명)
     $('r_amt').value = p['남은금액'] > 0 ? p['남은금액'] : p['금액'];
     $('r_vendor').value = p['거래처'] || '';
   }
@@ -688,7 +721,7 @@ async function showBank(acc) { const VT = vtok();
     const [rows, balList] = await Promise.all([api('getLedger', OPTS.year, null), api('getAccountBalances', OPTS.year)]);
     acc = acc || (RES.통장[0] ? RES.통장[0]['통장id'] : '');
     const srcName = code => { const c = RES.자금원천.find(x => x['코드'] === code); return c ? c['이름'] : code; };
-    const accName = b => `${b['은행명']} ${b['계좌번호']}`;
+    const accName = b => accLabel(b);
     const balHtml = RES.통장.map(b => {
       const items = balList.filter(x => x['통장id'] === b['통장id']);
       const total = items.reduce((s, x) => s + x['잔고'], 0);
@@ -799,7 +832,8 @@ async function runSearch() {
 
 // ===== 사업별 예산: 고르기 · 경고 =====
 let BP = [];   // 사용 중인 사업의 맨 아래 과목 (+ 예산·품의·집행)
-async function loadPick() { try { BP = await api('pickList', OPTS.year); } catch (e) { BP = []; } }
+let BZL = [];   // 사업 목록 (사업 기간 자동 넣기)
+async function loadPick() { try { BP = await api('pickList', OPTS.year); } catch (e) { BP = []; } try { BZL = await api('bizList', OPTS.year); } catch (e) { BZL = []; } }
 function itemPicker(id, gb, cur, on) {
   const list = BP.filter(x => x['구분'] === gb);
   if (!list.length && !cur) return '';
@@ -819,6 +853,8 @@ function pickItem(first) {
   if (!id) { propBudgetInfo(); return; }
   const x = BP.find(y => String(y.id) === id);
   if (!first && x && !$('f_name').value.trim()) $('f_name').value = x['사업'];
+  const bz = x && BZL.find(b => String(b.id) === String(x.biz_id));   // 사업 기간 자동 (처음 열 때는 비어 있을 때만)
+  if (bz && (!first || !$('f_start').value)) { if (bz['시작일']) $('f_start').value = bz['시작일']; if (bz['종료일']) $('f_end').value = bz['종료일']; }
   $('f_binfo').innerHTML = itemLine(id);
 }
 function pickIncItem() {
@@ -1068,8 +1104,8 @@ async function showSettings() { const VT = vtok();
       <div class="row"><span>${esc(c['코드'])} ${esc(c['이름'])}${c['사용'] ? '' : ' <span class="badge cancel">사용 안 함</span>'}</span>
       <span><button class="sub" onclick="toggleCode('${k}','${esc(c['코드'])}','${esc(c['이름']).replace(/'/g, '')}',${!c['사용']})">${c['사용'] ? '사용 중지' : '다시 사용'}</button></span></div>`).join('') || '<p style="color:#777">없음</p>';
     const accRows = d.accounts.map(a => `
-      <div class="row"><span>${esc(a['통장id'])} · ${esc(a['은행명'])} ${esc(a['계좌번호'])} (${esc(a['예금주'])})${a['사용'] ? '' : ' <span class="badge cancel">사용 안 함</span>'}</span>
-      <span><button class="sub" onclick="toggleAcc('${esc(a['통장id'])}',${!a['사용']})">${a['사용'] ? '사용 중지' : '다시 사용'}</button></span></div>`).join('') || '<p style="color:#777">없음</p>';
+      <div class="row"><span>${esc(a['통장id'])} · ${a['이름'] ? '<b>' + esc(a['이름']) + '</b> · ' : ''}${esc(a['은행명'])} ${esc(a['계좌번호'])} (${esc(a['예금주'])})${a['사용'] ? '' : ' <span class="badge cancel">사용 안 함</span>'}</span>
+      <span style="white-space:nowrap"><button class="sub" onclick="nameAcc('${esc(a['통장id'])}')">이름</button><button class="sub" onclick="toggleAcc('${esc(a['통장id'])}',${!a['사용']})">${a['사용'] ? '사용 중지' : '다시 사용'}</button></span></div>`).join('') || '<p style="color:#777">없음</p>';
     const bud = await api('budgetStatus', d.year);
     const cfg = await api('printCfg');
     const budRows = bud.map(b => `<div class="row"><span>${esc(b['코드'])} ${esc(b['이름'])}</span>
@@ -1092,7 +1128,7 @@ async function showSettings() { const VT = vtok();
         <div style="display:flex;gap:8px;margin-top:6px"><input id="st_sign" value="${esc(cfg['결재란'])}" placeholder="예) 담당,사무국장,지회장"><button onclick="saveSign()">저장</button></div>
         <div style="color:#777;font-size:13px;margin-top:6px">품의서·결의서를 인쇄할 때 오른쪽 위 결재란에 들어갈 직위입니다. 쉼표로 구분 (최대 6칸)</div></div>
       <div class="card" style="cursor:default"><b>통장</b>${accRows}
-        <div style="display:grid;gap:8px;margin-top:8px"><input id="st_ai" placeholder="통장 ID (예: BA01)"><input id="st_ab" placeholder="은행명"><input id="st_an" placeholder="계좌번호"><input id="st_ah" placeholder="예금주"><button onclick="addAcc()">통장 추가</button></div></div>`;
+        <div style="display:grid;gap:8px;margin-top:8px"><input id="st_ai" placeholder="통장 ID (예: BA01)"><input id="st_anm" placeholder="통장 이름 (예: 교육원 국비)"><input id="st_ab" placeholder="은행명"><input id="st_an" placeholder="계좌번호"><input id="st_ah" placeholder="예금주"><button onclick="addAcc()">통장 추가</button></div></div>`;
   } catch (e) { msg(e.message, 'err'); }
 }
 async function saveBud(c) { try { await api('saveBudget', (await api('getManage')).year, c, $('bd_' + c).value || 0); await showSettings(); msg('예산을 저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }
@@ -1168,12 +1204,12 @@ async function printProp(no) {
     const R = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
     doPrint(`<div class="pdoc"><h1>품 의 서</h1>${signTable(cfg, p['결재란'])}
       <div class="meta"><span>품의번호: ${esc(p['품의번호'])}</span><span>작성일: ${esc(p['작성일'])}</span></div>
-      <table>${R('사 업 명', esc(p['사업명']))}${R('사업기간', esc(p['사업시작일']) + ' ~ ' + esc(p['사업종료일']))}
+      <table>${R('사 업 명', esc(p['사업명']))}${p['적요'] ? R('적 요', esc(p['적요'])) : ''}${R('사업기간', esc(p['사업시작일']) + ' ~ ' + esc(p['사업종료일']))}
       ${R('목(계정과목)', esc(nameOf('목', p['목코드'])))}${R('자금원천(재원)', esc(nameOf('자금원천', p['자금원천코드'])))}
       ${R('금 액', `<b>${won(p['금액'])}</b> (${hangulWon(p['금액'])})`)}${R('거 래 처', esc(p['거래처']))}
       ${R('산출근거', `<div style="white-space:pre-wrap;min-height:40mm">${esc(p['산출근거'] || '')}</div>`)}
       ${R('첨부목록', `<div style="white-space:pre-wrap">${esc(p['첨부목록'] || '')}</div>`)}
-      ${R('작 성 자', esc(p['작성자']))}</table>
+      ${R('작 성 자', esc(who(p['작성자'])))}</table>
       <p style="margin-top:8mm;text-align:center">위와 같이 품의하오니 결재하여 주시기 바랍니다.</p>
       <div class="foot">${esc(cfg.org_name || fullOrg(cfg.chapter_name))}</div></div>`);
   } catch (e) { msg(e.message, 'err'); }
@@ -1190,7 +1226,7 @@ async function printRes(no) {
       ${R('목(계정과목)', esc(nameOf('목', r['목코드'])))}${R('자금원천(재원)', esc(nameOf('자금원천', r['자금원천코드'])))}
       ${R('통 장', esc(accName(r['통장id'])))}${R('적 요', `<div style="white-space:pre-wrap;min-height:25mm">${esc(r['적요'])}</div>`)}
       ${R('금 액', `<b>${won(r['금액'])}</b> (${hangulWon(r['금액'])})`)}${R(r['결의구분'] === '수입' ? '납 부 자' : '거 래 처', esc(r['거래처']))}
-      ${R('작 성 자', esc(r['작성자']))}</table>
+      ${R('작 성 자', esc(who(r['작성자'])))}</table>
       <p style="margin-top:8mm;text-align:center">위와 같이 ${r['결의구분'] === '수입' ? '수입' : '지출'}을 결의합니다.</p>
       <div class="foot">${esc(cfg.org_name || fullOrg(cfg.chapter_name))}</div></div>`);
   } catch (e) { msg(e.message, 'err'); }
@@ -1199,10 +1235,14 @@ async function printRes(no) {
 async function setYear() { try { await api('setYear', $('st_year').value); OPTS = await api('getFormOptions'); ME = OPTS.user; $('who').textContent = `${ME.chapter_name} · ${ME.name || ME.email} · ${OPTS.year}회계연도`; await showSettings(); msg('회계연도를 바꿨습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }
 async function addCode(k, ci, ni) { try { await api('saveCode', k, $(ci).value, $(ni).value, true); OPTS = await api('getFormOptions'); ME = OPTS.user; await showSettings(); msg('저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }
 async function toggleCode(k, c, n, use) { try { await api('saveCode', k, c, n, use); OPTS = await api('getFormOptions'); ME = OPTS.user; await showSettings(); } catch (e) { msg(e.message, 'err'); } }
-async function addAcc() { try { await api('saveAccount', $('st_ai').value, $('st_ab').value, $('st_an').value, $('st_ah').value, true); await showSettings(); msg('저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }
+async function addAcc() { try { await api('saveAccount', $('st_ai').value, $('st_ab').value, $('st_an').value, $('st_ah').value, true, $('st_anm').value.trim()); await showSettings(); msg('저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }
+async function nameAcc(id) {
+  try { const d = await api('getManage'); const a = d.accounts.find(x => x['통장id'] === id); const nm = prompt('통장 이름 (예: 교육원 국비)', a['이름'] || ''); if (nm === null) return;
+    await api('saveAccount', a['통장id'], a['은행명'], a['계좌번호'], a['예금주'], a['사용'], nm.trim()); await showSettings(); msg('통장 이름을 저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); }
+}
 async function toggleAcc(id, use) {
   try { const d = await api('getManage'); const a = d.accounts.find(x => x['통장id'] === id);
-    await api('saveAccount', a['통장id'], a['은행명'], a['계좌번호'], a['예금주'], use); await showSettings(); } catch (e) { msg(e.message, 'err'); }
+    await api('saveAccount', a['통장id'], a['은행명'], a['계좌번호'], a['예금주'], use, a['이름'] || ''); await showSettings(); } catch (e) { msg(e.message, 'err'); }
 }
 
 init();

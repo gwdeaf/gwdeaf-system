@@ -4113,11 +4113,19 @@ function groupContext_(linkToken) {
   if (!open.length) fail_('접수가 마감되었습니다.', 'LINK');
   return { user: { id: '접수링크', name: '접수링크', chapter: row.지회명, role: ROLE_CHAPTER }, row: row, courses: open };
 }
+// 통합(묶음) 접수: 강좌마다 그 강좌 '접수 항목'(추가 문항·안내문·주소/전달할 말·미성년 기준)을 그대로 씀
+function courseApplyFields_(courseId) {
+  const r = readTable_(SHEETS.APPLYLINKS).rows.find(x => String(x.강좌ID) === String(courseId));
+  return applyFields_(r);   // 개별 접수 링크를 닫아도 설정해 둔 항목은 씀. 없으면 기본(주소·전달할 말만)
+}
 function groupInfo_(row, courses) {
+  const org = withOrgFields_({ 주소: true, 전달할말: true, 추가: [] }, row.지회명).추가, labs = org.map(x => x.라벨);
   return { 제목: String(row.제목 || ''), 지회명: String(row.지회명 || ''), 안내: String(row.안내 || ''), 포스터: posterOf_(row.묶음ID),
-    강좌: courses.map(c => ({ 강좌ID: String(c.강좌ID), 강좌명: c.강좌명, 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: Number(c.총회차) || 0, 회당시간: Number(c.회당시간) || 0,
-      기관명: c.기관명 || '', 강사: c.강사 || '', 수준: c.수준 || '', 마감일: groupDeadline_(c, row) })),
-    항목: withOrgFields_({ 주소: true, 전달할말: true, 추가: [] }, row.지회명).추가 };
+    강좌: courses.map(c => { const f = courseApplyFields_(c.강좌ID);
+      return { 강좌ID: String(c.강좌ID), 강좌명: c.강좌명, 주관: c.주관 || '', 시작일: dateText_(c.시작일), 종료일: dateText_(c.종료일), 총회차: Number(c.총회차) || 0, 회당시간: Number(c.회당시간) || 0,
+        기관명: c.기관명 || '', 강사: c.강사 || '', 수준: c.수준 || '', 요일시간: String(c.요일시간 || ''), 마감일: groupDeadline_(c, row),
+        항목: Object.assign({}, f, { 추가: f.추가.filter(x => labs.indexOf(x.라벨) === -1) }) }; }),
+    항목: org };
 }
 function groupSubmit_(row, courses, form) {
   form = form || {};
@@ -4127,7 +4135,16 @@ function groupSubmit_(row, courses, form) {
   const want = {}; (Array.isArray(form.강좌IDs) ? form.강좌IDs : []).forEach(x => { want[String(x)] = true; });
   const picked = courses.filter(c => want[String(c.강좌ID)]);
   if (!picked.length) fail_('신청할 강좌를 하나 이상 선택해 주세요.');
-  const res = picked.map(c => ({ 강좌ID: String(c.강좌ID), 강좌명: c.강좌명, 이미접수: !applyEntry_(String(c.강좌ID), form, '묶음링크', withOrgFields_({ 주소: true, 전달할말: true, 추가: [] }, row.지회명)) }));
+  // 강좌마다: 기관 공통 항목 답변(form.답변) + 그 강좌 문항 답변(form.강좌답변[강좌ID])
+  const per = form.강좌답변 && typeof form.강좌답변 === 'object' ? form.강좌답변 : {};
+  const jobs = picked.map(c => {
+    const id = String(c.강좌ID), fields = withOrgFields_(courseApplyFields_(id), row.지회명);
+    const f = Object.assign({}, form, { 답변: Object.assign({}, form.답변 && typeof form.답변 === 'object' ? form.답변 : {}, per[id] && typeof per[id] === 'object' ? per[id] : {}) });
+    try { applyAnswers_(fields, f); minorAnswers_(fields, f); }   // 먼저 모두 확인 (한 강좌만 접수되고 멈추는 일 없게)
+    catch (e) { if (picked.length > 1 && e && e.message) e.message = `[${c.강좌명}] ` + e.message; throw e; }
+    return { c: c, id: id, fields: fields, f: f };
+  });
+  const res = jobs.map(j => ({ 강좌ID: j.id, 강좌명: j.c.강좌명, 이미접수: !applyEntry_(j.id, j.f, '묶음링크', j.fields, minorAnswers_(j.fields, j.f)) }));
   return { done: true, 결과: res };
 }
 function applyCourseRows_(user) {

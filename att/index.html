@@ -5272,7 +5272,7 @@ function printLeaveReq(dArg, silent) {
   if (!d) return;
   var printWin = window.open('','_blank','width=800,height=1000');
   if (!printWin) { if (!silent) alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
-  printWin.document.write(leaveReqHTML(d));
+  printWin.document.write(fitHTML(leaveReqHTML(d), FIT_LEAVE));
   printWin.document.close();
   printWin.focus();
   setTimeout(function(){ printWin.print(); }, 500);
@@ -5960,6 +5960,7 @@ function printOvertimeReq(dArg) {
   printWin.document.write('<p style="text-align:center;">'+d.date+'</p>');
   printWin.document.write('<p style="text-align:center;">보고자: '+d.name+' (서명 또는 인)</p>');
   printWin.document.write(addresseeHTML(d.dept));
+  printWin.document.write(fitTail(FIT_OT, '@page{size:A4 portrait;margin:20mm 15mm}body{padding:0!important;margin:0}@media screen{body{margin:10mm auto!important}}'));   // A4 1장 맞춤
   printWin.document.write('</body></html>');
   printWin.document.close();
   printWin.focus();
@@ -6446,7 +6447,7 @@ function printCompReq(dArg) {
   if (!d) return;
   var printWin = window.open('','_blank','width=800,height=600');
   if (!printWin) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
-  printWin.document.write(compReqHTML(d));
+  printWin.document.write(fitHTML(compReqHTML(d), FIT_LEAVE));
   printWin.document.close();
   printWin.focus();
   setTimeout(function(){ printWin.print(); }, 500);
@@ -6921,7 +6922,7 @@ function tripKDate(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$
 function printTripReq(it) {
   var w = window.open('', '_blank', 'width=800,height=1000');
   if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
-  w.document.write(tripReqHTML(it)); w.document.close(); w.focus();
+  w.document.write(fitHTML(tripReqHTML(it), FIT_TRIPREQ)); w.document.close(); w.focus();
   setTimeout(function() { w.print(); }, 600);
 }
 function tripReqHTML(it) {   // 출장신청서 모양 (휴가신청서와 같은 틀). 결재란·수신처는 고른 결재라인(본인) / 그 문서 부서(남의 것)
@@ -7114,6 +7115,64 @@ function saveTripReportForm() {
 }
 
 // ----- 복명서 인쇄 -----
+// ===== 인쇄물 A4 1장 자동 맞춤 =====
+// 넘치면 steps 순서대로 조금씩 줄이고, 남으면 flex 칸(출장보고)을 늘림. 너무 길면 줄인 채로 2장.
+function _fitPage(o) {
+  var d = document;
+  function run() {
+    var st = d.getElementById('fitst');
+    if (!st) { st = d.createElement('style'); st.id = 'fitst'; (d.head || d.body).appendChild(st); }
+    var m = d.createElement('div'); m.style.cssText = 'position:absolute;visibility:hidden;width:1px;height:100mm';
+    d.body.appendChild(m); var px = m.offsetHeight / 100; d.body.removeChild(m);
+    var avail = (o.h - 4) * px;
+    var H = function() {   // 내용 맨 아래 위치 (DOCTYPE 없는 창은 body가 창 높이만큼 늘어나서 scrollHeight를 못 씀)
+      var top = d.body.getBoundingClientRect().top, mx = 0;
+      Array.prototype.forEach.call(d.body.children, function(c) { if (!/^(SCRIPT|STYLE)$/.test(c.tagName)) mx = Math.max(mx, c.getBoundingClientRect().bottom - top); });
+      return mx;
+    };
+    var css = o.flex ? o.flex + '{height:' + (o.flexMin || 15) + 'mm!important}' : '';
+    st.textContent = css;
+    var i = 0;
+    while (H() > avail && i < o.steps.length) { css += o.steps[i++]; st.textContent = css; }
+    if (o.flex && H() <= avail) {
+      var el = d.querySelector(o.flex);
+      if (el) st.textContent = css + o.flex + '{height:' + Math.floor(el.getBoundingClientRect().height + avail - H()) + 'px!important}';
+    }
+  }
+  run();
+  window.addEventListener('load', run);
+  Array.prototype.forEach.call(d.images, function(im) { if (!im.complete) im.addEventListener('load', run); });
+}
+// 인쇄 창 HTML 끝에 붙이는 맞춤 코드. w: 화면에서도 인쇄 폭과 같게 (줄바꿈이 같아야 정확히 잼)
+function fitTail(o, extraCss) {
+  return '<style>@media screen{body{width:' + o.w + 'mm;margin:0 auto}}' + (extraCss || '') + '</style><script>(' + _fitPage.toString() + ')(' + JSON.stringify(o) + ');<\/script>';
+}
+function fitHTML(html, o) { return html.replace('</body>', fitTail(o) + '</body>'); }
+var FIT_LEAVE = { h: 261, w: 178, steps: [
+  'table.f td.big{height:50mm!important}',
+  '.top{margin-bottom:8mm!important}.to{margin-top:6mm!important}table.f td.big{height:30mm!important}',
+  'table.f td{height:14mm!important}table.f td.big{height:20mm!important}',
+  'table.f td{height:12mm!important;font-size:12pt!important}table.f td.head{height:11mm!important}table.f tr.gap td{height:3mm!important}',
+  'table.f td{height:10mm!important;font-size:11pt!important}table.f td.big{height:14mm!important}' ] };
+var FIT_TRIPREQ = { h: 265, w: 178, steps: [
+  'table.f td.big{height:24mm!important}',
+  '.top{margin-bottom:5mm!important}.to{margin-top:5mm!important}table.f td.big{height:16mm!important}',
+  'table.f td{height:12mm!important}table.f td.head{height:10mm!important}',
+  'table.f td{height:10mm!important;font-size:11.5pt!important}table.f tr.gap td{height:3mm!important}table.f td.big{height:13mm!important}',
+  'table.f td{height:8.5mm!important;font-size:10.5pt!important}' ] };
+var FIT_TRIPREP = { h: 265, w: 178, flex: 'table.f td.rep', flexMin: 18, steps: [
+  '.top{margin:1mm 0 4mm!important}.to{margin-top:4mm!important}table.f td.big{height:12mm!important}',
+  'table.f td{height:10mm!important}table.f td.head{height:9mm!important}table.x th,table.x td{height:7.5mm!important}table.x td.cap{height:8mm!important}',
+  'table.f td{height:8.5mm!important;font-size:11pt!important}table.f td.big{height:9mm!important}table.f tr.gap td{height:2mm!important}table.x th,table.x td{height:6.5mm!important;font-size:9.5pt!important}',
+  'table.f td.rep{font-size:10.5pt!important;padding:4px 6px!important}.title{font-size:20pt!important}',
+  'table.f td.rep{font-size:9.5pt!important}table.f td{height:7.5mm!important;font-size:10pt!important}',
+  'table.f td.rep{font-size:9pt!important;line-height:1.25!important}table.f td{height:7mm!important}table.x th,table.x td{height:5.5mm!important;font-size:9pt!important}.title{font-size:18pt!important}' ] };
+var FIT_OT = { h: 257, w: 180, steps: [
+  'img{max-height:95mm!important}',
+  'img{max-height:75mm!important}p{margin-top:3mm!important;margin-bottom:3mm!important}body>div:first-child{margin-bottom:4mm!important}',
+  'img{max-height:60mm!important}td{padding:2px 6px!important}',
+  'body{font-size:10pt!important}img{max-height:45mm!important}',
+  'body{font-size:9.5pt!important}img{max-height:30mm!important}p{margin-top:2mm!important;margin-bottom:2mm!important}' ] };
 function printTripReportFrom(arr, row) { var it = arr.filter(function(x) { return x.row === row; })[0]; if (it) printTripReport(it); }
 // 출장복명서 모양: 출장신청서와 같은 틀. 여비지급명세서 줄은 출장 인원(출장인 + 동행자)만큼만
 function tripRepHTML(it) {
@@ -7170,7 +7229,7 @@ function printTripReport(it) {
   if (!it.rep) { alert('아직 복명서가 없습니다.'); return; }
   var w = window.open('', '_blank', 'width=900,height=1100');
   if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
-  w.document.write(tripRepHTML(it)); w.document.close(); w.focus();
+  w.document.write(fitHTML(tripRepHTML(it), FIT_TRIPREP)); w.document.close(); w.focus();
   setTimeout(function() { w.print(); }, 600);
 }
 

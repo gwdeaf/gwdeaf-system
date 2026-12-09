@@ -158,7 +158,7 @@ body.noea .ea{display:none!important}
 
   <!-- 작성 / 수정 -->
   <section id="screenWrite" class="screen">
-    <h2 id="writeTitle">문서 작성</h2>
+    <h2 id="writeTitle">문서 작성</h2><div id="wDeptNote"></div>
     <div class="card">
       <div class="row">
         <div class="narrow"><label>문서 종류</label>
@@ -390,8 +390,7 @@ body.noea .ea{display:none!important}
     <div class="card">
       <div class="hint">비워 두면 기본값(기관 정보의 주소·전화, 기관 전체 이름)을 씁니다. 로고는 <b>기관 설정 → 부서</b>에서 협회 로고·로고 없음·직접 올린 로고 중에 고릅니다. 이메일도 부서 정보의 이메일이 기본으로 들어갑니다.</div>
       <div class="row"><div><label>머리 표어 (맨 위 작은 글씨)</label><input id="fmSlogan" placeholder="예: 모두의 언어, 수어를 배웁시다!"></div></div>
-      <div class="row"><div class="narrow"><label>법인 표기 (작은 글씨)</label><select id="fmCorp" onchange="pvCorp()"><option value="">없음</option><option>사단법인</option><option>사회복지법인</option><option>재단법인</option></select></div>
-        <div><span class="hint" style="display:block;margin-top:24px" id="fmCorpHint">고르면 머리 기관명과 발신명의 앞에 작은 글씨로 들어갑니다.</span></div></div>
+      <div class="hint" style="margin:6px 0">협회·지회 공문에는 기관명 앞에 <b>사단법인</b>이 작은 글씨로 자동으로 들어갑니다. (수어통역센터 공문은 넣지 않음 · 기관명에 따로 적지 마세요)</div>
       <div class="row"><div><label>머리 기관명 (로고 옆 큰 글씨)</label><input id="fmHead" placeholder="예: 한국농아인협회강원특별자치도협회"></div>
         <div><label>발신명의 (아래쪽 큰 글씨)</label><input id="fmSender" placeholder="예: 한국농아인협회강원특별자치도협회장"></div></div>
       <div class="row"><div class="narrow"><label>우편번호</label><input id="fmZip"></div><div><label>주소</label><input id="fmAddr"></div><div><label>홈페이지</label><input id="fmWeb" placeholder="http://"></div></div>
@@ -517,23 +516,41 @@ async function boot() {
   if (error) { alert(errText(error)); return; }
   if (!data || !data.active) { $('topNav').style.display = 'none'; showScreen('screenDenied'); return; }
   me = data;
+  try { const r = await sb.rpc('doc_ledger_only'); LEDGER_ONLY = !r.error && r.data === true; } catch (e) { LEDGER_ONLY = false; }   /* 113: 근로지원인은 공문 대장만 */
   if (me.is_hq) { const o = $('fSeal').options; o[0].text = '도협회 직인'; o[1].text = '도센터 직인'; }
   // 부서 직인 (기관 설정 → 부서에 올린 직인)이 있으면 맨 위에 '우리 부서 직인'
   try { const r = await sb.rpc('doc_print_assets', { p_id: null }); PV_ASSETS = r.data || {}; } catch (e) { PV_ASSETS = {}; }
   if (PV_ASSETS.seals && PV_ASSETS.seals['부서']) $('fSeal').insertAdjacentHTML('afterbegin', `<option value="부서">${esc(me.dept || '부서')} 직인</option>`);
   try { const r = await sb.rpc('doc_staff_list'); staffList = r.data || []; } catch (e) { staffList = []; }
   $('whoText').textContent = `${me.chapter_name}${me.dept ? ' ' + me.dept : ''} · ${me.name} (${me.email})${me.is_admin ? ' · 관리자' : ''}`;
-  $('topNav').style.display = 'flex';
+  $('topNav').style.display = 'flex'; deptChips();
   $('staffBtn').style.display = me.is_admin ? '' : 'none';
   SUB.ready = true;
-  recvBadge();
+  if (!LEDGER_ONLY) recvBadge();
   if (SUB.go) subGo(SUB.go); else goHome();
-  try {   // 저장 안 한 작성 중 문서가 있으면 그 화면으로 다시 엶
+  if (!LEDGER_ONLY) try {   // 저장 안 한 작성 중 문서가 있으면 그 화면으로 다시 엶
     const last = localStorage.getItem(ldLastKey());   // 부서마다 따로 (부서를 바꾸면 그 부서 것만)
     if (last && ldGet(last === 'new' ? null : last)) openWrite(last === 'new' ? null : last, true);
   } catch (e) {}
   subReady();
 }
+// ===== 부서 칩 (두 부서 이상 맡은 사람만) — 고르면 공문·회계·사업실적이 그 부서 기준으로 바뀜 =====
+var CUR_DEPT = '', MULTI_DEPT = false;
+function deptColor(n) { return /센터/.test(n) ? '#2f6fd6' : /법인|협회|지회/.test(n) ? '#1e7e34' : '#7a5cc4'; }
+async function deptChips() {
+  try {
+    const r = await sb.rpc('my_depts'); if (r.error || !r.data) return;
+    const d = r.data, list = (d.list || []).map((x) => x.name); CUR_DEPT = d.cur || ''; MULTI_DEPT = list.length > 1;
+    if (!MULTI_DEPT) return;
+    let bar = document.getElementById('deptBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'deptBar'; document.querySelector('main').before(bar); }
+    bar.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:#fff;border-bottom:1px solid #ddd;font-size:14px';
+    bar.innerHTML = '<b style="color:#444">🏢 지금 부서</b>' + list.map((n) => { const on = n === CUR_DEPT, c = deptColor(n);
+      return `<button type="button" data-d="${esc(n)}" style="border:2px solid ${c};background:${on ? c : '#fff'};color:${on ? '#fff' : c};border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;margin:0">${on ? '✓ ' : ''}${esc(n)}</button>`; }).join('')
+      + '<span style="color:#777;font-size:12px">고르면 공문·회계·사업실적이 그 부서 기준으로 바뀝니다</span>';
+    bar.querySelectorAll('button[data-d]').forEach((b) => { b.onclick = () => deptPick(b.dataset.d); });
+  } catch (e) {}
+}
+async function deptPick(n) { if (n === CUR_DEPT) return; const r = await sb.rpc('set_my_dept', { p_dept: n }); if (r.error) return alert(r.error.message); location.reload(); }
 // 구글 로그인 후 돌아올 때 상태가 바뀌면 다시 확인
 sb.auth.onAuthStateChange((event) => { if (event === 'SIGNED_IN') boot(); });
 
@@ -545,6 +562,7 @@ function subGo(t) {
   SUB.go = t;
   if (t === 'ledger') { openLedger(); return; }
   if (t === 'rledger') { openRLedger(); return; }
+  if (LEDGER_ONLY && t !== 'rledger') { openLedger(); return; }   /* 근로지원인 = 발송·수신 대장만 */
   if (t === 'recv') { openRecv(); return; }
   if (t === 'sent') { openSent(); return; }
   if (t === 'write') { goHome(); return; }   // 왼쪽 메뉴 '문서 작성' (처음엔 전체)
@@ -556,7 +574,9 @@ window.addEventListener('message', (e) => {
 });
 
 // ============ 4) 홈(문서 목록) ============
-function goHome() { showScreen('screenHome'); setTab(tab); }
+var LEDGER_ONLY = false;
+function ledgerOnlyMsg() { alert('근로지원인은 공문 발송 대장 · 수신 대장만 쓸 수 있습니다.'); }
+function goHome() { if (LEDGER_ONLY) { openLedger(); return; } showScreen('screenHome'); setTab(tab); }
 function goHomeAll() { KIND = ''; subTell(''); goHome(); }
 function openHome() { goHome(); }
 function setTab(t) {
@@ -766,7 +786,9 @@ function ldRestore(id) {   // 보관해 둔 내용이 있으면 화면에 다시
   return true;
 }
 const DOC_GONE = '다른 부서 문서이거나 삭제된 문서입니다. 위쪽 부서를 확인해 주세요.';
-async function openWrite(id, auto) {   // auto: 화면이 다시 열릴 때 자동으로 연 것 → 못 찾으면 조용히 목록으로
+async function openWrite(id, auto) {
+  if (LEDGER_ONLY) { if (!auto) ledgerOnlyMsg(); openLedger(); return; }
+  $('wDeptNote').innerHTML = MULTI_DEPT && CUR_DEPT ? `<div class="hint" style="border-left:4px solid ${deptColor(CUR_DEPT)};padding:6px 10px;margin:0 0 8px;background:#f6f8ff">🏢 <b>${esc(CUR_DEPT)}</b> 문서로 작성합니다 (번호·직인·기관명). 다른 부서 문서면 위에서 부서를 바꾸세요.</div>` : '';   // auto: 화면이 다시 열릴 때 자동으로 연 것 → 못 찾으면 조용히 목록으로
   showScreen('screenWrite');
   msg('writeMsg', ''); msg('stepsMsg', '');
   $('stepsBody').innerHTML = '';
@@ -1095,6 +1117,10 @@ function addEnd(lines) {
   if (L.rows) { lines.push({ ind: 0, num: '', text: '끝.' }); return lines; }
   lines[lines.length - 1] = Object.assign({}, L, { text: L.text + '  끝.' }); return lines;
 }
+// 사단법인 자동 표기: 기관명에 '센터'가 없으면(협회·지회) 앞에 '사단법인' (이미 적힌 사단법인·사)·사회복지법인·재단법인은 떼고 다시 붙임)
+const CORP_ANY = /^\s*(사단법인|사회복지법인|재단법인|\(사\)|사\))\s*/;
+function stripCorp(t) { return String(t || '').replace(CORP_ANY, '').trim(); }
+function corpName(t) { const n = stripCorp(t); return n && !/센터/.test(n.replace(/\s/g, '')) ? '사단법인 ' + n : n; }   /* 띄어 쓴 '센  터'도 센터로 봄 */
 function bigName(t, size) {   // '사단법인 ○○' → '사단법인'은 작게
   const m = String(t || '').match(/^(사단법인|사회복지법인|재단법인)\s*(.*)$/);
   return m ? `<span style="font-size:${Math.round(size * 0.62)}pt;margin-right:6px">${m[1]}</span><span style="font-size:${size}pt">${esc(m[2])}</span>`
@@ -1121,9 +1147,9 @@ function coopHeadHtml(head) {
 // 업무협조전 모양: 위쪽 상자(기관명 · 제목 · 결재칸 / 주소 · 연락처 / 결재라인) → 시행일 · 수신 · 제목 → 본문 → 단체장 + 직인생략
 function buildCoopHtml(d, f, steps, as, minH) {
   as = as || {}; const cfg = as.cfg || {};
-  const head = cfg['머리 기관명'] || fullOrg(as.chapter_name || me.chapter_name);
+  const headRaw = stripCorp(cfg['머리 기관명'] || fullOrg(as.chapter_name || me.chapter_name)), head = corpName(headRaw);
   const headHtml = coopHeadHtml(head);
-  const chief = f.chief || cfg['협조전 단체장'] || cfg['발신명의'] || (head + '장');
+  const chief = corpName(f.chief || cfg['협조전 단체장'] || cfg['발신명의'] || (headRaw + '장'));
   const chain = f.chain || cfg['협조전 결재라인'] || '';
   const lines = numberLines(parseLines(srcOf(f)));
   addEnd(lines);
@@ -1150,14 +1176,14 @@ function buildCoopHtml(d, f, steps, as, minH) {
     <div style="border-top:1.5px dotted #000;margin:2mm 0 5mm"></div>
     ${bodyHtml(lines)}
     <div style="flex:1;min-height:14mm"></div>
-    <div style="display:flex;align-items:center;justify-content:center;gap:4mm;margin-bottom:2mm"><span style="font-size:22pt;font-weight:800">${esc(chief)}</span><span style="border:1px solid #000;padding:2mm 4mm;font-size:13pt">직인생략</span></div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:4mm;margin-bottom:2mm"><span style="font-weight:800">${bigName(chief, 22)}</span><span style="border:1px solid #000;padding:2mm 4mm;font-size:13pt">직인생략</span></div>
   </div>`;
 }
 function buildDocHtml(d, f, steps, as, minH) {
   if (d.kind === '업무협조전') return buildCoopHtml(d, f, steps, as, minH);
   as = as || {}; const cfg = as.cfg || {};
-  const head = cfg['머리 기관명'] || fullOrg(as.chapter_name || me.chapter_name);
-  const sender = cfg['발신명의'] || (head + '장');
+  const headRaw = stripCorp(cfg['머리 기관명'] || fullOrg(as.chapter_name || me.chapter_name)), head = corpName(headRaw);
+  const sender = corpName(cfg['발신명의'] || (headRaw + '장'));
   const lines = numberLines(parseLines(srcOf(f)));
   const att = f.attachments || [];
   if (!att.length) addEnd(lines);
@@ -1401,10 +1427,7 @@ async function openSettings() {
   Object.keys(SE_IDS).forEach((k) => { $(SE_IDS[k]).value = data[k] || ''; $(SE_IDS[k]).onchange = $(SE_IDS[k]).oninput = previewNumber; });
   $('seRecvName').value = data['접수 번호 앞 이름'] || ''; $('seRecvName').oninput = previewNumber;   // 접수 번호 앞 이름은 따로 저장
   // 법인 표기: 저장된 기관명 앞의 '사단법인' 등을 떼어 선택 칸에 보여 줌
-  const cm = String(data['머리 기관명'] || data['발신명의'] || '').match(CORP_RE);
-  $('fmCorp').value = cm ? cm[1] : '';
-  ['fmHead', 'fmSender'].forEach((id) => { $(id).value = $(id).value.replace(CORP_RE, '$2'); });
-  pvCorp();
+  ['fmHead', 'fmSender'].forEach((id) => { $(id).value = stripCorp($(id).value); });   // 사단법인은 인쇄할 때 자동
   previewNumber();
 }
 function previewNumber() {
@@ -1417,16 +1440,9 @@ function previewNumber() {
   $('sePreview').textContent = '번호 예시: 공문 ' + (head + ' ' + num).trim() + '  ·  업무협조전 ' + (coopHead + ' ' + num).trim() + '  ·  접수 ' + (recvHead + ' ' + num).trim() + '  (번호는 종류마다 따로 1번부터)';
 }
 const CORP_RE = /^(사단법인|사회복지법인|재단법인)\s*(.*)$/;
-function pvCorp() { const c = $('fmCorp').value; $('fmCorpHint').textContent = c ? `인쇄 모양: ${c}(작은 글씨) ${$('fmHead').value.trim() || fullOrg(me.chapter_name)}` : '고르면 머리 기관명과 발신명의 앞에 작은 글씨로 들어갑니다.'; }
 async function saveSettingsClick() {
   const p = {}; Object.keys(SE_IDS).forEach((k) => { p[k] = $(SE_IDS[k]).value.trim(); });
-  const corp = $('fmCorp').value;   // 법인 표기는 기관명 앞에 붙여 저장 (인쇄할 때 작은 글씨로 나옴)
-  if (corp) {
-    const dc = (PV_ASSETS && PV_ASSETS.cfg) || {};   // 비워 둔 칸은 지금 쓰는 기본값(부서 정식 이름 등)으로
-    const head = (p['머리 기관명'] || dc['머리 기관명'] || fullOrg(me.chapter_name)).replace(CORP_RE, '$2');
-    p['머리 기관명'] = corp + ' ' + head;
-    p['발신명의'] = corp + ' ' + (p['발신명의'] || dc['발신명의'] || head + '장').replace(CORP_RE, '$2');
-  } else { p['머리 기관명'] = p['머리 기관명'].replace(CORP_RE, '$2'); p['발신명의'] = p['발신명의'].replace(CORP_RE, '$2'); }
+  p['머리 기관명'] = stripCorp(p['머리 기관명']); p['발신명의'] = stripCorp(p['발신명의']);   // 사단법인은 저장하지 않고 인쇄할 때 자동
   let { error } = await sb.rpc('doc_save_settings', { p_settings: p });
   if (!error) ({ error } = await sb.rpc('doc_save_recv_head', { p_value: $('seRecvName').value.trim() }));   // 접수 번호 앞 이름
   msg('settingsMsg', error ? errText(error) : '저장했습니다.', !error);
@@ -1505,7 +1521,7 @@ async function loadSentForDoc(d) {
 // 받은 문서함
 // 접수한 부서들 (예: 수어문화원 · 법인)
 function rdNames(list) { return (list || []).map((z) => z.dept || '부서 없음').join(' · '); }
-async function openRecv() { showScreen('screenRecv'); subTell('recv'); loadRecv(); }
+async function openRecv() { if (LEDGER_ONLY) { ledgerOnlyMsg(); openLedger(); return; } showScreen('screenRecv'); subTell('recv'); loadRecv(); }
 async function loadRecv() {
   msg('recvMsg', '');
   const { data, error } = await sb.rpc('doc_recv_list', { p_year: yearSel('rYear') });
@@ -1519,7 +1535,7 @@ async function loadRecv() {
   recvBadge();
 }
 // 보낸 문서함
-async function openSent() { showScreen('screenSent'); subTell('sent'); loadSent(); }
+async function openSent() { if (LEDGER_ONLY) { ledgerOnlyMsg(); openLedger(); return; } showScreen('screenSent'); subTell('sent'); loadSent(); }
 async function loadSent() {
   msg('sentMsg', '');
   const { data, error } = await sb.rpc('doc_sent_list', { p_year: yearSel('tYear'), p_doc_id: null });

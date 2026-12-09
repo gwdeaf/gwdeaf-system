@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>수어교육 홍보 포스터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans KR","Malgun Gothic",sans-serif;background:#f3f5f9;color:#1f2937;font-size:14px}
+body.embed .top .home{display:none}
+button,input,select,textarea{font:inherit}
+.btn{border:1px solid #cfd6e3;background:#fff;color:#1f2937;border-radius:9px;padding:7px 13px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:#2f5bd6}.btn.pri{background:#2f5bd6;border-color:#2f5bd6;color:#fff}.btn.sm{padding:4px 9px;font-size:12.5px}.btn.dang{color:#c0392b;border-color:#f0c4be}
+.hide{display:none!important}
+.top{display:flex;align-items:center;gap:8px;padding:10px 16px;background:#fff;border-bottom:1px solid #e5e9f2;position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.top h2{margin:0;font-size:17px;flex:1;min-width:120px}.top .st{font-size:12.5px;color:#64748b}
+/* 목록 */
+#vList{padding:18px;max-width:1100px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.pc{background:#fff;border:1px solid #e5e9f2;border-radius:14px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.pc:hover{border-color:#2f5bd6}.pc .th{height:230px;background:#eef1f6;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.pc .th .pz{transform-origin:top left;position:absolute;left:0;top:0}
+.pc .meta{padding:10px 12px}.pc .meta b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc .meta span{font-size:12px;color:#64748b}
+.pc .acts{display:flex;gap:6px;padding:0 12px 12px}
+.new{border:2px dashed #b9c6e0;background:transparent;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:#2f5bd6;font-weight:700;min-height:300px}
+.empty{color:#64748b;padding:30px 0;text-align:center}
+/* 편집 */
+#vEdit{display:flex;gap:0;height:calc(100vh - 57px)}
+.form{width:400px;flex:none;overflow:auto;background:#fff;border-right:1px solid #e5e9f2;padding:14px 16px 60px}
+.prev{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:24px;background:#dfe3ea}
+.stage{position:relative;box-shadow:0 6px 30px rgba(0,0,0,.18)}
+.sec{border-bottom:1px solid #eef1f6;padding:12px 0}.sec>h4{margin:0 0 8px;font-size:13.5px;color:#2f5bd6}
+.form label{display:block;font-size:12.5px;color:#64748b;margin:8px 0 3px}
+.form input[type=text],.form textarea,.form select{width:100%;border:1px solid #cfd6e3;border-radius:8px;padding:7px 9px;background:#fff}
+.form textarea{resize:vertical;min-height:54px}
+.dz{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.dz button{border:2px solid #e5e9f2;background:#fff;border-radius:8px;padding:0;cursor:pointer;overflow:hidden;height:74px;position:relative}
+.dz button.on{border-color:#2f5bd6}.dz button span{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.92);font-size:10.5px;padding:2px 0;color:#1f2937}
+.dz .mini{transform-origin:top left;position:absolute;left:0;top:0;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:1px solid #cfd6e3;background:#fff;border-radius:999px;padding:4px 11px;cursor:pointer;font-size:12.5px}.chips button.on{background:#2f5bd6;border-color:#2f5bd6;color:#fff}
+.sw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.sw i{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px #cfd6e3}.sw i.on{box-shadow:0 0 0 2px #2f5bd6}
+.rowl{display:flex;gap:6px;align-items:center;margin-bottom:6px}.rowl input{flex:1}
+.cls{border:1px solid #e5e9f2;border-radius:10px;padding:8px 10px;margin-bottom:8px;background:#fafbfd}
+.cls .g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cls .hd{display:flex;gap:6px;align-items:center;margin-bottom:6px}.cls .hd input{flex:1;font-weight:700}
+.img-row{display:flex;gap:10px;align-items:center}.img-row img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e5e9f2}
+.note{font-size:12px;color:#64748b;margin-top:6px}
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#fff;border-radius:14px;padding:18px;width:min(560px,100%);max-height:84vh;overflow:auto}
+.modal h3{margin:0 0 10px}.crs{display:flex;gap:8px;align-items:flex-start;padding:8px 6px;border-bottom:1px solid #eef1f6;cursor:pointer}.crs:hover{background:#f6f8ff}.crs small{color:#64748b;display:block}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:9px 16px;border-radius:10px;z-index:200;font-size:13.5px;display:none}
+@media(max-width:860px){#vEdit{flex-direction:column;height:auto}.form{width:auto;border-right:0;padding-bottom:20px}.prev{padding:14px;order:-1}}
+</style></head><body>
+<div class="top">
+  <button class="btn home hide" id="bList" onclick="showList()">← 목록</button>
+  <h2 id="hTitle">📣 수어교육 홍보 포스터</h2>
+  <span class="st" id="saveSt"></span>
+  <span id="editTools" class="hide" style="display:flex;gap:6px;flex-wrap:wrap">
+    <button class="btn" onclick="openCourses()">📚 강좌 불러오기</button>
+    <button class="btn pri" onclick="savePoster()">💾 저장</button>
+    <button class="btn" onclick="exportPng()">⬇ 이미지</button>
+    <button class="btn" onclick="printPoster()">🖨 인쇄</button>
+  </span>
+</div>
+
+<div id="vMsg" class="empty hide"></div>
+
+<div id="vList" class="hide">
+  <p class="note" style="margin:0 0 12px">우리 지회 포스터입니다. 수어교육 권한이 있는 직원은 함께 보고 고칠 수 있어요.</p>
+  <div class="grid" id="list"></div>
+</div>
+
+<div id="vEdit" class="hide">
+  <div class="form" id="form"></div>
+  <div class="prev" id="prevBox"><div class="stage" id="stage"></div></div>
+</div>
+<div id="toast"></div>
+
+<script>/* 수어교육 홍보 포스터 디자인 10종 — 모든 크기(px)는 --k 배율로 자동 축소됩니다 */
+(function () {
+  var E = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var nl = function (t) { return E(t).replace(/\n/g, '<br>'); };
+
+  // 공통 조각
+  function B(P) {
+    var cls = (P.classes || []).filter(function (c) { return c && (c.name || c.period || c.day || c.time || c.fee); });
+    var methods = (P.methods || []).filter(function (m) { return m && (m.text || m.qr); });
+    var info = [
+      ['접수기간', (P.periods || []).filter(Boolean).join(' / ')],
+      ['교육장소', P.place],
+      ['접수방법', methods.map(function (m) { return m.text; }).filter(Boolean).join(' · ')],
+      ['문의', P.tel]
+    ].filter(function (r) { return r[1]; });
+    var qrs = methods.filter(function (m) { return m.qr; });
+    return {
+      badge: E(P.badge), t1: nl(P.title1), t2: nl(P.title2), sub: nl(P.subtitle), org: E(P.org), tel: E(P.tel), place: E(P.place),
+      periods: E((P.periods || []).filter(Boolean).join(' / ')),
+      cls: cls, info: info, qrs: qrs, notices: (P.notices || []).filter(Boolean), img: P.img || '',
+      line1: function (c) { return E([c.day, c.time].filter(Boolean).join(' ')); },
+      line2: function (c) { return E([c.period, c.fee].filter(Boolean).join(' · ')); },
+      rows: function (lab) {
+        return info.map(function (r) { return '<div class="rw"><b>' + E(r[0]) + '</b><span>' + E(r[1]) + '</span></div>'; }).join('');
+      },
+      notes: function () { return this.notices.length ? '<ul class="nts">' + this.notices.map(function (n) { return '<li>' + E(n) + '</li>'; }).join('') + '</ul>' : ''; },
+      qr: function () { return this.qrs.length ? '<div class="qrs">' + this.qrs.map(function (m) { return '<div class="qr"><img src="' + E(m.qr) + '" crossorigin="anonymous"><span>' + E(m.text || 'QR 신청') + '</span></div>'; }).join('') + '</div>' : ''; },
+      pic: function (cls) { return this.img ? '<div class="pic ' + (cls || '') + '"><img src="' + E(this.img) + '" crossorigin="anonymous"></div>' : ''; },
+      title: function () { return '<h1>' + this.t1 + (this.t2 ? (this.t1 ? '<br>' : '') + '<em>' + this.t2 + '</em>' : '') + '</h1>'; }
+    };
+  }
+  function cards(b, tag) {
+    return '<div class="cl n' + Math.min(b.cls.length, 6) + '">' + b.cls.map(function (c, i) {
+      return '<div class="cc">' + (tag ? tag(c, i) : '') + '<b>' + E(c.name) + '</b><span>' + b.line1(c) + '</span><span>' + b.line2(c) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  var D = {};
+  D.minimal = { name: '미니멀', color: '#0f8b7d', html: function (b) {
+    return '<div class="in">' + (b.badge ? '<div class="yr">' + b.badge + '</div>' : '') + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      '<div class="bar"></div>' + b.rows() + cards(b) + b.notes() + '<div class="sp"></div>' +
+      '<div class="ft"><div>' + (b.tel ? '문의 ' + b.tel + '<br>' : '') + '<strong>' + b.org + '</strong></div>' + b.qr() + '</div>' + b.pic('fl') + '</div>';
+  } };
+  D.block = { name: '블록 컬러', color: '#1d3fbb', html: function (b) {
+    return '<div class="top">' + (b.badge ? '<span class="tag">' + b.badge + '</span>' : '') + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      '<i class="o1"></i><i class="o2"></i>' + b.pic('tp') + '</div><div class="in"><div class="grid">' +
+      b.info.map(function (r) { return '<div><b>' + E(r[0]) + '</b>' + E(r[1]) + '</div>'; }).join('') + '</div>' +
+      '<div class="tl">' + b.cls.map(function (c) { return '<div class="tr"><b>' + E(c.name) + '</b><span>' + b.line1(c) + (b.line2(c) ? '<br>' + b.line2(c) : '') + '</span></div>'; }).join('') + '</div>' +
+      b.notes() + '<div class="sp"></div><div class="ft"><span>' + b.org + '</span>' + b.qr() + '</div></div>';
+  } };
+  D.magazine = { name: '매거진', color: '#b5542f', html: function (b) {
+    return '<div class="ph">' + (b.img ? '<img src="' + E(b.img) + '" crossorigin="anonymous">' : '<i class="s1"></i><i class="s2"></i>') + '</div>' +
+      '<div class="box">' + (b.badge ? '<div class="kk">' + b.badge + '</div>' : '') + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      '<div class="two">' + b.info.map(function (r) { return '<div><b>' + E(r[0]) + '</b>' + E(r[1]) + '</div>'; }).join('') + '</div></div>' +
+      '<div class="in">' + cards(b) + b.notes() + '<div class="sp"></div><div class="ft">' + b.qr() + '<span>' + b.org + '</span></div></div>';
+  } };
+  D.card = { name: '카드형', color: '#ff7a45', html: function (b) {
+    var pal = ['var(--c)', '#3bb59a', '#5b7cfa', '#e0a100', '#c85fd6', '#ef5b6b'];
+    return '<div class="in"><div class="hd">' + (b.badge ? '<span class="pill">' + b.badge + '</span>' : '<span></span>') + (b.img ? b.pic('hp') : '<span class="hand">🤟</span>') + '</div>' +
+      b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      cards(b, function (c, i) { return '<i class="num" style="background:' + pal[i % pal.length] + '">' + E(String(c.name || '').charAt(0)) + '</i>'; }) +
+      '<div class="meta">' + b.info.map(function (r) { return '<div class="m"><b>' + E(r[0]) + '</b>' + E(r[1]) + '</div>'; }).join('') + '</div>' +
+      b.notes() + '<div class="sp"></div><div class="ft">' + b.qr() + '<span>' + b.org + '</span></div></div>';
+  } };
+  D.glass = { name: '그라데이션 글래스', color: '#5f7bff', html: function (b) {
+    return '<i class="b1"></i><i class="b2"></i><i class="b3"></i><div class="in">' + (b.badge ? '<div class="yr">' + b.badge + '</div>' : '') + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      '<div class="gl">' + b.rows() + '</div>' + cards(b) + b.notes() + '<div class="sp"></div><div class="ft"><span>' + b.org + '</span>' + b.qr() + '</div></div>' + b.pic('fl');
+  } };
+  D.diagonal = { name: '사선 분할', color: '#ff5a36', html: function (b) {
+    return '<i class="sl"></i><i class="sl2"></i><div class="in"><div class="hi">' + (b.badge ? '<span class="yr">' + b.badge + '</span>' : '') + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') + '</div>' +
+      b.pic('fl') + '<div class="sp"></div><div class="low">' + cards(b) +
+      '<div class="mt">' + b.info.map(function (r) { return '<span><b>' + E(r[0]) + '</b> ' + E(r[1]) + '</span>'; }).join('') + '</div>' + b.notes() +
+      '<div class="ft"><span>' + b.org + '</span>' + b.qr() + '</div></div></div>';
+  } };
+  D.bauhaus = { name: '바우하우스', color: '#e8452c', html: function (b) {
+    return '<div class="art"><i class="s1"></i><i class="s2"></i><i class="s3"></i>' + (b.img ? '<div class="pic"><img src="' + E(b.img) + '" crossorigin="anonymous"></div>' : '') + '</div><div class="in">' +
+      (b.badge ? '<div class="yr">' + b.badge + '</div>' : '') + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      '<div class="gr">' + b.info.map(function (r) { return '<div><b>' + E(r[0]) + '</b>' + E(r[1]) + '</div>'; }).join('') + '</div>' +
+      cards(b) + b.notes() + '<div class="sp"></div><div class="ft"><span>' + b.org + '</span>' + b.qr() + '</div></div>';
+  } };
+  D.ticket = { name: '입장권 티켓', color: '#c8553d', html: function (b) {
+    return '<div class="tk"><div class="top"><div class="adm"><span>ADMIT ONE</span><span>' + (b.badge || 'SIGN LANGUAGE') + '</span></div>' + b.title() + (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      '<div class="gr">' + b.info.map(function (r) { return '<div><b>' + E(r[0]) + '</b>' + E(r[1]) + '</div>'; }).join('') + '</div>' + b.pic('fl') + '</div>' +
+      '<div class="perf"><i></i><i></i></div><div class="stub">' + b.cls.map(function (c) { return '<div class="tr"><b>' + E(c.name) + '</b><span>' + b.line1(c) + (b.line2(c) ? ' · ' + b.line2(c) : '') + '</span></div>'; }).join('') +
+      b.notes() + '<div class="sp"></div><div class="bot"><div class="bc"></div>' + b.qr() + '</div></div></div><div class="ft">' + b.org + '</div>';
+  } };
+  D.editorial = { name: '신문 (명조)', color: '#9b1c1c', html: function (b) {
+    return '<div class="in"><div class="mast"><span>' + (b.badge || '수어교육 소식') + '</span><span>' + b.org + '</span></div><div class="nm">수 어 신 문</div>' +
+      '<h1>' + b.t1 + (b.t2 ? (b.t1 ? '<br>' : '') + b.t2 : '') + '</h1>' + (b.sub ? '<div class="lead">' + b.sub + '</div>' : '') +
+      '<div class="cols"><div><h3>교육 과정</h3>' + b.cls.map(function (c) { return '<p><b>' + E(c.name) + '</b><br>' + b.line1(c) + (b.line2(c) ? '<br>' + b.line2(c) : '') + '</p>'; }).join('') + '</div>' +
+      '<div><h3>접수 안내</h3>' + b.info.map(function (r) { return '<p><b>' + E(r[0]) + '</b> ' + E(r[1]) + '</p>'; }).join('') + b.qr() + '</div></div>' +
+      b.notes() + (b.img ? '<div class="box"><img src="' + E(b.img) + '" crossorigin="anonymous"></div>' : '') + '<div class="sp"></div><div class="ft"><span>' + b.org + '</span><span>' + b.tel + '</span></div></div>';
+  } };
+  D.sticker = { name: '스티커 콜라주', color: '#ff4f7b', html: function (b) {
+    var tints = ['#b9f5c6', '#ffd0a8', '#c9e4ff', '#fff1a6', '#e9d5ff', '#ffc9d6'];
+    return '<i class="grid"></i><div class="in"><div class="hdr">' + (b.badge ? '<span class="st yr">' + b.badge + '</span>' : '') +
+      '<div class="st h">' + b.t1 + (b.t2 ? (b.t1 ? '<br>' : '') + '<em>' + b.t2 + '</em>' : '') + '</div>' + (b.img ? b.pic('st hp') : '<span class="st hand">🤟</span>') + '</div>' +
+      (b.sub ? '<div class="sub">' + b.sub + '</div>' : '') +
+      '<div class="cl n' + Math.min(b.cls.length, 6) + '">' + b.cls.map(function (c, i) { return '<div class="st cc" style="background:' + tints[i % tints.length] + ';transform:rotate(' + (i % 2 ? -1.5 : 1.5) + 'deg)"><b>' + E(c.name) + '</b><span>' + b.line1(c) + '</span><span>' + b.line2(c) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="st info">' + b.rows() + '</div>' + b.notes() + '<div class="sp"></div><div class="ft"><span>' + b.org + '</span>' + b.qr() + '</div></div>';
+  } };
+
+  // 디자인별 모양 (px 값은 아래에서 calc(var(--k)*Npx)로 바뀜)
+  var CSS = '' +
+  '.pz{box-sizing:border-box;position:relative;overflow:hidden;background:#fff;color:#1b1f24;font-family:"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45}' +
+  '.pz *{box-sizing:border-box;margin:0;padding:0}.pz .in{position:relative;display:flex;flex-direction:column;height:100%;z-index:2}.pz .sp{flex:1;min-height:10px}' +
+  '.pz h1{font-weight:900;letter-spacing:-.02em;line-height:1.12}.pz h1 em{font-style:normal;color:var(--c)}' +
+  '.pz .rw{display:flex;gap:12px;padding:9px 0;font-size:15px}.pz .rw b{flex:0 0 76px;color:var(--c);font-weight:700}' +
+  '.pz .nts{list-style:none;margin-top:12px;font-size:12.5px;opacity:.85}.pz .nts li:before{content:"※ "}' +
+  '.pz .qrs{display:flex;gap:10px}.pz .qr{display:flex;flex-direction:column;align-items:center;font-size:10px;gap:3px}.pz .qr img{width:72px;height:72px;object-fit:contain;background:#fff;padding:3px;border-radius:4px}' +
+  '.pz .pic img{width:100%;height:100%;object-fit:cover;display:block}.pz .pic.fl{position:absolute;right:44px;top:44px;width:150px;height:150px;border-radius:50%;overflow:hidden;z-index:3}' +
+  '.pz .cl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}.pz .cl.n1{grid-template-columns:1fr}.pz .cl.n5,.pz .cl.n6{grid-template-columns:1fr 1fr 1fr;gap:8px}' +
+  '.pz .cc{display:flex;flex-direction:column;gap:2px;font-size:13px}.pz .cc b{font-size:18px;font-weight:900}' +
+  '.pz .ft{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;font-size:13px;margin-top:14px}' +
+  /* 미니멀 */
+  '.d-minimal .in{padding:52px 50px 40px}.d-minimal .yr{font-size:15px;font-weight:700;letter-spacing:.2em;color:var(--c)}.d-minimal h1{font-size:56px;margin:14px 0 10px;padding-right:150px}' +
+  '.d-minimal .sub{font-size:17px;color:#5b6470}.d-minimal .bar{height:3px;width:56px;background:var(--c);margin:26px 0 14px}.d-minimal .rw{border-top:1px solid #e3e6ea}' +
+  '.d-minimal .cc{border:1.5px solid #1b1f24;border-radius:14px;padding:14px 16px;color:#5b6470}.d-minimal .cc b{color:#1b1f24}.d-minimal .ft{color:#5b6470}.d-minimal .ft strong{color:#1b1f24;font-size:14px}' +
+  /* 블록 컬러 */
+  '.d-block .top{position:relative;background:var(--c);color:#fff;padding:50px 48px 40px;overflow:hidden;min-height:44%}.d-block .tag{display:inline-block;background:#ffd23f;color:#1b1f24;font-weight:900;font-size:14px;padding:6px 14px;border-radius:30px}' +
+  '.d-block h1{font-size:60px;margin-top:20px;position:relative;z-index:2}.d-block h1 em{color:#ffd23f}.d-block .sub{font-size:18px;opacity:.9;margin-top:12px;position:relative;z-index:2}' +
+  '.d-block .o1{position:absolute;right:-60px;bottom:-70px;width:250px;height:250px;border-radius:50%;background:#ffd23f}.d-block .o2{position:absolute;right:120px;bottom:30px;width:80px;height:80px;border-radius:50%;border:13px solid #fff;opacity:.35}' +
+  '.d-block .pic.tp{position:absolute;right:40px;top:40px;width:140px;height:140px;border-radius:50%;overflow:hidden;border:4px solid #fff;z-index:3}' +
+  '.d-block .in{padding:26px 48px 30px;height:auto;flex:1}.d-block{display:flex;flex-direction:column}.d-block .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;font-size:14px}.d-block .grid b{display:block;color:var(--c);font-size:12px;letter-spacing:.06em}' +
+  '.d-block .tl{margin-top:16px;border-top:2px solid var(--c)}.d-block .tr{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid #e3e6ea;font-size:14px;text-align:right}.d-block .tr b{font-size:16px;font-weight:900;text-align:left}.d-block .ft{color:#555}' +
+  /* 매거진 */
+  '.d-magazine{background:#f6f1ea;color:#2a2320;display:flex;flex-direction:column}.d-magazine .ph{height:38%;flex:none;background:#cdbba6;position:relative;overflow:hidden}.d-magazine .ph img{width:100%;height:100%;object-fit:cover}' +
+  '.d-magazine .s1{position:absolute;left:-40px;top:50px;width:290px;height:290px;border-radius:50%;background:#e9dccb}.d-magazine .s2{position:absolute;right:40px;top:-60px;width:230px;height:230px;border-radius:50%;background:#b39c84}' +
+  '.d-magazine .box{margin:-64px 38px 0;background:#fff;position:relative;z-index:3;padding:28px 32px 22px}.d-magazine .kk{font-size:13px;letter-spacing:.2em;color:var(--c);font-weight:700}' +
+  '.d-magazine h1{font-size:42px;margin:8px 0 6px}.d-magazine .sub{font-size:15px;color:#6b5f57}.d-magazine .two{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:13.5px}.d-magazine .two div{flex:1 1 40%}.d-magazine .two b{display:block;font-size:12px;color:var(--c)}' +
+  '.d-magazine .in{padding:0 38px 26px;flex:1;height:auto}.d-magazine .cl{margin-top:14px}.d-magazine .cc{background:#fff;padding:12px 14px;border-left:4px solid var(--c)}.d-magazine .ft{justify-content:center;flex-direction:column;align-items:center;color:#6b5f57}' +
+  /* 카드형 */
+  '.d-card{background:#fff7ef;color:#3a2a20}.d-card .in{padding:44px 42px 30px}.d-card .hd{display:flex;justify-content:space-between;align-items:flex-start}.d-card .pill{background:var(--c);color:#fff;font-weight:900;font-size:13px;padding:6px 14px;border-radius:30px}' +
+  '.d-card .hand{font-size:60px;line-height:1}.d-card .pic.hp{width:110px;height:110px;border-radius:24px;overflow:hidden}.d-card h1{font-size:48px;margin:14px 0 8px}.d-card .sub{font-size:16px;color:#8a6f5e}' +
+  '.d-card .cl{grid-template-columns:1fr;gap:10px}.d-card .cl.n4,.d-card .cl.n5,.d-card .cl.n6{grid-template-columns:1fr 1fr}.d-card .cc{background:#fff;border-radius:18px;padding:14px 18px 14px 76px;position:relative;min-height:66px;justify-content:center;color:#8a6f5e;box-shadow:0 2px 0 #f1dfcf}' +
+  '.d-card .cc b{color:#3a2a20;font-size:17px}.d-card .num{position:absolute;left:16px;top:50%;margin-top:-23px;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:18px;font-style:normal}' +
+  '.d-card .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.d-card .m{background:#ffe9da;border-radius:14px;padding:11px 14px;font-size:13px}.d-card .m b{display:block;color:var(--c);font-size:12px}.d-card .ft{flex-direction:column;align-items:center;color:#8a6f5e}' +
+  /* 글래스 */
+  '.d-glass{background:#1b1340;color:#fff}.d-glass .b1,.d-glass .b2,.d-glass .b3{position:absolute;border-radius:50%}.d-glass .b1{width:110%;height:75%;background:radial-gradient(closest-side,#ff5fa2,rgba(255,95,162,0));left:-45%;top:-25%}' +
+  '.d-glass .b2{width:100%;height:70%;background:radial-gradient(closest-side,var(--c),rgba(0,0,0,0));right:-45%;top:5%}.d-glass .b3{width:95%;height:65%;background:radial-gradient(closest-side,#ffb23f,rgba(255,178,63,0));left:-5%;bottom:-35%}' +
+  '.d-glass .in{padding:58px 48px 30px}.d-glass .yr{font-size:13px;letter-spacing:.3em;font-weight:700;opacity:.9}.d-glass h1{font-size:62px;margin:16px 0 10px;padding-right:150px}.d-glass h1 em{color:#fff}.d-glass .sub{font-size:17px;opacity:.85}' +
+  '.d-glass .gl{margin-top:30px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:24px;padding:16px 24px}.d-glass .rw b{color:#fff;opacity:.75;font-weight:500}' +
+  '.d-glass .cc{background:rgba(255,255,255,.93);color:#1b1340;border-radius:18px;padding:14px 16px}.d-glass .ft{opacity:.9}' +
+  /* 사선 */
+  '.d-diagonal{background:#fff7ec}.d-diagonal .sl{position:absolute;inset:0;background:linear-gradient(347deg,rgba(0,0,0,0) 47%,#1c2340 47%,#1c2340 50.5%,var(--c) 50.5%)}.d-diagonal .sl2{display:none}' +
+  '.d-diagonal .in{padding:50px 46px 28px}.d-diagonal .hi{color:#fff;position:relative;z-index:2}.d-diagonal .yr{display:inline-block;background:#1c2340;padding:6px 14px;font-weight:900;font-size:14px}' +
+  '.d-diagonal h1{font-size:68px;line-height:1.02;margin-top:20px;letter-spacing:-.04em;padding-right:140px}.d-diagonal h1 em{color:#1c2340}.d-diagonal .sub{font-size:18px;margin-top:12px;font-weight:700}' +
+  '.d-diagonal .low{color:#1c2340}.d-diagonal .cc{border:2.5px solid #1c2340;padding:12px 14px;background:#fff}.d-diagonal .mt{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:13px}.d-diagonal .mt b{color:var(--c)}.d-diagonal .ft{color:#555}' +
+  /* 바우하우스 */
+  '.d-bauhaus{background:#f2ece0;color:#151515;display:flex;flex-direction:column}.d-bauhaus .art{position:relative;height:34%;flex:none;border-bottom:6px solid #151515;overflow:hidden}' +
+  '.d-bauhaus .s1{position:absolute;left:0;top:0;width:50%;height:100%;background:#1f4fd8}.d-bauhaus .s2{position:absolute;left:28%;top:8%;width:44%;padding-bottom:44%;border-radius:50%;background:#f4c430;opacity:.92}' +
+  '.d-bauhaus .s3{position:absolute;right:0;top:0;width:25%;height:100%;background:var(--c);border-radius:999px 0 0 999px}.d-bauhaus .art .pic{position:absolute;right:30%;top:14%;width:34%;height:72%;border-radius:50%;overflow:hidden;border:5px solid #151515}' +
+  '.d-bauhaus .in{padding:26px 44px 26px;flex:1;height:auto}.d-bauhaus .yr{font-size:14px;font-weight:900;letter-spacing:.2em}.d-bauhaus h1{font-size:54px;margin:8px 0}.d-bauhaus h1 em{color:var(--c)}.d-bauhaus .sub{font-size:16px}' +
+  '.d-bauhaus .gr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:18px;border-top:3px solid #151515;padding-top:10px;font-size:13px}.d-bauhaus .gr b{display:block;font-size:12px;color:var(--c)}' +
+  '.d-bauhaus .cc{padding:12px 14px;color:#fff;background:#1f4fd8}.d-bauhaus .cc:nth-child(2n){background:var(--c)}.d-bauhaus .cc:nth-child(3n){background:#151515}.d-bauhaus .ft{font-weight:700;font-size:12px}' +
+  /* 티켓 */
+  '.d-ticket{background:#0f2e2a;padding:40px 36px 0;display:flex;flex-direction:column}.d-ticket .tk{background:#fdf6e3;border-radius:20px;flex:1;display:flex;flex-direction:column;color:#0f2e2a;position:relative;overflow:hidden}' +
+  '.d-ticket .top{padding:32px 32px 18px;position:relative}.d-ticket .adm{display:flex;justify-content:space-between;font-size:12px;font-weight:900;letter-spacing:.2em;color:var(--c)}.d-ticket h1{font-size:52px;margin:16px 0 8px;padding-right:130px}.d-ticket h1 em{color:var(--c)}' +
+  '.d-ticket .sub{font-size:15px;color:#4c625e}.d-ticket .gr{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;margin-top:20px;font-size:14px}.d-ticket .gr b{display:block;font-size:11px;letter-spacing:.12em;color:var(--c)}' +
+  '.d-ticket .pic.fl{right:32px;top:70px;width:120px;height:120px}.d-ticket .perf{position:relative;border-top:3px dashed #d7cdb3;margin:0 28px}.d-ticket .perf i{position:absolute;top:-21px;width:40px;height:40px;border-radius:50%;background:#0f2e2a}' +
+  '.d-ticket .perf i:first-child{left:-48px}.d-ticket .perf i:last-child{right:-48px}.d-ticket .stub{padding:16px 32px 22px;flex:1;display:flex;flex-direction:column}.d-ticket .tr{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:14px;border-bottom:1px solid #e7dcc2;text-align:right}' +
+  '.d-ticket .tr b{text-align:left}.d-ticket .bot{display:flex;align-items:flex-end;gap:14px}.d-ticket .bc{flex:1;height:34px;background:repeating-linear-gradient(90deg,#0f2e2a 0 2px,transparent 2px 5px,#0f2e2a 5px 6px,transparent 6px 10px)}' +
+  '.d-ticket>.ft{justify-content:center;color:#cfe3de;padding:14px 0;margin:0;font-size:12px}' +
+  /* 신문 */
+  '.d-editorial{background:#faf8f3;color:#1a1a1a}.d-editorial .in{padding:44px 44px 30px}.d-editorial .mast{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.15em;border-bottom:1px solid #1a1a1a;padding-bottom:8px}' +
+  '.d-editorial .nm{font-family:"Noto Serif KR",serif;font-weight:900;font-size:34px;text-align:center;padding:10px 0;border-bottom:4px double #1a1a1a;letter-spacing:.1em}' +
+  '.d-editorial h1{font-family:"Noto Serif KR",serif;font-size:46px;line-height:1.22;margin:22px 0 12px}.d-editorial .lead{font-family:"Noto Serif KR",serif;font-size:16px;color:#444;line-height:1.7;border-left:3px solid var(--c);padding-left:14px}' +
+  '.d-editorial .cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px;border-top:1px solid #1a1a1a;padding-top:16px}.d-editorial h3{font-size:13px;letter-spacing:.12em;color:var(--c);margin-bottom:8px}' +
+  '.d-editorial .cols p{font-family:"Noto Serif KR",serif;font-size:14px;line-height:1.7;margin-bottom:6px}.d-editorial .box{margin-top:16px;height:180px;overflow:hidden}.d-editorial .box img{width:100%;height:100%;object-fit:cover}' +
+  '.d-editorial .ft{border-top:1px solid #1a1a1a;padding-top:10px;font-size:12px}' +
+  /* 스티커 */
+  '.d-sticker{background:#fff3b0;color:#222}.d-sticker .grid{position:absolute;inset:0;background-image:linear-gradient(#f2e48f 1px,transparent 1px),linear-gradient(90deg,#f2e48f 1px,transparent 1px);background-size:28px 28px}' +
+  '.d-sticker .in{padding:40px 40px 28px}.d-sticker .st{border:3px solid #222;box-shadow:5px 5px 0 #222;background:#fff;font-weight:900}.d-sticker .hdr{position:relative;padding-top:20px}' +
+  '.d-sticker .yr{position:absolute;right:120px;top:0;padding:5px 14px;font-size:15px;background:#7cd4ff;transform:rotate(5deg);z-index:2}.d-sticker .h{display:inline-block;padding:14px 20px;font-size:52px;line-height:1.1;transform:rotate(-2.5deg);max-width:76%}' +
+  '.d-sticker .h em{font-style:normal;color:var(--c)}.d-sticker .hand,.d-sticker .hp{position:absolute;right:0;top:30px;width:110px;height:110px;border-radius:50%;font-size:56px;display:flex;align-items:center;justify-content:center;background:var(--c);transform:rotate(10deg);overflow:hidden}' +
+  '.d-sticker .sub{font-size:16px;font-weight:700;margin-top:18px}.d-sticker .cl{margin-top:22px;gap:16px}.d-sticker .cc{padding:14px}.d-sticker .info{margin-top:22px;padding:10px 18px;transform:rotate(-1deg)}.d-sticker .rw b{color:var(--c)}.d-sticker .ft{font-weight:900}';
+
+  function scaleCss(css) { return css.replace(/(-?\d+(?:\.\d+)?)px/g, function (m, n) { return n === '0' ? '0' : 'calc(var(--k)*' + n + 'px)'; }); }
+  var SIZES = { a4: { w: 595, h: 842, name: 'A4 세로', k: 1 }, sns: { w: 640, h: 800, name: 'SNS 4:5', k: 1 }, square: { w: 680, h: 680, name: '정사각형 1:1', k: .9 }, story: { w: 540, h: 960, name: '스토리 9:16', k: .95 } };
+  window.POSTER = { DESIGNS: D, SIZES: SIZES, CSS: scaleCss(CSS), build: function (P) { var d = D[P.design] || D.minimal; return d.html(B(P)); } };
+})();
+
+document.head.insertAdjacentHTML("beforeend", "<style>" + POSTER.CSS + "</style>");
+</script>
+<script>
+const SB_URL = 'https://uamlualqqcqmpdkprjfs.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhbWx1YWxxcWNxbXBka3ByamZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwNjE0OTMsImV4cCI6MjExMDYzNzQ5M30._f4p4pfcKaYbmjKRXOPpkMo7Ydcc26oVVI6lRFYsLkY';
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
+const D = POSTER.DESIGNS, SZ = POSTER.SIZES;
+const COLORS = ['#0f8b7d', '#1d3fbb', '#b5542f', '#ff7a45', '#5f7bff', '#ff5a36', '#e8452c', '#c8553d', '#9b1c1c', '#ff4f7b', '#7a9a4f', '#6d28d9', '#0e7490', '#334155'];
+let INFO = null, CUR = null, DIRTY = false, LIST = [];
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = 'none', 2600); }
+function err(e) { return (e && (e.message || e.error_description)) || String(e || '오류'); }
+function when(s) { if (!s) return ''; const d = new Date(s); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+
+// ── 통합 업무시스템 왼쪽 메뉴와 주고받기 ──
+const SUB = { go: new URLSearchParams(location.search).get('go') || 'list', ready: false };
+function subReady() { if (EMBED && parent !== window) try { parent.postMessage({ type: 'sub-ready', tab: SUB.go }, location.origin); } catch (e) {} }
+function subTell(t) { if (EMBED && parent !== window) try { parent.postMessage({ type: 'sub-tab', tab: t }, location.origin); } catch (e) {} }
+window.addEventListener('message', (e) => { if (e.origin !== location.origin || !e.data || e.data.type !== 'sub-go') return; SUB.go = e.data.tab; if (SUB.ready) subGo(SUB.go); });
+async function subGo(t) {
+  if (DIRTY && !confirm('저장하지 않은 내용이 있어요. 그래도 이동할까요?')) return;
+  if (t === 'new') newPoster(); else showList();
+}
+window.addEventListener('beforeunload', (e) => { if (DIRTY) { e.preventDefault(); e.returnValue = ''; } });
+
+// ── 시작 ──
+(async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return msg('통합 업무시스템 홈에서 구글 계정으로 로그인한 뒤 들어오세요.');
+  const r = await sb.rpc('poster_info');
+  if (r.error) return msg(err(r.error));
+  INFO = r.data; SUB.ready = true; subReady();
+  let pc = null; try { pc = sessionStorage.getItem('posterCourse'); sessionStorage.removeItem('posterCourse'); } catch (e) {}
+  if (pc) { newPoster(); addCoursesById([pc]); } else subGo(SUB.go);
+})();
+function msg(t) { ['vList', 'vEdit'].forEach((i) => $(i).classList.add('hide')); $('vMsg').textContent = t; $('vMsg').classList.remove('hide'); }
+
+// ── 목록 ──
+async function showList() {
+  DIRTY = false; CUR = null; subTell('list');
+  $('vEdit').classList.add('hide'); $('vList').classList.remove('hide'); $('bList').classList.add('hide'); $('editTools').classList.add('hide');
+  $('hTitle').textContent = '📣 수어교육 홍보 포스터'; $('saveSt').textContent = '';
+  $('list').innerHTML = '<div class="empty">불러오는 중…</div>';
+  const r = await sb.rpc('poster_list');
+  if (r.error) { $('list').innerHTML = '<div class="empty">' + esc(err(r.error)) + '</div>'; return; }
+  LIST = r.data || [];
+  $('list').innerHTML = '<button class="pc new" onclick="newPoster()"><span style="font-size:30px">＋</span>새 포스터 만들기</button>' + LIST.map((p) =>
+    '<div class="pc" onclick="openPoster(\'' + p.id + '\')"><div class="th" data-id="' + p.id + '"><span class="note">' + esc((D[p.design] || D.minimal).name) + ' · ' + esc((SZ[p.size] || SZ.a4).name) + '</span></div>' +
+    '<div class="meta"><b>' + esc(p.title) + '</b><span>' + esc(p.updated_by) + ' · ' + when(p.updated_at) + (p.legacy && p.updated_by !== '예전 편집기' ? ' · 예전 편집기' : '') + '</span></div>' +
+    '<div class="acts" onclick="event.stopPropagation()"><button class="btn sm" onclick="copyPoster(\'' + p.id + '\')">복사</button><button class="btn sm dang" onclick="delPoster(\'' + p.id + '\')">삭제</button></div></div>').join('');
+  LIST.forEach((p) => {   // 목록 미리보기 (사진은 빼고 가볍게)
+    const box = document.querySelector('.th[data-id="' + p.id + '"]'); if (!box || !p.data) return;
+    try { const P = normalize(p.data, p); P.img = ''; P.methods.forEach((m) => m.qr = ''); const el = posterEl(P), s = SZ[P.size] || SZ.a4; box.innerHTML = ''; box.appendChild(el); fit(el, s.k); const sc = Math.min(box.clientWidth / s.w, box.clientHeight / s.h); el.style.transform = 'scale(' + sc + ')'; el.style.left = (box.clientWidth - s.w * sc) / 2 + 'px'; } catch (e) {}
+  });
+}
+async function copyPoster(id) {
+  const r = await sb.rpc('poster_get', { p_id: id }); if (r.error) return toast(err(r.error));
+  const P = normalize(r.data.data, r.data); P.id = ''; P.title = r.data.title + ' (복사)';
+  const s = await sb.rpc('poster_save', { p: { title: P.title, design: P.design, size: P.size, data: strip(P) } });
+  if (s.error) return toast(err(s.error)); toast('복사했어요.'); showList();
+}
+async function delPoster(id) {
+  const p = LIST.find((x) => x.id === id); if (!confirm('[' + (p ? p.title : '') + ']\n이 포스터를 지울까요? 되돌릴 수 없어요.')) return;
+  const r = await sb.rpc('poster_delete', { p_id: id }); if (r.error) return toast(err(r.error)); toast('지웠어요.'); showList();
+}
+
+// ── 예전 편집기 자료도 읽기 ──
+function normalize(d, row) {
+  d = d || {}; row = row || {};
+  if (d.v === 2) return Object.assign(blank(), d, { id: row.id || '', title: row.title || d.title || '', design: row.design || d.design, size: row.size || d.size });
+  const pick = (...ks) => { for (const k of ks) if (d[k] != null && d[k] !== '') return d[k]; return ''; };
+  let methods = [];
+  if (Array.isArray(d._methods) && d._methods.length) methods = d._methods.map((m) => ({ text: m.text || '', qr: m.qrSrc || '' }));
+  else { (d.methodTexts || []).forEach((t) => methods.push({ text: t, qr: '' })); (d.qrItems || []).forEach((q) => methods.push({ text: q.desc || 'QR 신청', qr: q.src || '' })); }
+  const cls = (d._classes && d._classes.length ? d._classes : d.classes) || [];
+  return Object.assign(blank(), {
+    id: row.id || '', title: row.title || '', design: row.design || 'minimal', size: row.size || 'a4',
+    badge: pick('f_topbadge', 'topbadge'), title1: pick('f_title1', 'title1'), title2: pick('f_title2', 'title2'), subtitle: pick('f_subtitle', 'subtitle'),
+    place: String(pick('f_place', 'place')).replace(/[\s　]+/g, ' ').trim(), tel: pick('f_tel', 'tel'),
+    org: String(pick('footer', 'f_org')).trim(), periods: (d._periods && d._periods.length ? d._periods : d.periods) || [],
+    methods: methods, classes: cls.map((c) => ({ name: String(c.name || '').replace(/[　]+/g, ' ').trim(), period: c.period || '', day: c.day || '', time: c.time || '', fee: c.fee || '' })),
+    notices: (d._notices && d._notices.length ? d._notices : d.notices) || [], img: d._uploadedImg || ''
+  });
+}
+function blank() { return { v: 2, design: 'minimal', size: 'a4', color: '', badge: '', title1: '수어교육', title2: '수강생 모집', subtitle: '', place: '', tel: '', org: '', periods: [''], methods: [{ text: '방문 · 전화 접수', qr: '' }], classes: [], notices: [], img: '' }; }
+function strip(P) { const o = Object.assign({}, P); delete o.id; delete o.title; return o; }
+
+// ── 새로 · 열기 ──
+function newPoster() {
+  const P = blank(); P.title = new Date().getFullYear() + ' 수어교육 수강생 모집';
+  P.badge = new Date().getFullYear() + (new Date().getMonth() < 6 ? ' 상반기' : ' 하반기');
+  P.org = INFO.org || ''; P.tel = INFO.tel || ''; P.place = INFO.address || '';
+  P.classes = [{ name: '기초반', period: '', day: '', time: '', fee: '' }];
+  P.notices = ['모든 강의는 5인 이상 신청 시 개강됩니다.', '상황에 따라 일정이 변경될 수 있습니다.'];
+  edit(P); subTell('new');
+}
+async function openPoster(id) {
+  const r = await sb.rpc('poster_get', { p_id: id }); if (r.error) return toast(err(r.error));
+  edit(normalize(r.data.data, r.data));
+  $('saveSt').textContent = r.data.updated_by ? r.data.updated_by + '님 ' + when(r.data.updated_at) + ' 수정' : '';
+}
+function edit(P) {
+  CUR = P; DIRTY = false;
+  $('vList').classList.add('hide'); $('vEdit').classList.remove('hide'); $('bList').classList.remove('hide'); $('editTools').classList.remove('hide');
+  $('hTitle').textContent = P.id ? '포스터 고치기' : '새 포스터'; if (!P.id) $('saveSt').textContent = '';
+  drawForm(); render();
+}
+
+// ── 입력 화면 ──
+function drawForm() {
+  const P = CUR, c = P.color || (D[P.design] || D.minimal).color;
+  let h = '<div class="sec"><label style="margin-top:0">포스터 이름 (목록에 보이는 이름)</label><input type="text" data-k="title" value="' + esc(P.title) + '"></div>';
+  h += '<div class="sec"><h4>🎨 디자인</h4><div class="dz">' + Object.keys(D).map((k) => '<button type="button" class="' + (P.design === k ? 'on' : '') + '" onclick="setDesign(\'' + k + '\')" data-dz="' + k + '"><span>' + esc(D[k].name) + '</span></button>').join('') + '</div>';
+  h += '<label>크기</label><div class="chips">' + Object.keys(SZ).map((k) => '<button type="button" class="' + (P.size === k ? 'on' : '') + '" onclick="setSize(\'' + k + '\')">' + esc(SZ[k].name) + '</button>').join('') + '</div>';
+  h += '<label>포인트 색</label><div class="sw">' + COLORS.map((x) => '<i style="background:' + x + '" class="' + (x === c ? 'on' : '') + '" onclick="setColor(\'' + x + '\')"></i>').join('') + '<input type="color" value="' + c + '" oninput="setColor(this.value)" style="width:34px;height:28px;border:0;padding:0;background:none"><button class="btn sm" onclick="setColor(\'\')">기본</button></div></div>';
+  h += '<div class="sec"><h4>✏️ 제목</h4><label>위 작은 글씨 (예: 2027 상반기)</label><input type="text" data-k="badge" value="' + esc(P.badge) + '">' +
+    '<label>제목 1줄</label><input type="text" data-k="title1" value="' + esc(P.title1) + '"><label>제목 2줄 (강조 색)</label><input type="text" data-k="title2" value="' + esc(P.title2) + '">' +
+    '<label>부제 (한 줄 소개)</label><input type="text" data-k="subtitle" value="' + esc(P.subtitle) + '"></div>';
+  h += '<div class="sec"><h4>📚 강좌 <button class="btn sm" style="float:right" onclick="openCourses()">강좌에서 불러오기</button></h4><div id="clsBox">' + P.classes.map((x, i) => clsHtml(x, i)).join('') + '</div><button class="btn sm" onclick="addCls()">+ 강좌 추가</button></div>';
+  h += '<div class="sec"><h4>📝 접수</h4><label>접수기간 (여러 줄 가능)</label>' + listHtml('periods') +
+    '<label>접수방법</label><div id="mBox">' + P.methods.map((m, i) => '<div class="rowl"><input type="text" value="' + esc(m.text) + '" oninput="CUR.methods[' + i + '].text=this.value;changed()" placeholder="예: 방문 · 전화 접수">' +
+      (m.qr ? '<img src="' + esc(m.qr) + '" style="width:32px;height:32px">' : '') + '<label class="btn sm" style="margin:0;color:inherit">QR<input type="file" accept="image/*" hidden onchange="pickImg(this,(u)=>{CUR.methods[' + i + '].qr=u;drawForm();changed()})"></label>' +
+      '<button class="btn sm" onclick="CUR.methods.splice(' + i + ',1);drawForm();changed()">✕</button></div>').join('') + '</div><button class="btn sm" onclick="CUR.methods.push({text:\'\',qr:\'\'});drawForm()">+ 접수방법 추가</button>' +
+    '<label>교육장소</label><input type="text" data-k="place" value="' + esc(P.place) + '"><label>문의 전화</label><input type="text" data-k="tel" value="' + esc(P.tel) + '"></div>';
+  h += '<div class="sec"><h4>🖼 사진</h4><div class="img-row">' + (P.img ? '<img src="' + esc(P.img) + '">' : '<span class="note">사진이 없으면 디자인 그림으로 채워져요.</span>') +
+    '<label class="btn sm" style="margin:0;color:inherit">사진 고르기<input type="file" accept="image/*" hidden onchange="pickImg(this,(u)=>{CUR.img=u;drawForm();changed()})"></label>' + (P.img ? '<button class="btn sm dang" onclick="CUR.img=\'\';drawForm();changed()">빼기</button>' : '') + '</div></div>';
+  h += '<div class="sec"><h4>📌 안내 문구 · 기관명</h4><label>안내 문구 (줄마다 ※)</label>' + listHtml('notices') + '<label>맨 아래 기관명</label><input type="text" data-k="org" value="' + esc(P.org) + '"></div>';
+  $('form').innerHTML = h;
+  $('form').querySelectorAll('[data-k]').forEach((el) => el.oninput = () => { CUR[el.dataset.k] = el.value; changed(); });
+  drawThumbs();
+}
+function listHtml(k) {
+  const a = CUR[k].length ? CUR[k] : [''];
+  return '<div>' + a.map((t, i) => '<div class="rowl"><input type="text" value="' + esc(t) + '" oninput="CUR.' + k + '[' + i + ']=this.value;changed()"><button class="btn sm" onclick="CUR.' + k + '.splice(' + i + ',1);drawForm();changed()">✕</button></div>').join('') +
+    '<button class="btn sm" onclick="CUR.' + k + '.push(\'\');drawForm()">+ 줄 추가</button></div>';
+}
+function clsHtml(x, i) {
+  const f = (k, ph) => '<input type="text" value="' + esc(x[k]) + '" placeholder="' + ph + '" oninput="CUR.classes[' + i + '].' + k + '=this.value;changed()">';
+  return '<div class="cls"><div class="hd">' + f('name', '강좌 이름 (예: 기초반)') + '<button class="btn sm" title="위로" onclick="mvCls(' + i + ',-1)">↑</button><button class="btn sm" onclick="CUR.classes.splice(' + i + ',1);drawForm();changed()">✕</button></div>' +
+    '<div class="g2">' + f('day', '요일 (예: 매주 화·목)') + f('time', '시간 (예: 19:00~20:30)') + f('period', '기간 (예: 3. 3. ~ 6. 25.)') + f('fee', '수강료·정원') + '</div></div>';
+}
+function addCls() { CUR.classes.push({ name: '', period: '', day: '', time: '', fee: '' }); drawForm(); changed(); }
+function mvCls(i, d) { const j = i + d; if (j < 0 || j >= CUR.classes.length) return; const a = CUR.classes; [a[i], a[j]] = [a[j], a[i]]; drawForm(); changed(); }
+function setDesign(k) { CUR.design = k; CUR.color = ''; drawForm(); changed(); }
+function setSize(k) { CUR.size = k; drawForm(); changed(); }
+function setColor(c) { CUR.color = c; document.querySelectorAll('.sw i').forEach((i) => i.classList.toggle('on', i.style.background && rgbHex(i.style.background) === c)); changed(); drawThumbs(); }
+function rgbHex(s) { const m = s.match(/\d+/g); return m ? '#' + m.slice(0, 3).map((x) => (+x).toString(16).padStart(2, '0')).join('') : s; }
+let rt = null;
+function changed() { DIRTY = true; clearTimeout(rt); rt = setTimeout(render, 150); }
+
+// 사진 고르기 → 긴 쪽 1400px로 줄여서 (QR은 원본 크기 유지)
+function pickImg(inp, done) {
+  const f = inp.files && inp.files[0]; if (!f) return;
+  if (f.size > 15 * 1024 * 1024) return toast('사진이 너무 커요 (15MB 이하).');
+  const rd = new FileReader(); rd.onload = () => {
+    const im = new Image(); im.onload = () => {
+      const s = Math.min(1, 1400 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      done(cv.toDataURL(f.type === 'image/png' ? 'image/png' : 'image/jpeg', .88));
+    }; im.src = rd.result;
+  }; rd.readAsDataURL(f);
+}
+
+// ── 미리보기 ──
+function posterEl(P, forThumb) {
+  const s = SZ[P.size] || SZ.a4, el = document.createElement('div');
+  el.className = 'pz d-' + (D[P.design] ? P.design : 'minimal');
+  el.style.cssText = 'width:' + s.w + 'px;height:' + s.h + 'px;--c:' + (P.color || (D[P.design] || D.minimal).color) + ';--k:' + s.k;
+  el.innerHTML = POSTER.build(P);
+  return el;
+}
+function fit(el, base) {   // 내용이 넘치면 글씨·간격을 조금씩 줄여서 한 장에 맞춤
+  let k = base;
+  const fts = el.querySelectorAll('.ft'), ft = fts[fts.length - 1];   // 맨 아래 기관명 줄이 포스터 밖으로 나가면 넘친 것
+  const over = () => { const eb = el.getBoundingClientRect().bottom; return (ft ? ft.getBoundingClientRect().bottom > eb + 1 : el.scrollHeight > el.clientHeight + 1) || [].some.call(el.querySelectorAll('.in,.tk'), (n) => n.scrollHeight > n.clientHeight + 1); };
+  for (let i = 0; i < 14 && over() && k > .55; i++) { k = Math.round((k - .04) * 100) / 100; el.style.setProperty('--k', k); }
+  if (k === base) for (let i = 0; i < 8; i++) {   // 자리가 남으면 조금 키움 (스토리·SNS 크기)
+    const nk = Math.round((k + .04) * 100) / 100; el.style.setProperty('--k', nk);
+    if (over()) { el.style.setProperty('--k', k); break; } k = nk;
+  }
+  return k;
+}
+function render() {
+  if (!CUR) return;
+  const st = $('stage'), s = SZ[CUR.size] || SZ.a4;
+  st.innerHTML = ''; const el = posterEl(CUR); st.appendChild(el);
+  const k = fit(el, s.k);
+  const box = $('prevBox'), sc = Math.min(1, (box.clientWidth - 48) / s.w, window.innerWidth > 860 ? (box.clientHeight - 48) / s.h : 9);
+  st.style.width = s.w * sc + 'px'; st.style.height = s.h * sc + 'px';
+  el.style.transform = 'scale(' + sc + ')'; el.style.transformOrigin = 'top left';
+  $('saveSt').dataset.fit = k < s.k - .15 ? '1' : '';
+  if (k < s.k - .15) $('saveSt').textContent = '⚠️ 내용이 많아 글씨가 작아졌어요';
+}
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+function drawThumbs() {   // 디자인 버튼 안에 작은 미리보기
+  document.querySelectorAll('[data-dz]').forEach((b) => {
+    const P = Object.assign({}, CUR, { design: b.dataset.dz, size: 'a4', color: b.dataset.dz === CUR.design ? CUR.color : '' });
+    const old = b.querySelector('.mini'); if (old) old.remove();
+    const el = posterEl(P); el.classList.add('mini'); el.style.transform = 'scale(' + (b.clientWidth / 595 || .12) + ')'; b.insertBefore(el, b.firstChild);
+  });
+}
+
+// ── 저장 (사진은 사진 저장소로 옮기고 주소만 저장) ──
+async function upImg(u) {
+  if (!u || !/^data:image\//.test(u)) return u;
+  const blob = await (await fetch(u)).blob(), ext = blob.type === 'image/png' ? 'png' : 'jpg';
+  const path = INFO.chapter_id + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random()).replace(/\./g, '') + '.' + ext;
+  const r = await sb.storage.from('edu-posters').upload(path, blob, { contentType: blob.type, upsert: false });
+  if (r.error) throw new Error('사진을 올리지 못했어요: ' + r.error.message);
+  return sb.storage.from('edu-posters').getPublicUrl(path).data.publicUrl;
+}
+async function savePoster() {
+  if (!CUR) return;
+  $('saveSt').textContent = '저장하는 중…';
+  try {
+    CUR.img = await upImg(CUR.img);
+    for (const m of CUR.methods) m.qr = await upImg(m.qr);
+    const r = await sb.rpc('poster_save', { p: { id: CUR.id || '', title: CUR.title, design: CUR.design, size: CUR.size, data: strip(CUR) } });
+    if (r.error) throw r.error;
+    CUR.id = r.data.id; DIRTY = false;
+    $('saveSt').textContent = '✅ ' + r.data.updated_by + '님 ' + when(r.data.updated_at) + ' 저장'; $('hTitle').textContent = '포스터 고치기';
+    drawForm(); render();
+  } catch (e) { $('saveSt').textContent = '❌ ' + err(e); }
+}
+
+// ── 내려받기 · 인쇄 ──
+async function shot(scaleW) {
+  const s = SZ[CUR.size] || SZ.a4, wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;left:-20000px;top:0'; const el = posterEl(CUR); wrap.appendChild(el); document.body.appendChild(wrap);
+  fit(el, s.k);
+  await document.fonts.ready;
+  await Promise.all([].map.call(el.querySelectorAll('img'), (im) => im.complete ? 0 : new Promise((ok) => { im.onload = im.onerror = ok; })));
+  const cv = await html2canvas(el, { scale: scaleW / s.w, useCORS: true, backgroundColor: null });
+  wrap.remove(); return cv;
+}
+async function exportPng() {
+  if (!CUR) return; toast('이미지를 만드는 중…');
+  try {
+    const s = SZ[CUR.size] || SZ.a4, cv = await shot(CUR.size === 'a4' ? 1754 : 1080);
+    const a = document.createElement('a'); a.download = (CUR.title || '포스터') + '_' + s.name.replace(/\s|:/g, '') + '.png'; a.href = cv.toDataURL('image/png'); a.click();
+  } catch (e) { toast('이미지를 만들지 못했어요: ' + err(e)); }
+}
+async function printPoster() {
+  if (!CUR) return; const w = window.open('', '_blank'); if (!w) return toast('팝업이 막혔어요. 팝업을 허용해 주세요.');
+  w.document.write('<p style="font-family:sans-serif;padding:20px">인쇄 준비 중…</p>');
+  try {
+    const cv = await shot(CUR.size === 'a4' ? 1754 : 1200), url = cv.toDataURL('image/png');
+    w.document.open(); w.document.write('<html><head><title>' + esc(CUR.title) + '</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:100vh}</style></head><body><img src="' + url + '" onload="setTimeout(function(){print()},300)"></body></html>'); w.document.close();
+  } catch (e) { w.close(); toast('인쇄 준비 실패: ' + err(e)); }
+}
+
+// ── 수어교육관리 강좌 불러오기 ──
+async function eduCall(fn, arg) {
+  let tok = null; try { tok = sessionStorage.getItem('tok'); } catch (e) {}
+  const post = (body) => fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+  if (!tok) {
+    const { data: { session } } = await sb.auth.getSession();
+    const d = await post({ fn: 'googleLogin', args: [session && session.access_token] });
+    if (!d || !d.ok) throw new Error((d && d.error) || '수어교육관리에 로그인하지 못했어요.');
+    tok = d.data.token; try { sessionStorage.setItem('tok', tok); } catch (e) {}
+  }
+  let r = await post({ fn, args: [tok, arg] });
+  if (r && !r.ok && r.code === 'AUTH') { try { sessionStorage.removeItem('tok'); } catch (e) {} return eduCall(fn, arg); }
+  if (!r || !r.ok) throw new Error((r && r.error) || '강좌를 불러오지 못했어요.');
+  return r.data;
+}
+let CRS = [];
+async function openCourses() {
+  const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'crsM';
+  const y = new Date().getFullYear();
+  bg.innerHTML = '<div class="modal"><h3>📚 강좌 불러오기</h3><div class="chips" style="margin-bottom:8px">' + [y + 1, y, y - 1].map((v) => '<button type="button" data-y="' + v + '" class="' + (v === y ? 'on' : '') + '">' + v + '년</button>').join('') + '</div>' +
+    '<div id="crsL" class="empty">불러오는 중…</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="this.closest(\'.modal-bg\').remove()">닫기</button><button class="btn pri" onclick="takeCourses()">고른 강좌 넣기</button></div></div>';
+  bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
+  document.body.appendChild(bg);
+  bg.querySelectorAll('[data-y]').forEach((b) => b.onclick = () => { bg.querySelectorAll('[data-y]').forEach((x) => x.classList.toggle('on', x === b)); loadCourses(+b.dataset.y); });
+  loadCourses(y);
+}
+async function loadCourses(y) {
+  const box = $('crsL'); box.className = 'empty'; box.textContent = '불러오는 중…';
+  try { CRS = await eduCall('listCourses', { 연도: y, 반기: '', 지회명: '' }); }
+  catch (e) { box.textContent = err(e); return; }
+  if (!CRS.length) { box.textContent = y + '년에 등록된 강좌가 없어요.'; return; }
+  box.className = ''; box.innerHTML = CRS.map((c, i) => '<label class="crs"><input type="checkbox" value="' + i + '"><div><b>' + esc(c.강좌명) + '</b><small>' + esc([dt(c.시작일) + (c.종료일 ? ' ~ ' + dt(c.종료일) : ''), c.요일시간, c.장소].filter(Boolean).join(' · ')) + '</small></div></label>').join('');
+}
+function dt(v) { const m = String(v || '').match(/(\d{4})-(\d{2})-(\d{2})/); return m ? (+m[2]) + '. ' + (+m[3]) + '.' : (v || ''); }
+function fee(v) { if (v === '' || v == null) return ''; const n = Number(String(v).replace(/[^\d]/g, '')); if (String(v).match(/[가-힣]/)) return String(v); return n ? '수강료 ' + (n % 10000 === 0 ? (n / 10000) + '만원' : n.toLocaleString() + '원') : '수강료 무료'; }
+function toCls(c) {
+  const yt = String(c.요일시간 || ''), m = yt.match(/^(.*?)(\d{1,2}:\d{2}.*)$/);
+  return { name: c.강좌명 || '', day: m ? m[1].trim() : yt, time: m ? m[2].trim() : '', period: c.시작일 ? dt(c.시작일) + (c.종료일 ? ' ~ ' + dt(c.종료일) : '') + (c.총회차 ? ' (' + c.총회차 + '회)' : '') : '', fee: [fee(c.수강료), c.모집인원 ? '정원 ' + c.모집인원 + '명' : ''].filter(Boolean).join(' · ') };
+}
+function takeCourses() {
+  const sel = [].map.call(document.querySelectorAll('#crsL input:checked'), (x) => CRS[+x.value]);
+  if (!sel.length) return toast('강좌를 골라 주세요.');
+  const only = CUR.classes.length === 1 && !CUR.classes[0].day && !CUR.classes[0].period;   // 처음 빈 강좌 줄은 바꿔치기
+  if (only) CUR.classes = [];
+  sel.forEach((c) => CUR.classes.push(toCls(c)));
+  if (!CUR.place && sel[0].장소) CUR.place = sel[0].장소;
+  $('crsM').remove(); drawForm(); changed(); toast(sel.length + '개 강좌를 넣었어요. 내용을 확인해 주세요.');
+}
+async function addCoursesById(ids) {   // 수어교육관리 강좌 화면의 [포스터 만들기]로 들어왔을 때
+  try {
+    const y = new Date().getFullYear(); let all = [];
+    for (const yy of [y, y + 1, y - 1]) { all = all.concat(await eduCall('listCourses', { 연도: yy, 반기: '', 지회명: '' })); if (all.some((c) => ids.indexOf(String(c.강좌ID)) >= 0)) break; }
+    const sel = all.filter((c) => ids.indexOf(String(c.강좌ID)) >= 0);
+    if (!sel.length) return;
+    CUR.classes = sel.map(toCls); CUR.title = (sel[0].강좌명 || '수어교육') + ' 수강생 모집'; if (sel[0].장소) CUR.place = sel[0].장소;
+    drawForm(); changed();
+  } catch (e) { toast(err(e)); }
+}
+</script>
+</body></html>

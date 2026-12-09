@@ -146,8 +146,8 @@ body.noea .ea{display:none!important}
         <button onclick="loadList()">찾기</button><button onclick="$('hQ').value='';$('hStatus').value='';loadList()">지우기</button>
       </div>
       <button class="tab on ea" data-tab="inbox" onclick="setTab('inbox')">결재할 문서</button>
-      <button class="tab" data-tab="mine" onclick="setTab('mine')">내가 쓴 문서</button>
       <button class="tab" data-tab="all" onclick="setTab('all')">전체 문서</button>
+      <button class="tab" data-tab="mine" onclick="setTab('mine')">내가 쓴 문서</button>
       <div id="listMsg" class="msg"></div>
       <table>
         <thead><tr><th>번호</th><th>상태</th><th>제목</th><th>수신</th><th>기안자</th><th>수정일</th></tr></thead>
@@ -158,6 +158,7 @@ body.noea .ea{display:none!important}
 
   <!-- 작성 / 수정 -->
   <section id="screenWrite" class="screen">
+    <div style="margin:0 0 6px"><button type="button" onclick="writeToList()" style="padding:6px 12px;background:#fff;color:#2f5bd6;border:1px solid #2f5bd6;border-radius:6px;cursor:pointer">← 목록으로</button> <span class="hint" style="margin-left:6px">작성 중인 내용은 이 기기에 임시 저장돼요</span></div>
     <h2 id="writeTitle">문서 작성</h2><div id="wDeptNote"></div>
     <div class="card">
       <div class="row">
@@ -434,7 +435,7 @@ let me = null;          // 로그인한 직원 정보
 //    나중에 전자결재를 도입하면 true 로 바꾸면 결재할 문서·승인·반려가 다시 보인다.
 const E_APPROVAL = false;
 if (!E_APPROVAL) document.body.classList.add('noea'); else document.head.insertAdjacentHTML('beforeend', '<style>.noea-only{display:none!important}</style>');
-let tab = E_APPROVAL ? 'inbox' : 'mine';      // 목록 탭
+let tab = E_APPROVAL ? 'inbox' : 'all';      // 목록 탭 (처음엔 전체 문서)
 let current = null;     // 지금 열린 문서 (작성·보기)
 let currentSteps = [];  // 지금 문서의 결재선
 
@@ -771,6 +772,8 @@ function ldSave() {
     localStorage.setItem(ldLastKey(), current && current.id ? current.id : 'new');
   } catch (e) {}
 }
+// 공문 쓰기 → 목록 (쓰던 내용은 보관해 두고, 다음에 화면을 열 때 자동으로 다시 열지는 않음)
+function writeToList() { try { ldSave(); localStorage.removeItem(ldLastKey()); } catch (e) {} goHome(); }
 function ldGet(id) { try { const o = JSON.parse(localStorage.getItem(ldKey(id)) || 'null'); return o && Date.now() - o.at < LD_DAYS * 864e5 ? o : null; } catch (e) { return null; } }
 function ldClear(id) { try { localStorage.removeItem(ldKey(id)); localStorage.removeItem(ldKey('new')); localStorage.removeItem(ldLastKey()); } catch (e) {} }
 let ldTimer = null;

@@ -247,7 +247,7 @@ function staffForm(s, mgr){
       <div class="full">${lb("구글 이메일 (로그인 계정)")}<input id="e_email" type="email" value="${esc(s.email)}" placeholder="name@도메인" autocomplete="off" ${!isNew&&s.email===me.email?"disabled":""}></div>
       <div>${lb("이름")}<input id="e_name" value="${esc(s.name)}" placeholder="이름"></div>
       <div>${lb("직급·직위")}<input id="e_pos" value="${esc(s.position)}" placeholder="직위"></div>
-      <div class="full">${lb("기본 부서")}${deptPick("e_dept", s.dept)}</div>
+      <div class="full">${lb(DEPTS && DEPTS.length ? "기본 부서 (소속 · 필수)" : "기본 부서")}${deptPick("e_dept", s.dept)}${DEPTS && DEPTS.length > 1 ? `<div class="muted" style="font-size:12px;margin-top:4px">인사상 소속 부서 1개입니다. 다른 부서 업무도 하면 아래 '함께 맡는 부서'에 체크하세요.</div>` : ""}</div>
       ${DEPTS && DEPTS.length > 1 ? `<div class="full">${lb("함께 맡는 부서 (두 부서 업무를 같이 하면 체크)")}<div class="row" id="e_d2box">${DEPTS.map(d=>`<label style="display:flex;align-items:center;gap:4px;white-space:nowrap;margin-right:10px"><input type="checkbox" style="width:auto;margin:0" class="e_d2" value="${esc(d.name)}" ${(s.depts2||[]).includes(d.name)?"checked":""}>${esc(d.name)}</label>`).join("")}</div></div>` : ""}
       <div class="full">${lb("입사일 (넣으면 연차 자동 계산)")}<input id="e_hire" type="date" value="${esc(s.hire_date||"")}" oninput="annHint()" onchange="annHint()"><div id="e_annauto" class="muted" style="font-size:13px;margin-top:4px">${annText(s.hire_date||"", a && a.annualExtra)}</div></div>
       ${attOn ? `<div>${lb("연락처")}<input id="e_acontact" value="${esc(a.contact)}"></div>
@@ -447,6 +447,12 @@ const val = id => ($("#"+id) ? $("#"+id).value.trim() : "");
 async function staffSave(id){
   const isNew = id === null; let step = "";
   try{
+    if(DEPTS && DEPTS.length && !val("e_dept")){   /* 기본 부서(소속) 필수 — 함께 맡는 부서가 1개면 그 부서로 자동 */
+      const d2 = [...document.querySelectorAll(".e_d2:checked")].map(x=>x.value);
+      if(DEPTS.length === 1) $("#e_dept").value = DEPTS[0].name;
+      else if(d2.length === 1) $("#e_dept").value = d2[0];
+      else return toast("기본 부서(소속)를 골라 주세요. 다른 부서 업무도 하면 '함께 맡는 부서'에 체크하면 됩니다.", true);
+    }
     if(isNew){
       if(!val("e_email") || !val("e_name")) return toast("이메일과 이름을 입력하세요.", true);
       step = "기본 정보"; await rpc("add_staff", PC({p_email:val("e_email"), p_name:val("e_name"), p_dept:val("e_dept"), p_position:val("e_pos")}));

@@ -1547,6 +1547,21 @@ function toRec(t){
           st:txt(t.st), en:txt(t.en), odoS:txt(t.odo_s), odoE:txt(t.odo_e), dist:txt(t.dist), fix:txt(t.fix), gauge:txt(t.gauge),
           car:txt(t.car), saved:txt(t.saved), prev:txt(t.prev), diff:txt(t.diff), flag:(t.diff!==null && t.diff!==0)};
 }
+// 기록을 지우거나 고친 뒤: 같은 차량에서 영향받는 기록의 '직전 도착 계기판'과 차이를 다시 계산
+//   ids: 다시 계산할 기록 번호 / afterKeys: 이 시각 바로 다음 기록도 다시 계산
+async function relink(car, ids, afterKeys){
+  const rows=(await tripsAll()).filter(t=>txt(t.car).trim()===car).map(t=>({t, k:rowKeyOf(t.m,t.d,t.st)})).filter(x=>x.k)
+    .sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:a.t.id-b.t.id);
+  const want=new Set((ids||[]).map(Number));
+  (afterKeys||[]).forEach(k=>{ const nx=rows.find(x=>x.k>k && !want.has(x.t.id)); if(nx) want.add(nx.t.id); });
+  for(let i=0;i<rows.length;i++){
+    const t=rows[i].t; if(!want.has(t.id)) continue;
+    let prev=null; for(let j=i-1;j>=0;j--){ if(rows[j].t.odo_e!==null){ prev=Number(rows[j].t.odo_e); break; } }
+    const diff=(prev===null||t.odo_s===null)?null:Number(t.odo_s)-prev;
+    if((t.prev===null?null:Number(t.prev))!==prev || (t.diff===null?null:Number(t.diff))!==diff)
+      ck(await sb.from("trips").update({prev:prev, diff:diff}).eq("id",t.id));
+  }
+}
 // 해당 차량의 가장 최근 도착 계기판 (없으면 null)
 async function lastOdo(car){
   let best=null, bk="";
@@ -1697,11 +1712,19 @@ async function post(d){
       const t=ck(await sb.from("trips").select("*").eq("chapter_id",CH).eq("id",Number(d.rowNo)).maybeSingle());
       if(!t) throw new Error("기록을 찾을 수 없습니다. 새로고침 후 다시 시도해 주세요");
       if(txt(t.car).trim()!==d.car) throw new Error("기록이 바뀌었습니다. 새로고침 후 다시 시도해 주세요");
-      if(a==="log_delete"){ ck(await sb.from("trips").delete().eq("id",t.id)); return {ok:true}; }
+      const car=txt(t.car).trim(), oldKey=rowKeyOf(t.m,t.d,t.st);
+      if(a==="log_delete"){
+        ck(await sb.from("trips").delete().eq("id",t.id));
+        if(oldKey) await relink(car, [], [oldKey]);   // 지운 기록 다음 기록의 '직전 도착'을 다시 계산
+        return {ok:true};
+      }
       const v=d.values||[], oS=toInt(v[8]);
       const diff=(t.prev===null||oS===null)?null:oS-Number(t.prev);
       ck(await sb.from("trips").update({m:toInt(v[0]), d:toInt(v[1]), driver:v[2], people:txt(v[3]), dest:v[4], purpose:v[5],
         st:v[6], en:v[7], odo_s:oS, odo_e:toInt(v[9]), dist:toInt(v[10]), fix:v[11]||"", gauge:v[12]||"", diff:diff}).eq("id",t.id));
+      // 고친 기록 · 그 다음 기록 · (날짜를 옮겼으면) 원래 자리 다음 기록을 다시 계산
+      const newKey=rowKeyOf(v[0],v[1],v[6]);
+      await relink(car, [t.id], [newKey, oldKey].filter(Boolean));
       return {ok:true};
     }
 

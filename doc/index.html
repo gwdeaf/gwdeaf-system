@@ -214,7 +214,7 @@ body.noea .ea{display:none!important}
         <div class="hint" style="margin-top:4px">고르면 그 결재라인(기관 설정 → 결재라인)으로 아래 결재선이 채워집니다. 채운 뒤 이 문서에서만 고칠 수도 있습니다.</div>
         <div id="apWarn" class="hint" style="display:none;color:#b45309;margin-top:4px"></div></div>
       <table>
-        <thead><tr><th>직원·직책</th><th>이름</th><th class="ea">이메일</th><th class="ea">결재방식</th><th class="ea">구분</th><th></th></tr></thead>
+        <thead><tr><th>직원·직책</th><th>이름</th><th class="ea">이메일</th><th class="ea">결재방식</th><th title="전결: 이 사람이 마지막 결재 (위 칸은 비움) · 대결: 결재권자 대신 결재">구분</th><th></th></tr></thead>
         <tbody id="stepsBody"></tbody>
       </table>
       <div class="btns">
@@ -236,7 +236,7 @@ body.noea .ea{display:none!important}
       <div id="viewHead"></div>
       <div id="viewBody" style="margin-top:12px"></div>
       <h3>결재 현황</h3>
-      <table><thead><tr><th>순서</th><th>직책</th><th>이름</th><th class="ea">방식</th><th class="ea">구분</th><th class="ea">상태</th><th class="ea">처리일시</th></tr></thead>
+      <table><thead><tr><th>순서</th><th>직책</th><th>이름</th><th class="ea">방식</th><th>구분</th><th class="ea">상태</th><th class="ea">처리일시</th></tr></thead>
         <tbody id="viewSteps"></tbody></table>
       <div class="btns" id="viewBtns"></div>
       <div id="viewMsg" class="msg"></div>
@@ -879,7 +879,7 @@ function addStepRow(s) {
     <td><input class="sName" value="${esc(s.name || '')}"></td>
     <td class="ea"><input class="sEmail" value="${esc(s.email || '')}"></td>
     <td class="ea"><select class="sMethod">${opt(['확인', '전자서명', '수기서명'], s.method || (E_APPROVAL ? '확인' : '수기서명'))}</select></td>
-    <td class="ea"><select class="sType">${opt(['결재', '전결', '합의', '협조'], s.type || '결재')}</select></td>
+    <td><select class="sType" onchange="pvSoon()" style="min-width:64px">${opt(['결재', '전결', '대결', '합의', '협조'], s.type || '결재')}</select></td>
     <td style="white-space:nowrap"><button type="button" title="위로" onclick="stepMove(this,-1)" style="padding:4px 8px">▲</button><button type="button" title="아래로" onclick="stepMove(this,1)" style="padding:4px 8px">▼</button> <button class="danger" onclick="this.closest('tr').remove();pvSoon()">삭제</button></td>`;
   $('stepsBody').appendChild(tr);
 }
@@ -976,7 +976,7 @@ function renderView() {
 
   $('viewSteps').innerHTML = currentSteps.length
     ? currentSteps.map((s) => `<tr><td>${s.seq}</td><td>${esc(s.role)}</td><td>${esc(s.name)}${!E_APPROVAL && s.method === '전자서명' && s.status === '완료' ? ' <span class="badge">✍️ 서명함</span>' : ''}</td><td class="ea">${esc(s.method)}</td>
-        <td class="ea">${esc(s.type)}</td><td class="ea">${esc(s.status)}</td><td class="ea">${ko(s.done_at)}</td></tr>`).join('')
+        <td>${esc(s.type)}</td><td class="ea">${esc(s.status)}</td><td class="ea">${ko(s.done_at)}</td></tr>`).join('')
     : '<tr><td colspan="7" class="muted">결재선이 없습니다.</td></tr>';
 
   const b = [];
@@ -1128,6 +1128,9 @@ function bigName(t, size) {   // '사단법인 ○○' → '사단법인'은 작
 }
 function dotDate(v) { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}. ${+m[2]}. ${+m[3]}.` : ''; }
 // 서명한 결재자는 이름 대신 서명 이미지
+// 전결·대결 (12-09): 전결한 사람 뒤(윗사람) 칸은 비움, 전결·대결 칸에는 표시
+function jgMark(steps) { let after = false; return (steps || []).map((s) => { const o = Object.assign({}, s, { jgSkip: after }); if (s.type === '전결') after = true; return o; }); }
+function jgLabel(s) { return s.type === '전결' || s.type === '대결' ? `<span style="font-size:8.5pt;font-weight:700;margin-right:1.5mm">${s.type}</span>` : ''; }
 function coopSig(s, as) {
   const img = s.method === '전자서명' && (s.status === '완료' || s.status === '전결') && as && as.sigs && as.sigs[(s.email || '').toLowerCase()];
   return img ? `<img src="${esc(img)}" style="max-height:9mm;max-width:28mm;vertical-align:middle">` : '';
@@ -1153,7 +1156,7 @@ function buildCoopHtml(d, f, steps, as, minH) {
   const chain = f.chain || cfg['협조전 결재라인'] || '';
   const lines = numberLines(parseLines(srcOf(f)));
   addEnd(lines);
-  const ap = (steps || []).filter((s) => s.role || s.name).slice().reverse();   // 위가 윗사람 (결재선 아래쪽부터)
+  const ap = (steps || []).filter((s) => s.role || s.name).slice().reverse();   // 위가 윗사람 (결재선 아래쪽부터) · 업무협조전은 전결·대결 표시 안 함
   const apRows = (ap.length ? ap : [{ role: '', name: '' }]).map((s) => `<tr><td style="border:1px solid #000;text-align:center;letter-spacing:${String(s.role || '').length === 2 ? '0.9em' : '0'};padding:3px 2px;white-space:nowrap;overflow:hidden">${esc(s.role || '')}</td><td style="border:1px solid #000;text-align:center;padding:3px 2px;overflow:hidden">${coopSig(s, as) || esc(s.name || '')}</td></tr>`).join('');
   const addr = [cfg['우편번호'] && ('(' + cfg['우편번호'] + ')'), cfg['주소'] || as.address].filter(Boolean).join(' ');   // 공문 설정이 비면 기관 정보 주소
   const tel = [(cfg['전화'] || as.phone) && ('전화 ' + (cfg['전화'] || as.phone)), cfg['전송'] && ('팩스 ' + cfg['전송']), cfg['영상전화'] && ('영상전화 ' + cfg['영상전화']), cfg['이메일']].filter(Boolean).join(' / ');
@@ -1176,7 +1179,7 @@ function buildCoopHtml(d, f, steps, as, minH) {
     <div style="border-top:1.5px dotted #000;margin:2mm 0 5mm"></div>
     ${bodyHtml(lines)}
     <div style="flex:1;min-height:14mm"></div>
-    <div style="display:flex;align-items:center;justify-content:center;gap:4mm;margin-bottom:2mm"><span style="font-weight:800">${bigName(chief, 22)}</span><span style="border:1px solid #000;padding:2mm 4mm;font-size:13pt">직인생략</span></div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:4mm;margin-bottom:2mm"><span style="font-weight:800;white-space:nowrap">${bigName(chief, stripCorp(chief).length > 20 ? 16 : stripCorp(chief).length > 16 ? 18 : 22)}</span><span style="border:1px solid #000;padding:2mm 4mm;font-size:13pt">직인생략</span></div>
   </div>`;
 }
 function buildDocHtml(d, f, steps, as, minH) {
@@ -1192,13 +1195,14 @@ function buildDocHtml(d, f, steps, as, minH) {
   const seal = f.seal && as.seals && as.seals[f.seal] ? `<img src="${esc(as.seals[f.seal])}" style="position:absolute;right:-12mm;top:50%;transform:translateY(-50%);height:22mm;opacity:.92">` : '';   // 직인은 발신명의 끝 글자에 겹치게 (종이 밖으로 안 나감)
   const sLen = String(sender).replace(/^(사단법인|사회복지법인|재단법인)\s*/, '').length, sSize = sLen > 18 ? 16 : sLen > 15 ? 18 : 20;   // 이름이 길면 글자를 줄여 한 줄에
   const done = (s) => s.status === '완료' || s.status === '전결';
-  const roles = (steps || []).filter((s) => s.role || s.name).map((s) => {
+  const roles = jgMark((steps || []).filter((s) => s.role || s.name)).filter((s) => !s.jgSkip).map((s) => {   // 전결 뒤(윗사람)는 빼고
     let mark = '';
     if (s.method && s.method !== '수기서명' && done(s)) {
       const img = s.method === '전자서명' && as.sigs && as.sigs[(s.email || '').toLowerCase()];
       mark = img ? `<img src="${esc(img)}" style="max-height:12mm;max-width:24mm;vertical-align:middle">` : esc(s.name);
     }
-    return `<span style="white-space:nowrap;overflow:hidden">${esc(s.role || s.name)}<span style="display:inline-block;margin-left:3mm">${mark}</span></span>`;
+    const jg = s.type === '전결' || s.type === '대결' ? `<span style="position:absolute;left:8mm;bottom:100%;margin-bottom:0.6mm;font-size:7.5pt;font-weight:700;line-height:1;white-space:nowrap">${s.type}</span>` : '';   // 서명 자리 위에 작게
+    return `<span style="white-space:nowrap">${esc(s.role || s.name)}<span style="display:inline-block;vertical-align:top;height:1.25em;margin-left:3mm;position:relative;min-width:12mm">${jg}${mark}</span></span>`;
   });
   const row = (k, v, bold) => `<div style="display:flex;margin:2px 0"><span style="flex:0 0 4.2em;letter-spacing:${k.length === 2 ? '0.6em' : '0'}">${k}</span><span style="flex:1;${bold ? 'font-weight:700' : ''}">${v}</span></div>`;
   const tel = [(cfg['전화'] || as.phone) && ('전화 ' + (cfg['전화'] || as.phone)), cfg['전송'] && ('전송 ' + cfg['전송']), cfg['이메일']].filter(Boolean).join('&nbsp;/&nbsp;');
@@ -1215,7 +1219,7 @@ function buildDocHtml(d, f, steps, as, minH) {
     <div style="flex:1;min-height:14mm"></div>
     ${d.kind === '내부결재' ? '' : `<div style="text-align:center;font-weight:800;margin-bottom:3mm"><span style="position:relative;display:inline-block;white-space:nowrap">${bigName(sender, sSize)}${seal}</span></div>`}
     <div style="border-top:4px double #000;margin-bottom:3mm"></div>
-    <div style="display:grid;grid-template-columns:repeat(${Math.max(roles.length, 1)},1fr);gap:2mm;min-height:7mm">${roles.join('')}</div>
+    <div style="display:grid;grid-template-columns:repeat(${Math.max(roles.length, 1)},1fr);gap:2mm;min-height:7mm;${(steps || []).some((x) => x.type === '전결' || x.type === '대결') ? 'padding-top:3.5mm' : ''}">${roles.join('')}</div>
     <div style="margin-top:1mm">협조자&nbsp;&nbsp;${esc(f.coop || '')}</div>
     <div style="display:flex;justify-content:space-between;margin-top:1mm"><span>시행&nbsp;&nbsp;${esc(d.number || '')}&nbsp;&nbsp;&nbsp;(${esc(dotDate(f.date))})</span><span style="min-width:45mm">접수</span></div>
     <div style="font-size:10pt;margin-top:1mm">${esc(addr)}</div>

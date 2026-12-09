@@ -2382,14 +2382,16 @@ function getDeptConfig(dept) {   // dept: 부서 이름 또는 고른 결재라�
 }
 
 // 모든 신청서 공통 결재란/수신처 HTML (부서별 결재설정 반영)
+/* 결재칸 이름 뒤 (전결)·(대결)·(협조) → 칸 이름은 직책만, 서명칸 위에 작게 표시 (12-09) */
+function apRole(a){ var m = String(a||'').match(/^(.*?)\s*\((협조|전결|대결)\)\s*$/); return m ? { t: m[1], g: m[2] } : { t: String(a||''), g: '' }; }
 function approvalBoxHTML(dept, stampH) {
   var cfg = getDeptConfig(dept);
   stampH = stampH || '34px';
   return '<table style="border-collapse:collapse;font-size:11px"><tr>'
     + '<td rowspan="2" style="border:1px solid black;padding:2px 5px;text-align:center;vertical-align:middle;width:9mm;line-height:2.2">결<br>재</td>'
-    + cfg.approvers.map(function(a){ return '<td style="border:1px solid black;padding:3px 10px;text-align:center;min-width:20mm;">'+a+'</td>'; }).join('')
+    + cfg.approvers.map(function(a){ return '<td style="border:1px solid black;padding:3px 10px;text-align:center;min-width:20mm;">'+apRole(a).t+'</td>'; }).join('')
     + '</tr><tr>'
-    + cfg.approvers.map(function(){ return '<td style="border:1px solid black;height:'+stampH+';min-width:20mm"></td>'; }).join('')
+    + cfg.approvers.map(function(a){ var g = apRole(a).g; return '<td style="border:1px solid black;height:'+stampH+';min-width:20mm;vertical-align:top;font-size:9px;color:#333">'+(g ? g : '')+'</td>'; }).join('')
     + '</tr></table>';
 }
 function addresseeHTML(dept) {

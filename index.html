@@ -745,6 +745,49 @@ var ME = null, NOTICES = [];
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function show(id){ ['login','blocked','app'].forEach(function(x){ $(x).classList.toggle('hide', x !== id); }); }
+/* ===== 시스템 점검 모드 (112 SQL): 켜지면 도협회 관리자 말고는 '점검 중' 화면 ===== */
+function isMaint(e){ return !!e && (e.hint === 'MAINT' || /시스템 점검 중/.test(String(e.message || ''))); }
+function showMaint(msg){
+  try { var fr = $('frame'); if (fr) fr.src = 'about:blank'; } catch(e){}
+  show('blocked');
+  $('blk-t').textContent = '🛠 시스템 점검 중입니다';
+  $('blk-d').innerHTML = esc(String(msg || '').replace(/^🛠\s*시스템 점검 중입니다\.?\s*/, '')).replace(/\n/g, '<br>')
+    + '<br><br><button class="gbtn" style="margin-bottom:8px" onclick="location.reload()">🔄 다시 확인</button>';
+}
+var MAINT_ON = false;
+async function maintPing(){
+  try {
+    var r = await sb.rpc('maint_status');
+    if (r.error) { if (isMaint(r.error)) showMaint(r.error.message); return; }
+    MAINT_ON = !!(r.data && r.data.on);
+    var bar = $('maintbar');
+    if (MAINT_ON && ME && ME.role === 'admin') {
+      if (!bar) { bar = document.createElement('div'); bar.id = 'maintbar'; bar.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:9999;background:#c0392b;color:#fff;font-size:13px;font-weight:700;padding:5px 14px;border-radius:0 0 10px 10px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)'; bar.onclick = maintPanel; document.body.appendChild(bar); }
+      bar.textContent = '🛠 점검 모드 켜짐 — 관리자만 사용 중 (눌러서 끄기)';
+    } else if (bar) bar.remove();
+  } catch(e){}
+}
+async function maintPanel(){
+  var r = await sb.rpc('maint_status'); if (r.error) return alert(r.error.message);
+  var st = r.data || {};
+  $('modal').innerHTML = '<div class="modal" style="max-width:480px"><h3>🛠 시스템 점검</h3>'
+    + '<p class="mute" style="font-size:.85rem;margin:0 0 8px">켜면 <b>도협회 관리자만</b> 시스템을 쓸 수 있고, 다른 직원은 로그인하면 안내문만 보입니다. 이미 열어 둔 화면도 5분 안에 멈춥니다.<br>로그인 없이 쓰는 화면(수강 신청 QR 등)은 그대로 열립니다.</p>'
+    + '<div style="font-weight:700;margin:10px 0 4px">지금 상태: ' + (st.on ? '<span style="color:#c0392b">점검 중</span>' : '정상 운영') + '</div>'
+    + '<label style="font-size:.85rem;font-weight:700">직원에게 보일 안내문</label>'
+    + '<textarea id="mt-msg" rows="4" style="width:100%;margin-top:4px" placeholder="예: 결재라인·기관장명 일괄 점검 중입니다. 수정이 끝나면 다시 안내해 드리겠습니다.">' + esc(st.msg || '') + '</textarea>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">'
+    + (st.on ? '<button class="btn" onclick="maintSet(true)">안내문 바꾸기</button><button class="btn" style="background:#1e7e34;color:#fff" onclick="maintSet(false)">✅ 점검 끝 (전 직원 다시 사용)</button>'
+             : '<button class="btn" style="background:#c0392b;color:#fff" onclick="maintSet(true)">🛠 점검 시작</button>')
+    + '<button class="btn" onclick="closeModal()">닫기</button></div></div>';
+  $('modal').classList.remove('hide');
+}
+async function maintSet(on){
+  if (!confirm(on ? '점검 모드를 켤까요?\n도협회 관리자 말고는 시스템을 쓸 수 없게 됩니다.' : '점검을 끝내고 전 직원이 다시 쓰게 할까요?')) return;
+  var r = await sb.rpc('maint_set', { p_on: on, p_msg: ($('mt-msg') || {}).value || '' });
+  if (r.error) return alert(r.error.message);
+  closeModal(); maintPing();
+  alert(on ? '점검 모드를 켰습니다.' : '점검을 끝냈습니다. 전 직원이 다시 쓸 수 있습니다.');
+}
 function toast(t){ var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 2600); }
 function fmtDate(iso){ var d = new Date(iso); return d.toLocaleDateString('ko-KR', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' }).replace(/\.\s*/g,'.').replace(/\.$/,''); }
 function num(n){ n = Number(n) || 0; return (Math.round(n * 10) / 10).toString(); }
@@ -760,7 +803,7 @@ async function start(){
   var s = await sb.auth.getSession();
   if (!s.data || !s.data.session) { show('login'); return; }
   var r = await sb.rpc('whoami');
-  if (r.error) { show('blocked'); $('blk-t').textContent = '확인하지 못했습니다'; $('blk-d').textContent = r.error.message; return; }
+  if (r.error) { if (isMaint(r.error)) return showMaint(r.error.message); show('blocked'); $('blk-t').textContent = '확인하지 못했습니다'; $('blk-d').textContent = r.error.message; return; }
   var w = r.data;
   if (!w || !w.ok) {
     show('blocked');
@@ -770,7 +813,7 @@ async function start(){
     if (reason === 'bad_domain') { t = '허용되지 않은 계정입니다'; d = '업무용 계정(@' + DOMAIN + ')으로 로그인하세요.<br>현재 계정: ' + esc(em); }
     $('blk-t').textContent = t; $('blk-d').innerHTML = d; return;
   }
-  ME = w; render(); show('app'); ndWatch();
+  ME = w; render(); show('app'); ndWatch(); maintPing();
   loadNotices(); loadAtt(); loadBoard(); loadQuick(); if (w.is_hq || w.role === 'admin') loadNews(); inqBadge(); setInterval(function(){ if (!document.hidden) inqBadge(); }, 120000);
   setInterval(function(){ if (!document.hidden) autoRefresh(); }, 300000);   // 화면을 켜 둔 채로 있어도 5분마다 새 글 확인
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - AUTO_AT > 15000) autoRefresh(true); });
@@ -1500,7 +1543,8 @@ async function openMy(focus){
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">'
     + '<button class="btn" onclick="closeModal();go(\'access\')">✍️ 내 서명 · 🔐 내 권한</button>'
     + '<button class="btn" onclick="closeModal();go(\'att\',\'leave\')">🗓 내 근태 현황</button>'
-    + '<button class="btn" onclick="closeModal();openGuide(ME,\'home\')">📖 사용 안내</button></div>'
+    + '<button class="btn" onclick="closeModal();openGuide(ME,\'home\')">📖 사용 안내</button>'
+    + (ME.role === 'admin' ? '<button class="btn" style="border-color:#c0392b;color:#c0392b" onclick="maintPanel()">🛠 시스템 점검</button>' : '') + '</div>'
     + '<h3 id="my-cal" style="margin-top:18px">📅 내 캘린더 <span class="mute" style="font-size:.8rem;font-weight:600">대시보드 내 일정에 함께 보여요 (나만 보임)</span></h3>'
     + '<div id="my-cl"><div class="mute">불러오는 중…</div></div>'
     + '<h3 id="my-slack" style="margin-top:18px">🔔 Slack 알림 <span class="mute" style="font-size:.8rem;font-weight:600">누르면 바로 저장돼요</span></h3>'
@@ -2173,7 +2217,7 @@ async function delNotice(id){
 /* ── 자동 새로고침: 보고 있는 화면(홈 공지·오늘의 현황·일정 / 문의함)만 조용히 다시 불러옴 ── */
 var AUTO_AT = Date.now();
 function autoRefresh(back){
-  AUTO_AT = Date.now();
+  AUTO_AT = Date.now(); maintPing();
   try {
     if (!$('view-home').classList.contains('hide')) { if (back) homeRefresh(true); else { if ($('modal').classList.contains('hide')) loadNotices(); loadBoard(); if (typeof loadCal === 'function') loadCal(); } }
     else if (back) inqBadge();   // 다른 화면을 보고 있어도 왼쪽 메뉴 숫자(배지)는 새로

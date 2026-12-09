@@ -1187,7 +1187,8 @@ async function saveSign2(kind, no) {
 function signTable(cfg, own) {
   const all = String(own || cfg['결재란'] || '').split(',').map(x => x.trim()).filter(Boolean);
   const co = all.filter(x => /\(협조\)\s*$/.test(x)).map(x => x.replace(/\(협조\)\s*$/, '').trim()), t = all.filter(x => !/\(협조\)\s*$/.test(x));
-  const tb = (h, arr) => `<table class="sign"><tr><th rowspan="2" style="width:8mm;writing-mode:vertical-rl;letter-spacing:4px">${h}</th>${arr.map(x => `<th>${esc(x)}</th>`).join('')}</tr><tr>${arr.map(() => '<td></td>').join('')}</tr></table>`;
+  const jg = x => { const m = String(x).match(/^(.*?)\s*\((전결|대결)\)\s*$/); return m ? { t: m[1], g: m[2] } : { t: x, g: '' }; };   // (전결)·(대결) → 서명칸에 작게
+  const tb = (h, arr) => `<table class="sign"><tr><th rowspan="2" style="width:8mm;writing-mode:vertical-rl;letter-spacing:4px">${h}</th>${arr.map(x => `<th>${esc(jg(x).t)}</th>`).join('')}</tr><tr>${arr.map(x => `<td style="vertical-align:top;font-size:10px">${esc(jg(x).g)}</td>`).join('')}</tr></table>`;
   return co.length ? `<div style="display:flex;gap:3mm;justify-content:flex-end;align-items:flex-start">${tb('협조', co)}${tb('결재', t)}</div>` : tb('결재', t);
 }
 function hangulWon(n) {

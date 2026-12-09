@@ -1968,6 +1968,7 @@ function showDetail(d, tab) {
     ${kvHtml([isAdmin() ? ['지회', c.지회명] : null, ['기간', c.시작일 + ' ~ ' + c.종료일], c.파견ID ? ['파견 일정', c.예정일] : null, c.파견ID && c.파견장소 ? ['교육 장소', c.파견장소] : null, ['회차', `총 ${c.총회차}회 × ${c.회당시간}시간`], ['수료', c.수료집계 === 'N' ? '집계 안 함' : '기준 ' + c.수료기준 + '%'], head ? ['입력', '인원수만 입력'] : null, ['강사', c.강사]])}
     ${c.파견비고 ? `<div class="notice warn"><b>📝 도협회 안내</b> <span class="hint" style="margin:0">(파견 교육)</span><br><span style="white-space:pre-wrap">${esc(c.파견비고)}</span></div>` : ''}
     <div class="row no-print" style="margin:0 0 12px"><span class="spacer"></span>
+      ${isAdmin() ? '' : '<button class="btn small" id="mkPoster">📣 홍보 포스터</button>'}
       <button class="btn small" id="xlsCourse">⬇ ${d.명단숨김 ? '회차 현황' : '출석부'} 엑셀</button>
       ${!d.명단숨김 && !head ? '<button class="btn small" id="prtSign">✍ 서명용 출석부 인쇄</button>' : ''}
       <button class="btn small" id="prtCourse">🖨 ${d.명단숨김 ? '회차 현황' : '출석부'} 인쇄 / PDF</button></div>
@@ -1992,6 +1993,10 @@ function showDetail(d, tab) {
       S.dirty = false; showDetail(dd);
     });
   }
+  if ($('#mkPoster')) $('#mkPoster').onclick = () => {   // 이 강좌로 홍보 포스터 만들기 (통합 업무시스템 '홍보 포스터' 화면으로)
+    try { sessionStorage.setItem('posterCourse', String(c.강좌ID)); } catch (e) {}
+    if (window.parent !== window) window.parent.postMessage({ type: 'nav-go', kind: 'poster', tab: 'new' }, location.origin); else location.href = '/poster/?go=new';
+  };
   $('#xlsCourse').onclick = () => downloadXlsx(`${c.지회명} ${c.강좌명} ${d.명단숨김 ? '회차 현황' : '출석부'}`, attendanceSheets(S.detail));
   $('#prtCourse').onclick = () => {
     const el = document.createElement('div'); el.innerHTML = attendanceHtml(S.detail);

@@ -824,6 +824,7 @@ async function start(){
 /* 부서 전환 — 두 부서 이상 맡은 사람만 보임. 고른 부서는 서버에 저장되어 회계·공문·증명서가 그 부서 기준으로 열립니다. */
 function deptSel(){
   var el = $('dsel'), ds = (ME && ME.depts) || [];
+  el.classList.add('hide'); return;   /* 부서 칩은 공문·회계·사업실적 화면 안으로 옮김 (12-09) */
   if (PV || ds.length < 2) { el.classList.add('hide'); return; }
   el.innerHTML = ds.map(function (d) { return '<option value="' + esc(d) + '"' + (d === (ME.cur_dept || '') ? ' selected' : '') + '>🏢 ' + esc(d || '부서 없음') + '</option>'; }).join('');
   el.classList.remove('hide');
@@ -837,6 +838,7 @@ async function setDept(v){
   if (typeof loadBoard === 'function') loadBoard();
 }
 
+function docLedgerOnly(){ return /근로지원인/.test(String(ME.position || '')) && ME.role !== 'admin' && ME.role !== 'lead'; }   /* 113: 근로지원인은 공문 대장만 */
 function isAttAdmin(){ return ME.role === 'admin' || ME.role === 'lead' || (ME.perms || []).indexOf('att.chapter_manage') >= 0; }
 function isVehAdmin(){ return (ME.perms || []).indexOf('vehicle.manage') >= 0; }
 function mgrExtra(){
@@ -878,7 +880,7 @@ function renderNav(){
     if (!ME.is_hq && hasPerm('edu.')) h += kidHtml('char', false, 'apply', '수어캐릭터 신청').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="char-badge"></span></a>');   // 지회
     if (ME.is_hq && charMgr) h += kidHtml('char', false, 'admin', '수어캐릭터 관리').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="char-badge"></span></a>');   // 도협회 담당
   }
-  h += grpHtml('📝', '공문 작성') + kidHtml('doc', false, 'write', '문서 작성') + kidHtml('doc', false, 'recv', '받은 문서 (도↔시군)').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="docr-badge"></span></a>') + kidHtml('doc', false, 'sent', '보낸 문서 (도↔시군)') + kidHtml('doc', false, 'ledger', '발송 대장') + kidHtml('doc', false, 'rledger', '수신 대장');
+  h += grpHtml('📝', '공문 작성') + (docLedgerOnly() ? '' : kidHtml('doc', false, 'write', '문서 작성') + kidHtml('doc', false, 'recv', '받은 문서 (도↔시군)').replace('class="kid"', 'class="kid" style="display:flex;align-items:center"').replace('</a>', '<span class="nbadge hide" id="docr-badge"></span></a>') + kidHtml('doc', false, 'sent', '보낸 문서 (도↔시군)')) + kidHtml('doc', false, 'ledger', '발송 대장') + kidHtml('doc', false, 'rledger', '수신 대장');   /* 근로지원인 = 발송·수신 대장만 */
   h += grpHtml('🤟', '수어통역') + kidHtml('interp', false, 'log', '통역일지') + kidHtml('interp', false, 'counsel', '상담일지')
     + (['interp.view', 'interp.report', 'interp.review'].some(function(k){ return (ME.perms || []).indexOf(k) >= 0; }) ? kidHtml('interp', false, 'stats', '통계') : '');
   h += grpHtml('📒', '업무일지') + kidHtml('worklog', false, 'write', '업무일지 작성') + kidHtml('worklog', false, 'print', '업무일지 인쇄');

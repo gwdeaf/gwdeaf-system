@@ -2326,8 +2326,8 @@
       if (d && d.body && d.body.childNodes.length) {
         if (d.getElementById('pbar')) return;
         var st = d.createElement('style');
-        st.textContent = '#pbar{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));right:12px;z-index:99999;display:flex;gap:6px;font-family:"Malgun Gothic",sans-serif}'
-          + '@media screen{html{padding-bottom:80px}}'
+        st.textContent = '#pbar{position:static;display:flex!important;justify-content:flex-end;gap:8px;margin:14px auto 40px;max-width:190mm;font-family:"Malgun Gothic",sans-serif}'
+          
           + '#pbar button{font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}'
           + '#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media print{#pbar{display:none!important}}';
         (d.head || d.body).appendChild(st);
@@ -7131,7 +7131,7 @@ function _fitPage(o) {
     var avail = (o.h - 4) * px;
     var H = function() {   // 내용 맨 아래 위치 (DOCTYPE 없는 창은 body가 창 높이만큼 늘어나서 scrollHeight를 못 씀)
       var top = d.body.getBoundingClientRect().top, mx = 0;
-      Array.prototype.forEach.call(d.body.children, function(c) { if (!/^(SCRIPT|STYLE)$/.test(c.tagName)) mx = Math.max(mx, c.getBoundingClientRect().bottom - top); });
+      Array.prototype.forEach.call(d.body.children, function(c) { if (!/^(SCRIPT|STYLE)$/.test(c.tagName) && c.id !== 'pbar') mx = Math.max(mx, c.getBoundingClientRect().bottom - top); });
       return mx;
     };
     var css = o.flex ? o.flex + '{height:' + (o.flexMin || 15) + 'mm!important}' : '';

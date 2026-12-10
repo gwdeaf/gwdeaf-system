@@ -3619,6 +3619,7 @@ if (window.ResizeObserver) { (function(){ var ro=new ResizeObserver(function(){ 
 function attPrintWin(title, body, css){
   var w=window.open('', '_blank', 'width=850,height=1000');
   if(!w){ alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
+  if (IOS_PRINT) css = (css || '') + '@media print{html,body{height:auto!important}body{zoom:0.88}}';
   w.document.write('<html><head><meta charset="UTF-8"><title>'+esc(title)+'</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#000;font-family:"맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif}@media screen{body{width:190mm;margin:6mm auto}}'+(css||'')+'</style></head><body>'+body+'</body></html>');
   w.document.close(); w.focus();
   setTimeout(function(){ w.print(); }, 600);
@@ -7145,7 +7146,10 @@ function _fitPage(o) {
   Array.prototype.forEach.call(d.images, function(im) { if (!im.complete) im.addEventListener('load', run); });
 }
 // 인쇄 창 HTML 끝에 붙이는 맞춤 코드. w: 화면에서도 인쇄 폭과 같게 (줄바꿈이 같아야 정확히 잼)
+// 12-10 아이폰: Safari 인쇄는 기관 여백 설정(@page)을 무시하고 자기 여백·용지를 써서 1장 높이가 짧음 → 맞출 높이를 줄이고 빈 둘째 장이 생기지 않게
+var IOS_PRINT = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 function fitTail(o, extraCss) {
+  if (IOS_PRINT) { o = Object.assign({}, o, { h: Math.min(o.h, 236) }); extraCss = (extraCss || '') + '@media print{html,body{height:auto!important;min-height:0!important}}'; }
   return '<style>@media screen{body{width:' + o.w + 'mm;margin:0 auto}}' + (extraCss || '') + '</style><script>(' + _fitPage.toString() + ')(' + JSON.stringify(o) + ');<\/script>';
 }
 function fitHTML(html, o) { return html.replace('</body>', fitTail(o) + '</body>'); }

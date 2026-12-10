@@ -2326,19 +2326,16 @@
       if (d && d.body && d.body.childNodes.length) {
         if (d.getElementById('pbar')) return;
         var st = d.createElement('style');
-        st.textContent = '#pbar{position:static;display:flex!important;justify-content:flex-end;gap:8px;margin:14px auto 40px;max-width:190mm;font-family:"Malgun Gothic",sans-serif}'
+        st.textContent = '#pbar{position:relative;z-index:99999;display:flex!important;justify-content:flex-end;gap:8px;margin:14px auto 40px;max-width:190mm;font-family:"Malgun Gothic",sans-serif}'
           
           + '#pbar button{font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}'
-          + '#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media print{#pbar{display:none!important}}';
+          + '#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media print{#pbar{display:none!important}}#pbar{flex-wrap:wrap}#pbar .pbh{flex-basis:100%;text-align:right;font-size:13px;color:#555;margin-top:6px}';
         (d.head || d.body).appendChild(st);
         var bar = d.createElement('div'); bar.id = 'pbar';
-        bar.innerHTML = '<button type="button" class="b" id="pbar-back">← 돌아가기</button><button type="button" id="pbar-print">🖨️ 인쇄</button>';
+        // 12-10: 단추 동작은 인쇄 창 안에서 바로 실행 (아이폰은 원래 화면에서 부르면 인쇄가 안 됨)
+        bar.innerHTML = '<button type="button" class="b" onclick="try{window.close()}catch(e){}setTimeout(function(){location.href=\'' + home + '\'},300)">← 돌아가기</button><button type="button" onclick="window.print()">🖨️ 인쇄</button>'
+          + ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? '<div class="pbh">인쇄 화면이 안 뜨면 Safari 아래쪽 공유(□↑) 단추 → \'프린트\'를 누르세요. (PDF 저장도 여기서)</div>' : '');
         d.body.appendChild(bar);
-        d.getElementById('pbar-print').onclick = function () { w.focus(); w.print(); };
-        d.getElementById('pbar-back').onclick = function () {
-          try { w.close(); } catch (e) {}
-          setTimeout(function () { try { if (!w.closed) w.location.href = home; } catch (e) {} }, 300);
-        };
         return;
       }
       if (++tries < 60) setTimeout(add, 100);

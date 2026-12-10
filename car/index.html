@@ -408,6 +408,13 @@ function render(){
   tripOf(car) ? arrive() : depart();
 }
 function goHome(){ car=null; pendingRes=null; view="home"; render(); }
+/* 12-10 통합시스템 '← 뒤로'·휴대폰 뒤로: 예약 화면·출발/도착 화면이면 차량 첫 화면으로 (대시보드로 나가지 않게) */
+window.addEventListener("message", function(e){
+  if(e.origin!==location.origin || e.source!==window.parent || !e.data || e.data.type!=="app-back") return;
+  let ok=false;
+  try{ if(SESSION && driver && view!=="admin" && (view==="res" || car)){ goHome(); ok=true; } }catch(_){}
+  try{ window.parent.postMessage({type:"app-back-done", ok:ok}, location.origin); }catch(_){}
+});
 
 /* ---------- 운전자 ---------- */
 function pickDriver(){

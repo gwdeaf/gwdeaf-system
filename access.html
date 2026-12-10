@@ -901,5 +901,36 @@ function addAdmin(){ act("set_admin", {p_email:val("a_email"), p_name:val("a_nam
 sb.auth.onAuthStateChange((ev)=>{ if(ev === "SIGNED_OUT") loginView(); });
 boot();
 </script>
+<script>
+/* 12-10 통합시스템 '← 뒤로'·휴대폰 뒤로: 이 메뉴 안에서 지나온 화면 순서대로 되돌아감
+   (이 메뉴의 첫 화면이면 통합시스템이 이전 메뉴로). 작성 화면은 다른 화면으로 넘어가면 기록에서 빠짐 */
+(function () {
+  var H = [], BACKING = false;
+  function push(fn, a, tr) {
+    if (BACKING) return;
+    var top = H[H.length - 1]; if (top && top.t) H.pop();
+    top = H[H.length - 1];
+    var key; try { key = JSON.stringify(a); } catch (e) { key = String(Math.random()); }
+    if (top && top.fn === fn && top.k === key) return;
+    H.push({ fn: fn, a: a, k: key, t: !!tr }); if (H.length > 40) H.shift();
+  }
+  window.__scrWrap = function (names, transient) {
+    names.forEach(function (n) {
+      var f = window[n]; if (typeof f !== 'function' || f.__scr) return;
+      var w = function () { var a = Array.prototype.slice.call(arguments); push(n, a, (transient || []).indexOf(n) >= 0); return f.apply(this, a); };
+      w.__scr = 1; window[n] = w;
+    });
+  };
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.type !== 'app-back') return;
+    var ok = false;
+    try {
+      if (H.length > 1) { H.pop(); var p = H[H.length - 1]; BACKING = true; try { window[p.fn].apply(window, p.a); } finally { BACKING = false; } ok = true; }
+    } catch (x) { BACKING = false; }
+    try { window.parent.postMessage({ type: 'app-back-done', ok: ok }, location.origin); } catch (x) {}
+  });
+})();
+__scrWrap(['go'], []);
+</script>
 </body>
 </html>

@@ -1498,10 +1498,10 @@ function pwOpen() {   // 누르는 순간 창부터 열어 둠 (자료를 불러
 }
 function pwWrite(w, title, body, css) {
   if (!w || w.closed) return;
+  const __IOS = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   const pageCss = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
   const bar = '<div id="pbar"><button type="button" class="b" onclick="pbBack()">← 돌아가기</button>' + (__IOS ? '<button type="button" id="pbar-pdf" onclick="__iosPdf(this)">📄 PDF 준비 중…</button>' + '<div class="pbh">공유 화면에서 \'프린트\'를 누르면 인쇄, \'파일에 저장\'은 PDF 저장이에요.</div>' : '<button type="button" onclick="window.print()">🖨️ 인쇄</button>') + '</div>';
   const barCss = '#pbar{position:relative;z-index:99999;display:flex!important;justify-content:flex-end;gap:8px;margin:14px auto 40px;max-width:190mm;font-family:"Malgun Gothic",sans-serif}#pbar button{display:inline-block!important;font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;min-height:0;margin:0;width:auto}#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media print{#pbar{display:none!important}}#pbar{flex-wrap:wrap}#pbar .pbh{flex-basis:100%;text-align:right;font-size:13px;color:#555;margin-top:6px}';
-  const __IOS = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
   const js = (__IOS ? '(' + IOS_PDF_JS + ')();window.print=function(){};' : '') + 'function pbBack(){try{window.close()}catch(e){}setTimeout(function(){location.href="' + location.origin + '/"},300)}var _pp=0;function _ap(){if(_pp++)return;window.print()}window.addEventListener("load",function(){setTimeout(_ap,400)});setTimeout(_ap,2000);';
   if ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) css = (css || '') + '@media print{html,body{height:auto!important;min-height:0!important}body{zoom:0.88}}';   // 12-10 아이폰 Safari는 자기 여백으로 인쇄 → 조금 줄여 1장에
   w.document.open();

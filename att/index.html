@@ -2355,6 +2355,7 @@ var SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJl
 var APP_VERSION = '2026.11.19-3';   // 서버(index.ts)의 APP_VERSION 과 같게 유지
 // ===== 직원 데이터 (시트에서 동적 로드) =====
 let STAFF = [];
+function koSort(a, k) { return (a || []).slice().sort(function(x, y) { return String(k ? (x || {})[k] : x || '').localeCompare(String(k ? (y || {})[k] : y || ''), 'ko'); }); }   // 12-10 이름 ㄱㄴㄷ 순
 let APPROVAL_CONFIG = [];
 
 function getSeniorOf(name) {
@@ -2519,7 +2520,7 @@ function init(cb) {
     var w = _sisuWait; _sisuWait = []; w.forEach(function(f){ try { f(); } catch(e) {} });
   }
   gasRun('loadAltStaffList', undefined,
-    function(r) { if (r && r.success && Array.isArray(r.list)) STAFF=r.list; staffLoaded=true; done(); },
+    function(r) { if (r && r.success && Array.isArray(r.list)) STAFF=koSort(r.list, 'name'); staffLoaded=true; done(); },
     function()  { staffLoaded=true; done(); }
   );
   gasRun('loadApprovalConfig', undefined,
@@ -4070,7 +4071,7 @@ function loadSlackSettings() {
     var sel = document.getElementById('cfg-slack-test-name'); if (!sel) return;
     var withId = (Array.isArray(list) ? list : []).filter(function(s){ return s.slackId; });
     sel.innerHTML = withId.length
-      ? withId.map(function(s){ return '<option value="'+esc(s.name)+'">'+esc(s.name)+' ('+esc(s.slackId)+')</option>'; }).join('')
+      ? koSort(withId, 'name').map(function(s){ return '<option value="'+esc(s.name)+'">'+esc(s.name)+' ('+esc(s.slackId)+')</option>'; }).join('')
       : '<option value="">(슬랙 ID가 입력된 직원이 없습니다 — [직원 관리]에서 입력)</option>';
   }, function(){});
 }
@@ -4943,7 +4944,7 @@ var laDelegates = null;
 function loadDelegates() {
   if (laDelegates) return;
   gasRun('getDelegateList', JSON.stringify({}), function(r) {
-    laDelegates = r && r.list || [];
+    laDelegates = koSort(r && r.list || [], 'name');
     var sel = document.getElementById('leave-delegate'), cur = sel.value;
     sel.innerHTML = '<option value="">— 고르세요 —</option>' + laDelegates.map(function(x){ return '<option value="' + esc(x.name) + '">' + esc(x.name) + (x.position ? ' ' + esc(x.position) : '') + (x.dept ? ' · ' + esc(x.dept) : '') + '</option>'; }).join('') + '<option value="__etc">직접 입력…</option>';
     sel.value = cur;
@@ -6295,7 +6296,7 @@ function loadCompMgr() {
     var sel = document.getElementById('comp-grant-name');
     if (!sel) return;
     var cur = sel.value;
-    sel.innerHTML = '<option value="">직원 선택</option>' + (names||[]).map(function(n){ return '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }).join('');
+    sel.innerHTML = '<option value="">직원 선택</option>' + koSort(names).map(function(n){ return '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }).join('');
     sel.value = cur;
   }, function(){});
 
@@ -6814,7 +6815,7 @@ function openTripForm(it) {
     document.getElementById('trq-pos').value = leaveUser.position || '';
     document.getElementById('trq-contact').value = it ? it.contact : (leaveUser.contact || '');
     tripPassengers = it ? it.passengers.slice() : [];
-    var others = tripStaffNames.filter(function(n) { return n !== leaveUser.name; });
+    var others = koSort(tripStaffNames).filter(function(n) { return n !== leaveUser.name; });
     document.getElementById('trq-pass-sel').innerHTML = tripOptHTML(others, '', '직원 선택') + (tripSuppNames.length ? '<optgroup label="근로지원인">' + tripSuppNames.filter(function(n) { return n !== leaveUser.name; }).map(function(n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('') + '</optgroup>' : '');
     document.getElementById('trq-deputy').innerHTML = tripOptHTML(others, it ? it.deputy : '', '선택 안 함');
     if (it && it.deputy && others.indexOf(it.deputy) < 0) document.getElementById('trq-deputy').innerHTML += '<option selected>' + esc(it.deputy) + '</option>';
@@ -8533,7 +8534,7 @@ function _deptOptions(id, list) {
 function admAttDept() { var el = document.getElementById('adm-att-dept'); return el ? el.value : ''; }
 function _admAttList() { var dp = admAttDept(); return dp ? admAttData.filter(function(m) { return m.dept === dp; }) : admAttData; }
 function _admAttNames(keep) {
-  var sel = document.getElementById('adm-att-name'), cur = keep ? sel.value : '', list = _admAttList();
+  var sel = document.getElementById('adm-att-name'), cur = keep ? sel.value : '', list = koSort(_admAttList(), 'name');
   sel.innerHTML = '<option value="">' + (admAttDept() ? esc(admAttDept()) + ' 직원 요약' : '전체 직원 요약') + '</option>' + list.map(function(m) { return '<option value="' + esc(m.name) + '">' + esc(m.name) + '</option>'; }).join('');
   sel.value = list.some(function(m) { return m.name === cur; }) ? cur : '';
 }
@@ -8609,7 +8610,7 @@ function flexDraw() {
   if (!FLEX.rules.length) { box.innerHTML = '등록된 유연근무가 없습니다. [＋ 유연근무 추가]를 누르세요.'; return; }
   box.innerHTML = FLEX.rules.map(function(x, i) {
     return '<div data-fi="' + i + '" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border,#eee);color:var(--text)">'
-      + '<select data-k="name" style="width:auto;min-width:100px"><option value="">직원</option>' + FLEX.staff.map(function(n) { return '<option' + (n === x.name ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>'
+      + '<select data-k="name" style="width:auto;min-width:100px"><option value="">직원</option>' + koSort(FLEX.staff).map(function(n) { return '<option' + (n === x.name ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>'
       + '<input type="date" data-k="from" value="' + esc(x.from || '') + '" style="width:auto"> ~ <input type="date" data-k="to" value="' + esc(x.to || '') + '" style="width:auto">'
       + '<span style="display:inline-flex;gap:2px">' + FLEX_WD.map(function(w, d) { return '<label style="display:inline-flex;align-items:center;gap:1px;font-size:0.85rem;cursor:pointer"><input type="checkbox" data-wd="' + d + '"' + ((x.days || []).indexOf(d) >= 0 ? ' checked' : '') + ' style="width:auto">' + w + '</label>'; }).join('') + '</span>'
       + '<input type="time" data-k="in" value="' + esc(x.in || '') + '" style="width:auto"> ~ <input type="time" data-k="out" value="' + esc(x.out || '') + '" style="width:auto">'
@@ -8788,7 +8789,7 @@ function prSendDialog(title, html) {
   gasRun('printReqTargets', JSON.stringify({}), function(r) {
     var sel = bg.querySelector('#pr-to'); if (!sel) return;
     if (!r || !r.ok) { sel.innerHTML = '<option value="">' + esc((r && r.msg) || '직원 목록을 불러오지 못했습니다.') + '</option>'; return; }
-    sel.innerHTML = '<option value="">출력할 직원 고르기</option>' + r.list.map(function(x) { return '<option value="' + esc(x.name) + '">' + esc(x.name) + (x.dept || x.position ? ' (' + esc([x.dept, x.position].filter(Boolean).join(' · ')) + ')' : '') + '</option>'; }).join('');
+    sel.innerHTML = '<option value="">출력할 직원 고르기</option>' + koSort(r.list, 'name').map(function(x) { return '<option value="' + esc(x.name) + '">' + esc(x.name) + (x.dept || x.position ? ' (' + esc([x.dept, x.position].filter(Boolean).join(' · ')) + ')' : '') + '</option>'; }).join('');
   }, function(m) { bg.querySelector('#pr-msg').textContent = '오류: ' + m; });
   bg.querySelector('#pr-go').onclick = function() {
     var to = bg.querySelector('#pr-to').value, msg = bg.querySelector('#pr-msg'), btn = this;

@@ -47,6 +47,47 @@
   .pdoc .sign td { height:18mm; }
   .pdoc .meta { display:flex; justify-content:space-between; font-size:13px; margin-bottom:3mm; }
   .pdoc .foot { text-align:center; font-size:18px; font-weight:bold; margin-top:10mm; }
+  /* 12-10 내역 줄 입력 */
+  .hint { color:#777; font-size:13px; font-weight:normal; }
+  .lned { display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+  .lnr { display:grid; grid-template-columns:22px 2.4fr 1.1fr 1.3fr 1.1fr 40px; gap:4px; align-items:center; }
+  .lned-r .lnr { grid-template-columns:22px 2.6fr 1.2fr 1.4fr 40px; }
+  .lnr input { margin:0; padding:8px; }
+  .lnr .ln-a { text-align:right; }
+  .lnr .lnn { font-size:12px; color:#777; text-align:center; }
+  .lnr .lnx { padding:8px 0; }
+  .lnsum { align-self:center; font-size:15px; margin-left:auto; }
+  .g2 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  .g3 { display:grid; grid-template-columns:1fr 2.2fr 1.6fr; gap:0 10px; align-items:start; }
+  @media (max-width:900px) { .g3 { grid-template-columns:1fr; } }
+  .g4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:0 10px; }
+  @media (max-width:900px) { .g4 { grid-template-columns:1fr 1fr; } }
+  .lnt { width:100%; border-collapse:collapse; background:#fff; margin-top:8px; font-size:14px; }
+  .lnt th, .lnt td { border:1px solid #ddd; padding:6px; }
+  .lnt th { background:#f3f5f9; font-weight:normal; color:#555; }
+  @media (max-width:640px) {
+    .lnr, .lned-r .lnr { grid-template-columns:22px 1fr 1fr 40px; }
+    .lnr .ln-m { grid-column:2 / 4; }
+    .lnr .lnx { grid-row:1; grid-column:4; }
+    .lnr .ln-a { grid-column:2; } .lnr .ln-v { grid-column:3; }
+    .lnr .ln-w { grid-column:2 / 4; }
+    .g2 { grid-template-columns:1fr; }
+  }
+  /* 12-10 품의서·지출결의서 기관 양식 */
+  .fx { font-family:'Malgun Gothic','맑은 고딕',sans-serif; color:#000; font-size:10pt; }
+  .fx table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .fx table + table { margin-top:-1px; }
+  .fx td, .fx th { border:1px solid #000; padding:1.4mm 1.6mm; text-align:center; vertical-align:middle; font-weight:normal; word-break:keep-all; overflow-wrap:anywhere; }
+  .fx th { font-weight:bold; }
+  .fx .ttl { font-size:24pt; letter-spacing:3px; font-weight:normal; border:0; }
+  .fx .gv { width:7mm; font-size:10pt; line-height:1.6; }
+  .fx .slot-h { height:6mm; font-size:9.5pt; }
+  .fx .slot { height:15mm; vertical-align:top; font-size:8pt; }
+  .fx .hg { text-align:center; font-weight:bold; font-size:11pt; letter-spacing:1px; }
+  .fx .ln td { height:7.4mm; }
+  .fx .l { text-align:left; }
+  .fx .r { text-align:right; }
+  .fx .big { text-align:left; vertical-align:top; white-space:pre-wrap; line-height:1.6; }
   @page { size: A4; margin: 15mm; }
   @media print { body > *:not(#printArea) { display:none !important; } #printArea { display:block !important; } body { background:#fff; } }
   @media (max-width: 640px) { nav button { flex: 1 1 auto; } main { padding: 10px; } table { font-size: 12px; } }
@@ -158,6 +199,7 @@ function msg(text, type) {
 }
 
 // 목·자금원천 코드를 '이름 (코드)'로 보여 줌
+function nameOnly(kind, code) { const c = (OPTS[kind] || []).find(x => x['코드'] === code); return c ? c['이름'] : nameOf(kind, code); }   // 양식용: 코드 없이 이름만
 function nameOf(kind, code) {
   if (kind === '목' && String(code || '').startsWith('B#')) { const b = (OPTS['예산목'] || []).find(x => x['코드'] === code); return b ? b['이름'] : '예산 과목'; }
   const c = (OPTS[kind] || []).find(x => x['코드'] === code);
@@ -274,29 +316,28 @@ async function showDetail(no) { const VT = vtok();
     if (p['상태'] === '작성' && mine) btns += `<button onclick="showForm('${esc(no)}')">수정</button>`;
     if (p['상태'] !== '취소' && ME.can_write) btns += `<button onclick="showResForm('', '지출', '${esc(no)}')">이 품의로 결의 쓰기</button>`;
     if (p['상태'] !== '취소') btns += `<button class="sub" onclick="printProp('${esc(no)}')">🖨 품의서 인쇄</button>`;
+    if (ME.can_write) btns += `<button class="sub" onclick="showForm('', '${esc(no)}')">📄 복사해서 새로 쓰기</button>`;
     if (mine && p['상태'] !== '취소') btns += `<button class="danger" onclick="showCancel('${esc(no)}')">취소</button>`;
     btns += `<button class="sub" onclick="showList()">목록</button>`;
 
+    const k = kwan(p['과목경로'], nameOf('목', p['목코드']));
     const rows = [
-      ['회계연도', p['회계연도']],
+      ['회계', `${p['회계연도']}년 (${p['회계'] || '-'}) 회계`],
       ['작성일', p['작성일']],
       ['작성자', who(p['작성자'])],
-      ['사업명', p['사업명']],
-      ['적요', p['적요'] || ''],
-      ['사업기간', `${p['사업시작일']} ~ ${p['사업종료일']}`],
-      [p['예산항목'] ? '예산 과목' : '목(계정)', nameOf('목', p['목코드'])],
+      ['세부사업명', p['사업명']],
+      ['세출과목', [k.관, k.항, k.목].filter(Boolean).join(' › ')],
       ['자금원천', nameOf('자금원천', p['자금원천코드'])],
-      ['금액', won(p['금액'])],
-      ['거래처', p['거래처']],
-      ['첨부목록', p['첨부목록']],
-      ['산출근거', p['산출근거']],
-      ['결재자', p['결재자']],
-      ['결재일', p['결재일']]
+      ['사업담당자', p['사업담당자'] || ''],
+      ['금액', won(p['금액'])]
     ];
     if (p['상태'] === '취소') rows.push(['취소사유', p['취소사유']], ['취소일시', p['취소일시']]);
+    const basis = [p['산출근거'] || '', p['첨부목록'] ? '첨부: ' + p['첨부목록'] : ''].filter(Boolean).join('\n');
 
     vw(VT).innerHTML = `<h2>${esc(no)} ${badge(p['상태'])}</h2>` +
       rows.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span style="text-align:right">${esc(v)}</span></div>`).join('') +
+      lnTable(lnOf(p), 'p') +
+      (basis ? `<div class="row" style="display:block"><span>근거 및 첨부목록</span><div style="white-space:pre-wrap;margin-top:4px">${esc(basis)}</div></div>` : '') +
       `<div class="actions">${btns}</div><div id="evid"></div>`;
     loadEvid('품의', no);
   } catch (e) {
@@ -325,30 +366,75 @@ async function cancelDoc(no) {
   }
 }
 
-async function showForm(no) { const VT = vtok();
+/* ===== 12-10 품의서·지출결의서 기관 양식 (여러 줄 + 복사해서 새로 쓰기) ===== */
+const WAYS = ['계좌이체', '카드결제', '현금', '자동이체', '지로'];
+function lnOf(d) {   // 문서의 줄 (예전 1줄 문서는 1줄로 보여 줌)
+  const l = Array.isArray(d['줄']) ? d['줄'] : [];
+  if (l.length) return l.map(x => Object.assign({}, x));
+  return d['금액'] ? [{ 적요: d['적요'] || d['사업명'] || '', 금액: d['금액'], 거래처: d['거래처'] || '', 지출방법: '' }] : [];
+}
+function lnRow(k, x) {
+  x = x || {};
+  return `<div class="lnr"><span class="lnn"></span>
+    <input class="ln-m" placeholder="적요" value="${esc(x['적요'] || '')}">
+    <input class="ln-a" inputmode="numeric" placeholder="금액" value="${x['금액'] ? Number(x['금액']).toLocaleString('ko-KR') : ''}" oninput="lnFmt(this)">
+    <input class="ln-v" placeholder="거래처" value="${esc(x['거래처'] || '')}">
+    ${k === 'p' ? `<input class="ln-w" list="wayList" placeholder="지출방법" value="${esc(x['지출방법'] || '')}">` : ''}
+    <button type="button" class="sub lnx" onclick="lnDel(this)" title="이 줄 지우기">✕</button></div>`;
+}
+function lnEditor(id, k, rows) {
+  rows = (rows || []).slice(); if (!rows.length) rows.push({});
+  return `<label>내역 <span class="hint">적요 · 금액 · 거래처${k === 'p' ? ' · 지출방법' : ''} (양식에는 8줄이 보이고, 더 쓰면 줄이 늘어나요)</span></label>
+    <div class="lned lned-${k}" id="${id}">${rows.map(x => lnRow(k, x)).join('')}</div>
+    <div class="actions" style="margin-top:6px"><button type="button" class="sub" onclick="lnAdd('${id}','${k}')">+ 줄 추가</button><span id="${id}_sum" class="lnsum"></span></div>
+    <datalist id="wayList">${WAYS.map(w => `<option value="${w}">`).join('')}</datalist>`;
+}
+function lnAdd(id, k) { const b = $(id); if (b.children.length >= 30) { msg('줄은 30줄까지 쓸 수 있어요.', 'err'); return; } b.insertAdjacentHTML('beforeend', lnRow(k)); lnNum(id); b.lastElementChild.querySelector('input').focus(); }
+function lnDel(btn) { const b = btn.closest('.lned'); if (b.children.length <= 1) b.querySelectorAll('input').forEach(i => { i.value = ''; }); else btn.closest('.lnr').remove(); lnNum(b.id); }
+function lnFmt(i) { const v = i.value.replace(/[^0-9]/g, ''); i.value = v ? Number(v).toLocaleString('ko-KR') : ''; lnNum(i.closest('.lned').id); }
+function lnGet(id) {
+  return [...$(id).children].map(r => ({ 적요: r.querySelector('.ln-m').value.trim(), 금액: Number(r.querySelector('.ln-a').value.replace(/[^0-9]/g, '')) || 0,
+    거래처: r.querySelector('.ln-v').value.trim(), 지출방법: r.querySelector('.ln-w') ? r.querySelector('.ln-w').value.trim() : '' }))
+    .filter(x => x.적요 || x.금액 || x.거래처);
+}
+function lnNum(id) {
+  const b = $(id); if (!b) return;
+  [...b.children].forEach((r, i) => { r.querySelector('.lnn').textContent = i + 1; });
+  const t = lnGet(id).reduce((a, x) => a + x.금액, 0), el = $(id + '_sum'); if (el) el.innerHTML = t ? `합계 <b>${won(t)}</b>` : '';
+}
+function lnTable(lines, k) {
+  if (!lines.length) return '';
+  return `<table class="lnt"><tr><th>No.</th><th>적요</th><th>금액</th><th>거래처</th>${k === 'p' ? '<th>지출방법</th>' : ''}</tr>
+    ${lines.map((x, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(x['적요'])}</td><td style="text-align:right">${won(x['금액'])}</td><td>${esc(x['거래처'] || '')}</td>${k === 'p' ? `<td>${esc(x['지출방법'] || '')}</td>` : ''}</tr>`).join('')}
+    <tr><td></td><th>합계</th><td style="text-align:right"><b>${won(lines.reduce((a, x) => a + Number(x['금액'] || 0), 0))}</b></td><td colspan="${k === 'p' ? 2 : 1}"></td></tr></table>`;
+}
+function kwan(path, mok) {   // '관 > 항 > 목 > 세목' → {관, 항, 목}
+  const a = String(path || '').split(' > ').filter(Boolean);
+  return a.length ? { 관: a[0] || '', 항: a[1] || '', 목: a.slice(2).join(' · ') } : { 관: '', 항: '', 목: mok || '' };
+}
+function hdrInfo(hg, path, src) {
+  const k = kwan(path);
+  return `<div class="binfo">${esc(OPTS.year)}년 ( <b>${esc(hg || '회계 이름 없음')}</b> ) 회계 · 관 ${esc(k.관 || '-')} › 항 ${esc(k.항 || '-')} › 목 ${esc(k.목 || '-')} · 자금원천 ${esc(nameOnly('자금원천', src))}`
+    + (hg ? '' : `<br><span style="color:#a15c00">회계 › 예산 편성에서 이 사업의 '회계' 이름(예: 교육원)을 넣으면 양식에 들어가요.</span>`) + '</div>';
+}
+
+async function showForm(no, from) { const VT = vtok();
   msg('');
   let p = {};
-  if (no) {
-    try { p = await api('getProposal', no); } catch (e) { msg(e.message, 'err'); return; }
-  }
-  const back = no ? `showDetail('${esc(no)}')` : 'showList()';
+  if (no || from) { try { p = await api('getProposal', no || from); } catch (e) { msg(e.message, 'err'); return; } }
+  if (from) { p = Object.assign({}, p); delete p['품의번호']; p['작성일'] = todayStr(); }
+  const back = no ? `showDetail('${esc(no)}')` : from ? `showDetail('${esc(from)}')` : 'showList()';
   let cfg = {}; try { cfg = await printCfg(); } catch (e) {}
-
   await loadPick();
+  const basis = [p['산출근거'] || '', p['첨부목록'] ? '첨부: ' + p['첨부목록'] : ''].filter(Boolean).join('\n');
   vw(VT).innerHTML = `
-    <h2>${no ? '품의 수정 ' + esc(no) : '품의 작성'}</h2>${deptNote('품의')}
+    <h2>${no ? '품의 수정 ' + esc(no) : from ? '품의 작성 <span class="hint">(' + esc(from) + ' 복사)</span>' : '품의 작성'}</h2>${deptNote('품의')}
     <input type="hidden" id="f_no" value="${esc(no || '')}">
-    <label>작성일</label>
-    <input type="date" id="f_wdate" value="${esc(p['작성일'] || todayStr())}">
-    <label>사업명</label>
-    <input id="f_name" value="${esc(p['사업명'] || '')}">
-    <label>적요 <span style="color:#777;font-size:13px;font-weight:normal">결의를 쓸 때 결의서 적요로 들어갑니다 (비우면 사업명)</span></label>
-    <input id="f_memo" value="${esc(p['적요'] || '')}">
-    <label>사업 시작일 <span style="color:#777;font-size:13px;font-weight:normal">예산 과목을 고르면 사업 기간이 자동으로 들어가요 (고칠 수 있음)</span></label>
-    <input type="date" id="f_start" value="${esc(p['사업시작일'] || '')}">
-    <label>사업 종료일</label>
-    <input type="date" id="f_end" value="${esc(p['사업종료일'] || '')}">
+    <input type="hidden" id="f_start" value="${esc(p['사업시작일'] || '')}"><input type="hidden" id="f_end" value="${esc(p['사업종료일'] || '')}">
+    <div class="g2"><div><label>작성일</label><input type="date" id="f_wdate" value="${esc(p['작성일'] || todayStr())}"></div>
+      <div><label>사업담당자</label><input id="f_mgr" value="${esc(p['사업담당자'] || (no ? '' : (ME.name || '')))}"></div></div>
     ${itemPicker('f_item', '세출', p['예산항목'], 'pickItem()')}
+    <div id="f_hinfo"></div>
     <div id="f_oldbox">
     <label>목(계정과목)</label>
     <select id="f_mok"><option value="">선택하세요</option>${optHtml(OPTS['목'], p['목코드'])}</select>
@@ -356,20 +442,17 @@ async function showForm(no) { const VT = vtok();
     <select id="f_src" onchange="propBudgetInfo()"><option value="">선택하세요</option>${optHtml(OPTS['자금원천'], p['자금원천코드'])}</select>
     </div>
     <div id="f_binfo"></div>
-    <label>금액 (원)</label>
-    <input type="number" id="f_amt" min="1" value="${esc(p['금액'] || '')}">
-    <label>거래처</label>
-    <input id="f_vendor" value="${esc(p['거래처'] || '')}">
-    <label>첨부목록</label>
-    <textarea id="f_attach" rows="2">${esc(p['첨부목록'] || '')}</textarea>
-    <label>산출근거</label>
-    <textarea id="f_basis" rows="3">${esc(p['산출근거'] || '')}</textarea>
+    <label>세부사업명</label>
+    <input id="f_name" value="${esc(p['사업명'] || '')}">
+    ${lnEditor('f_ln', 'p', lnOf(p))}
+    <label>근거 및 첨부목록</label>
+    <textarea id="f_basis" rows="5" placeholder="예: 우편료(택배 및 등기발송)&#10;붙임: 1. 영수증">${esc(basis)}</textarea>
     ${signEditor(p['결재란'] || apDefault() || cfg['결재란'], !p['결재란'])}
     <div class="actions">
       <button onclick="save()">저장</button>
       <button class="sub" onclick="${back}">돌아가기</button>
     </div>`;
-  pickItem(true);
+  lnNum('f_ln'); pickItem(true);
 }
 let BUD = null;
 async function loadBudget() { BUD = await api('budgetStatus', OPTS.year); return BUD; }
@@ -390,24 +473,25 @@ async function warnOk(p) {
 }
 
 async function save() {
+  const lines = lnGet('f_ln'), total = lines.reduce((a, x) => a + x.금액, 0);
+  if (!lines.length) { msg('내역(적요·금액)을 한 줄 이상 입력하세요.', 'err'); return; }
   const data = {
     품의번호: $('f_no').value,
     작성일: $('f_wdate').value,
-    적요: $('f_memo').value.trim(),
     사업명: $('f_name').value.trim(),
+    사업담당자: $('f_mgr').value.trim(),
     사업시작일: $('f_start').value,
     사업종료일: $('f_end').value,
     예산항목: ($('f_item') && $('f_item').value) || '',
     목코드: $('f_mok').value,
     자금원천코드: $('f_src').value,
-    금액: $('f_amt').value,
-    거래처: $('f_vendor').value.trim(),
-    첨부목록: $('f_attach').value.trim(),
+    줄: lines,
+    첨부목록: '',
     산출근거: $('f_basis').value.trim()
   };
   if (!data.품의번호) delete data.품의번호;
-  if (data.예산항목) { if (!(await itemWarnOk(data.예산항목, data.금액, '품의', data.품의번호))) return; }
-  else if (!(await warnOk({ 문서: '품의', 문서번호: data.품의번호 || '', 자금원천코드: data.자금원천코드, 금액: data.금액 }))) return;
+  if (data.예산항목) { if (!(await itemWarnOk(data.예산항목, total, '품의', data.품의번호))) return; }
+  else if (!(await warnOk({ 문서: '품의', 문서번호: data.품의번호 || '', 자금원천코드: data.자금원천코드, 금액: total }))) return;
   try {
     const no = await api('saveProposal', data);
     await saveSign2('품의', no);
@@ -453,26 +537,29 @@ async function showResDetail(no) { const VT = vtok();
     let btns = '';
     if (r['상태'] !== '취소' && mine) btns += `<button onclick="showResForm('${esc(no)}')">수정</button>`;
     if (r['상태'] !== '취소') btns += `<button class="sub" onclick="printRes('${esc(no)}')">🖨 결의서 인쇄</button>`;
+    if (ME.can_write) btns += `<button class="sub" onclick="showResForm('', '${esc(r['결의구분'])}', '${esc(r['품의번호'] || '')}', '${esc(no)}')">📄 복사해서 새로 쓰기</button>`;
     if (mine && r['상태'] !== '취소') btns += `<button class="danger" onclick="showResCancel('${esc(no)}')">취소</button>`;
     btns += `<button class="sub" onclick="showResList()">목록</button>`;
 
+    const k = kwan(r['과목경로'], nameOf('목', r['목코드']));
     const rows = [
       ['결의구분', r['결의구분']],
-      ['회계연도', r['회계연도']],
-      ['날짜', r['날짜']],
+      ['회계', `${r['회계연도']}년 (${r['회계'] || '-'}) 회계`],
       ['연결 품의', r['품의번호'] || '없음'],
-      [r['예산항목'] ? '예산 과목' : '목(계정)', nameOf('목', r['목코드'])],
+      [r['결의구분'] === '수입' ? '세입과목' : '세출과목', [k.관, k.항, k.목].filter(Boolean).join(' › ')],
       ['자금원천', nameOf('자금원천', r['자금원천코드'])],
       ['통장', accName(r['통장id'])],
-      ['적요', r['적요']],
+      ['발의 · 결재', `${r['발의일'] || '-'} · ${r['결재일'] || '-'}`],
+      ['출납 · 등기', `${r['날짜'] || '-'} · ${r['등기일'] || '-'}`],
       ['금액', won(r['금액'])],
-      ['거래처', r['거래처']],
       ['작성자', who(r['작성자'])]
     ];
     if (r['상태'] === '취소') rows.push(['취소사유', r['취소사유']], ['취소일시', r['취소일시']]);
 
     vw(VT).innerHTML = `<h2>${esc(no)} ${badge(r['상태'])}</h2>` +
       rows.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span style="text-align:right">${esc(v)}</span></div>`).join('') +
+      lnTable(lnOf(r), 'r') +
+      (r['비고'] ? `<div class="row" style="display:block"><span>비고</span><div style="white-space:pre-wrap;margin-top:4px">${esc(r['비고'])}</div></div>` : '') +
       `<div class="actions">${btns}</div><div id="evid"></div>`;
     loadEvid('결의', no);
   } catch (e) {
@@ -501,38 +588,41 @@ async function resCancel(no) {
   }
 }
 
-async function showResForm(no, presetKind, presetProp) { const VT = vtok();
+async function showResForm(no, presetKind, presetProp, from) { const VT = vtok();
   msg('');
   let r = {};
   try {
     await loadRes(); await loadPick();
-    if (no) r = await api('getResolution', no);
+    if (no || from) r = await api('getResolution', no || from);
   } catch (e) {
     msg(e.message, 'err');
     return;
   }
+  if (from) { r = Object.assign({}, r); delete r['결의번호']; r['날짜'] = todayStr(); r['발의일'] = todayStr(); r['결재일'] = ''; r['등기일'] = ''; }
   const isEdit = !!no;
   const kind = r['결의구분'] || presetKind || '지출';
+  const curProp = r['품의번호'] || presetProp;
   const 품의Opts = RES.품의.map(p =>
-    `<option value="${esc(p['품의번호'])}" ${p['품의번호'] === (r['품의번호'] || presetProp) ? 'selected' : ''}>${esc(p['품의번호'])} ${esc(p['사업명'])} (남은 ${won(p['남은금액'])})</option>`
+    `<option value="${esc(p['품의번호'])}" ${p['품의번호'] === curProp ? 'selected' : ''}>${esc(p['품의번호'])} ${esc(p['사업명'])} (남은 ${won(p['남은금액'])})</option>`
   ).join('');
   const 통장Opts = RES.통장.map(b =>
     `<option value="${esc(b['통장id'])}" ${b['통장id'] === r['통장id'] ? 'selected' : ''}>${esc(accLabel(b))}</option>`
   ).join('');
-  const back = isEdit ? `showResDetail('${esc(no)}')` : 'showResList()';
+  const back = isEdit ? `showResDetail('${esc(no)}')` : from ? `showResDetail('${esc(from)}')` : 'showResList()';
   let cfg = {}; try { cfg = await printCfg(); } catch (e) {}
 
   vw(VT).innerHTML = `
-    <h2>${isEdit ? '결의 수정 ' + esc(no) : '결의 작성'}</h2>${deptNote('결의')}
+    <h2>${isEdit ? '결의 수정 ' + esc(no) : from ? '결의 작성 <span class="hint">(' + esc(from) + ' 복사)</span>' : '결의 작성'}</h2>${deptNote('결의')}
     <input type="hidden" id="r_no" value="${esc(no || '')}">
+    <div class="g3"><div>
     <label>결의 구분</label>
     <select id="r_kind" onchange="toggleKind()" ${isEdit ? 'disabled' : ''}>
       <option value="지출" ${kind === '지출' ? 'selected' : ''}>지출결의</option>
       <option value="수입" ${kind === '수입' ? 'selected' : ''}>수입결의</option>
-    </select>
+    </select></div><div>
     <div id="r_expBox">
-      <label>품의 선택 (내용을 가져옵니다)</label>
-      <select id="r_proposal" onchange="pickProp()"><option value="">선택하세요</option>${품의Opts}</select>
+      <label>품의 선택 <span class="hint">고르면 내역이 아래로 들어와요</span></label>
+      <select id="r_proposal" onchange="pickProp(true)"><option value="">선택하세요</option>${품의Opts}</select>
     </div>
     <div id="r_incBox">
       ${itemPicker('r_item', '세입', r['예산항목'], 'pickIncItem()')}
@@ -542,34 +632,53 @@ async function showResForm(no, presetKind, presetProp) { const VT = vtok();
       <label>자금원천</label>
       <select id="r_src" onchange="resBudgetInfo()"><option value="">선택하세요</option>${optHtml(RES.자금원천, r['자금원천코드'])}</select>
       </div>
-    </div>
-    <div id="r_binfo"></div>
-    <label>날짜</label>
-    <input type="date" id="r_date" value="${esc(r['날짜'] || todayStr())}">
-    <div style="color:#777;font-size:13px;margin-top:4px">회계연도(${esc(OPTS.year)})와 다른 해의 날짜(예: 전년도 12월)도 입력할 수 있습니다.</div>
+    </div></div><div>
     <label>통장</label>
-    <select id="r_acc"><option value="">선택하세요</option>${통장Opts}</select>
-    <label>적요 (내용)</label>
-    <input id="r_memo" value="${esc(r['적요'] || '')}">
-    <label>금액 (원)</label>
-    <input type="number" id="r_amt" min="1" value="${esc(r['금액'] || '')}">
-    <label>거래처</label>
-    <input id="r_vendor" value="${esc(r['거래처'] || '')}">
+    <select id="r_acc"><option value="">선택하세요</option>${통장Opts}</select></div></div>
+    <div id="r_binfo"></div>
+    <div class="g4">
+      <div><label>발의일</label><input type="date" id="r_bal" value="${esc(r['발의일'] || (isEdit ? '' : todayStr()))}"></div>
+      <div><label>결재일 <span class="hint">비우면 저장일</span></label><input type="date" id="r_gj" value="${esc(r['결재일'] || '')}"></div>
+      <div><label>출납일 <span class="hint">번호·출납부 기준</span></label><input type="date" id="r_date" value="${esc(r['날짜'] || todayStr())}"></div>
+      <div><label>등기일</label><input type="date" id="r_dg" value="${esc(r['등기일'] || '')}"></div>
+    </div>
+    <div style="color:#777;font-size:13px;margin-top:4px">회계연도(${esc(OPTS.year)})와 다른 해의 날짜(예: 전년도 12월)도 입력할 수 있습니다.</div>
+    ${lnEditor('r_ln', 'r', lnOf(r))}
+    <label>비고</label>
+    <textarea id="r_note" rows="5" placeholder="예: 총 지급액, 원천세, 실지급액&#10;붙임: 1. 이체확인증 2. 품의서">${esc(r['비고'] || '')}</textarea>
     ${signEditor(r['결재란'] || apDefault() || cfg['결재란'], !r['결재란'])}
     <div class="actions">
       <button onclick="saveRes()">저장</button>
       <button class="sub" onclick="${back}">돌아가기</button>
     </div>`;
-  toggleKind(); pickIncItem(true);
-  if (!isEdit && presetProp) pickProp();
+  lnNum('r_ln'); toggleKind(); pickIncItem(true);
+  if (!isEdit && !from && presetProp) pickProp(true);
+  if (!$('r_acc').value) accAuto();
 }
-// 품의를 고르면 적요·금액·거래처를 가져옴 (금액이 다르면 고쳐서 저장)
-function pickProp() {
+/* 12-10 통장 자동 선택: 통장이 1개면 그것, 아니면 같은 자금원천으로 지난번에 쓴 통장 (없으면 지난번 통장). 바꿀 수 있음 */
+function accKey() { return 'acctLastAcc:' + (ME && ME.chapter_id || '') + ':' + (CUR_DEPT || ''); }
+function accAuto() {
+  const sel = $('r_acc'); if (!sel || !RES || !RES.통장) return;
+  const ids = RES.통장.map(b => b['통장id']);
+  if (ids.length === 1) { sel.value = ids[0]; return; }
+  let m = {}; try { m = JSON.parse(localStorage.getItem(accKey()) || '{}'); } catch (e) {}
+  const v = m[resSrc() || ''] || m._last;
+  if (v && ids.includes(v)) sel.value = v;
+}
+function accRemember(src, id) {
+  try { const m = JSON.parse(localStorage.getItem(accKey()) || '{}'); m._last = id; if (src) m[src] = id; localStorage.setItem(accKey(), JSON.stringify(m)); } catch (e) {}
+}
+// 품의를 고르면 품의 내역(줄)·근거를 가져옴 (금액이 다르면 고쳐서 저장)
+function pickProp(fill) {
   const p = (RES.품의 || []).find(x => x['품의번호'] === $('r_proposal').value);
-  if (p && !$('r_no').value) {
-    $('r_memo').value = p['적요'] || p['사업명'] || '';   // 품의 적요 → 결의 적요 (비우면 사업명)
-    $('r_amt').value = p['남은금액'] > 0 ? p['남은금액'] : p['금액'];
-    $('r_vendor').value = p['거래처'] || '';
+  if (fill && p && !$('r_no').value) {
+    let lines = lnOf(p);
+    if (lines.length === 1 && p['남은금액'] > 0 && p['남은금액'] < p['금액']) lines[0]['금액'] = p['남은금액'];   // 일부 집행한 품의는 남은 금액으로
+    const box = $('r_ln'); box.innerHTML = (lines.length ? lines : [{}]).map(x => lnRow('r', x)).join(''); lnNum('r_ln');
+    const basis = [p['산출근거'] || '', p['첨부목록'] ? '첨부: ' + p['첨부목록'] : ''].filter(Boolean).join('\n');
+    if (!$('r_note').value.trim() && basis) $('r_note').value = basis;
+    if (p['작성일'] && $('r_bal')) $('r_bal').value = p['작성일'];
+    accAuto();
   }
   resBudgetInfo();
 }
@@ -597,14 +706,18 @@ async function resBudgetInfo() {
 
 async function saveRes() {
   const kind = $('r_kind').value;
+  const lines = lnGet('r_ln').map(x => ({ 적요: x.적요, 금액: x.금액, 거래처: x.거래처 })), total = lines.reduce((a, x) => a + x.금액, 0);
+  if (!lines.length) { msg('내역(적요·금액)을 한 줄 이상 입력하세요.', 'err'); return; }
   const data = {
     결의번호: $('r_no').value,
     결의구분: kind,
     날짜: $('r_date').value,
+    발의일: $('r_bal').value,
+    결재일: $('r_gj').value,
+    등기일: $('r_dg').value,
     통장id: $('r_acc').value,
-    적요: $('r_memo').value,
-    금액: $('r_amt').value,
-    거래처: $('r_vendor').value.trim(),
+    줄: lines,
+    비고: $('r_note').value.trim(),
     품의번호: kind === '지출' ? $('r_proposal').value : '',
     예산항목: kind === '수입' && $('r_item') ? $('r_item').value : '',
     목코드: kind === '수입' ? $('r_mok').value : '',
@@ -612,11 +725,12 @@ async function saveRes() {
   };
   if (!data.결의번호) delete data.결의번호;
   const pItem = kind === '지출' ? ((RES.품의 || []).find(x => x['품의번호'] === data.품의번호) || {})['예산항목'] : null;
-  if (pItem && !(await itemWarnOk(pItem, data.금액, '결의', data.결의번호))) return;
-  if (!data.예산항목 && !(await warnOk({ 문서: '결의', 문서번호: data.결의번호 || '', 결의구분: kind, 품의번호: data.품의번호, 자금원천코드: data.자금원천코드, 통장id: data.통장id, 금액: data.금액 }))) return;
+  if (pItem && !(await itemWarnOk(pItem, total, '결의', data.결의번호))) return;
+  if (!data.예산항목 && !(await warnOk({ 문서: '결의', 문서번호: data.결의번호 || '', 결의구분: kind, 품의번호: data.품의번호, 자금원천코드: data.자금원천코드, 통장id: data.통장id, 금액: total }))) return;
   try {
     const src = resSrc();
     const no = await api('saveResolution', data);
+    accRemember(src, data.통장id);
     await saveSign2('결의', no);
     await showResDetail(no);
     msg('저장되었습니다. 결의번호: ' + no + ' — 출납부·잔고·예산에 바로 반영되었습니다. 인쇄해서 수기로 결재받으세요.', 'ok');
@@ -850,11 +964,13 @@ function itemLine(id) {
 function pickItem(first) {
   const sel = $('f_item'), id = sel ? sel.value : '';
   $('f_oldbox').style.display = id ? 'none' : '';
+  if ($('f_hinfo')) $('f_hinfo').innerHTML = '';
   if (!id) { propBudgetInfo(); return; }
   const x = BP.find(y => String(y.id) === id);
   if (!first && x && !$('f_name').value.trim()) $('f_name').value = x['사업'];
   const bz = x && BZL.find(b => String(b.id) === String(x.biz_id));   // 사업 기간 자동 (처음 열 때는 비어 있을 때만)
   if (bz && (!first || !$('f_start').value)) { if (bz['시작일']) $('f_start').value = bz['시작일']; if (bz['종료일']) $('f_end').value = bz['종료일']; }
+  if (x && $('f_hinfo')) $('f_hinfo').innerHTML = hdrInfo(x['회계'] || (bz && bz['회계']) || '', x['경로'], x['자금원천코드'] || (bz && bz['자금원천코드']));
   $('f_binfo').innerHTML = itemLine(id);
 }
 function pickIncItem() {
@@ -875,6 +991,7 @@ function bizForm(b) {
   return `<div class="card" style="cursor:default" id="bizForm">
     <b>${b.id ? '사업 정보 고치기' : '사업 만들기'}</b>
     <label>사업 이름</label><input id="bz_name" value="${esc(b['이름'] || '')}" placeholder="예: 2026 수어교실 운영 지원사업">
+    <label>회계 이름 <span class="hint">품의서·결의서 위쪽 '2026년 ( ) 회계'에 들어가요</span></label><input id="bz_hg" value="${esc(b['회계'] || '')}" placeholder="예: 교육원, 수어관련시설">
     <label>재원 (자금원천)</label><select id="bz_src"><option value="">선택하세요</option>${optHtml(OPTS['자금원천'], b['자금원천코드'])}</select>
     <div style="color:#777;font-size:13px;margin-top:4px">재원 목록은 설정 → 자금원천에서 추가합니다. 출납부·통장 잔고는 재원 기준으로 쌓여요.</div>
     <div style="display:flex;gap:8px"><div style="flex:1"><label>시작일</label><input type="date" id="bz_d1" value="${esc(b['시작일'] || '')}"></div><div style="flex:1"><label>종료일</label><input type="date" id="bz_d2" value="${esc(b['종료일'] || '')}"></div></div>
@@ -900,7 +1017,7 @@ async function showBudgetEdit() { const VT = vtok();
 }
 function newBiz() { $('bizFormBox').innerHTML = bizForm({}); }
 async function saveBiz(id) {
-  const d = { 이름: $('bz_name').value.trim(), 자금원천코드: $('bz_src').value, 시작일: $('bz_d1').value, 종료일: $('bz_d2').value, 메모: $('bz_memo').value.trim(), 회계연도: OPTS.year };
+  const d = { 이름: $('bz_name').value.trim(), 회계: $('bz_hg').value.trim(), 자금원천코드: $('bz_src').value, 시작일: $('bz_d1').value, 종료일: $('bz_d2').value, 메모: $('bz_memo').value.trim(), 회계연도: OPTS.year };
   if (id) { d.id = id; d.사용 = $('bz_use').checked; }
   try { const nid = await api('bizSave', d); await refreshOpts(); await openBiz(nid); msg('사업을 저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); }
 }
@@ -1198,39 +1315,90 @@ function hangulWon(n) {
   while (n > 0) { const c = n % 10000; if (c) { let s = ''; String(c).split('').reverse().forEach((ch, j) => { const v = +ch; if (v) s = d[v] + u[j] + s; }); out = s + b[i] + out; } n = Math.floor(n / 10000); i++; }
   return '금 ' + out + '원정';
 }
-function doPrint(html) { $('printArea').innerHTML = html; setTimeout(() => window.print(), 50); }
+/* 12-10 인쇄: 화면 안 인쇄 대신 새 창으로 열어 인쇄 — 통합시스템 안(액자 화면)에서는 휴대폰 인쇄가 안 돼서. PC·휴대폰 같은 방식.
+   새 창 오른쪽 아래 [돌아가기][인쇄] 단추 (종이에는 안 찍힘). 아이폰은 인쇄 화면에서 AirPrint·PDF 저장 */
+function pwOpen() {   // 누르는 순간 창부터 열어 둠 (자료를 불러온 뒤 열면 휴대폰이 팝업으로 막음)
+  const w = window.open('', '_blank', 'width=900,height=1000');
+  if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return null; }
+  try { w.document.write('<p style="font-family:sans-serif;padding:20px">불러오는 중…</p>'); } catch (e) {}
+  return w;
+}
+function pwWrite(w, title, body, css) {
+  if (!w || w.closed) return;
+  const pageCss = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+  const bar = '<div id="pbar"><button type="button" class="b" onclick="pbBack()">← 돌아가기</button><button type="button" onclick="window.print()">🖨️ 인쇄</button></div>';
+  const barCss = '#pbar{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));right:12px;z-index:99999;display:flex!important;gap:6px;font-family:"Malgun Gothic",sans-serif}#pbar button{display:inline-block!important;font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;min-height:0;margin:0;width:auto}#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media screen{html{padding-bottom:80px}}@media print{#pbar{display:none!important}}';
+  const js = 'function pbBack(){try{window.close()}catch(e){}setTimeout(function(){location.href="' + location.origin + '/"},300)}var _pp=0;function _ap(){if(_pp++)return;window.print()}window.addEventListener("load",function(){setTimeout(_ap,400)});setTimeout(_ap,2000);';
+  w.document.open();
+  w.document.write('<html><head><meta charset="UTF-8"><title>' + String(title || '').replace(/[<>&"]/g, '') + '</title><style>' + pageCss + '\n' + (css || '') + barCss + '</style></head><body>' + body + bar + '<script>' + js + '<\/script></body></html>');
+  w.document.close();
+}
+function doPrint(html, w, title) {
+  w = w || pwOpen(); if (!w) return;
+  pwWrite(w, title || '인쇄', '<div id="printArea">' + html + '</div>',
+    '#printArea{display:block!important;background:#fff;color:#000}body{background:#fff!important;margin:0;padding:0}@media screen{body{width:180mm;margin:6mm auto!important}}');
+}
+function korWon(n) { return hangulWon(n).replace(/^금 /, '금').replace(/원정$/, '원'); }
+function kDate(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[1]}년 ${+m[2]}월 ${+m[3]}일` : ''; }
+// 양식 위 제목 + 결재칸 (협조가 있으면 협조칸도)
+function fxHead(title, cfg, own) {
+  const all = String(own || cfg['결재란'] || '').split(',').map(x => x.trim()).filter(Boolean);
+  const co = all.filter(x => /\(협조\)\s*$/.test(x)).map(x => x.replace(/\(협조\)\s*$/, '').trim()), t = all.filter(x => !/\(협조\)\s*$/.test(x));
+  const jg = x => { const m = String(x).match(/^(.*?)\s*\((전결|대결)\)\s*$/); return m ? { t: m[1], g: m[2] } : { t: x, g: '' }; };
+  const grp = (h, arr) => arr.length ? { h: `<td class="gv" rowspan="2">${h.split('').join('<br>')}</td>` + arr.map(x => `<td class="slot-h">${esc(jg(x).t)}</td>`).join(''), b: arr.map(x => `<td class="slot">${esc(jg(x).g)}</td>`).join(''), n: arr.length } : { h: '', b: '', n: 0 };
+  const a = grp('협조', co), b = grp('결재', t.length ? t : ['담당', '', '', '']);
+  const n = a.n + b.n + (a.n ? 1 : 0) + 1, w = Math.min(62, n * 9);
+  return `<table style="border:0"><colgroup><col style="width:${100 - w}%">${Array.from({ length: n }, () => '<col>').join('')}</colgroup>
+    <tr><td class="ttl" rowspan="2">${title}</td>${a.h}${b.h}</tr><tr>${a.b}${b.b}</tr></table>`;
+}
 async function printProp(no) {
+  const w = pwOpen(); if (!w) return;
   try {
     const [p, cfg] = await Promise.all([api('getProposal', no), printCfg()]);
-    const R = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
-    doPrint(`<div class="pdoc"><h1>품 의 서</h1>${signTable(cfg, p['결재란'])}
-      <div class="meta"><span>품의번호: ${esc(p['품의번호'])}</span><span>작성일: ${esc(p['작성일'])}</span></div>
-      <table>${R('사 업 명', esc(p['사업명']))}${p['적요'] ? R('적 요', esc(p['적요'])) : ''}${R('사업기간', esc(p['사업시작일']) + ' ~ ' + esc(p['사업종료일']))}
-      ${R('목(계정과목)', esc(nameOf('목', p['목코드'])))}${R('자금원천(재원)', esc(nameOf('자금원천', p['자금원천코드'])))}
-      ${R('금 액', `<b>${won(p['금액'])}</b> (${hangulWon(p['금액'])})`)}${R('거 래 처', esc(p['거래처']))}
-      ${R('산출근거', `<div style="white-space:pre-wrap;min-height:40mm">${esc(p['산출근거'] || '')}</div>`)}
-      ${R('첨부목록', `<div style="white-space:pre-wrap">${esc(p['첨부목록'] || '')}</div>`)}
-      ${R('작 성 자', esc(who(p['작성자'])))}</table>
-      <p style="margin-top:8mm;text-align:center">위와 같이 품의하오니 결재하여 주시기 바랍니다.</p>
-      <div class="foot">${esc(cfg.org_name || fullOrg(cfg.chapter_name))}</div></div>`);
-  } catch (e) { msg(e.message, 'err'); }
+    const k = kwan(p['과목경로'], nameOf('목', p['목코드'])), L = lnOf(p), n = Math.max(8, L.length);
+    const basis = [p['산출근거'] || '', p['첨부목록'] ? '첨부: ' + p['첨부목록'] : ''].filter(Boolean).join('\n');
+    const rows = Array.from({ length: n }, (_, i) => { const x = L[i] || {};
+      return `<tr class="ln"><td>${i + 1}</td><td class="l">${esc(x['적요'] || '')}</td><td class="r">${x['금액'] ? Number(x['금액']).toLocaleString('ko-KR') : ''}</td><td>${esc(x['거래처'] || '')}</td><td>${esc(x['지출방법'] || '')}</td></tr>`; }).join('');
+    doPrint(`<div class="fx">${fxHead('품의서', cfg, p['결재란'])}
+      <table><tr><td class="hg" style="height:8mm">${esc(p['회계연도'])}년 ( &nbsp; ${esc(p['회계'] || '')} &nbsp; ) 회계</td></tr></table>
+      <table><colgroup><col style="width:9%"><col style="width:39%"><col style="width:20%"><col style="width:32%"></colgroup>
+        <tr><th colspan="2">세 출 과 목</th><th>세부사업명</th><td>${esc(p['사업명'])}</td></tr>
+        <tr><th>관</th><td>${esc(k.관)}</td><th>작 성 일</th><td>${kDate(p['작성일'])}</td></tr>
+        <tr><th>항</th><td>${esc(k.항)}</td><th>사업담당자</th><td>${esc(p['사업담당자'] || who(p['작성자']))}</td></tr>
+        <tr><th>목</th><td>${esc(k.목)}</td><th>자금원천</th><td>${esc(nameOnly('자금원천', p['자금원천코드']))}</td></tr></table>
+      <table><colgroup><col style="width:7%"><col style="width:34%"><col style="width:15%"><col style="width:22%"><col style="width:22%"></colgroup>
+        <tr><th style="height:8mm">No.</th><th class="l">적요</th><th>금액</th><th>거래처</th><th>지출방법</th></tr>${rows}</table>
+      <table><colgroup><col style="width:12%"><col></colgroup>
+        <tr><th style="height:9mm">금액</th><td><b>금${Number(p['금액']).toLocaleString('ko-KR')}원 (${korWon(p['금액'])})</b></td></tr>
+        <tr><th>근거<br>및<br>첨부목록</th><td class="big" style="height:${Math.max(40, 112 - (n - 8) * 7.4)}mm">${esc(basis)}</td></tr></table>
+      </div>`, w, '품의서 ' + no);
+  } catch (e) { try { w.close(); } catch (x) {} msg(e.message, 'err'); }
 }
 async function printRes(no) {
+  const w = pwOpen(); if (!w) return;
   try {
     await loadRes();
     const [r, cfg] = await Promise.all([api('getResolution', no), printCfg()]);
-    const R = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
-    const title = r['결의구분'] === '수입' ? '수 입 결 의 서' : '지 출 결 의 서';
-    doPrint(`<div class="pdoc"><h1>${title}</h1>${signTable(cfg, r['결재란'])}
-      <div class="meta"><span>결의번호: ${esc(r['결의번호'])}</span><span>회계연도: ${esc(r['회계연도'])}</span></div>
-      <table>${R('결의일자', esc(r['날짜']))}${r['결의구분'] === '지출' ? R('관련 품의', esc(r['품의번호'] || '')) : ''}
-      ${R('목(계정과목)', esc(nameOf('목', r['목코드'])))}${R('자금원천(재원)', esc(nameOf('자금원천', r['자금원천코드'])))}
-      ${R('통 장', esc(accName(r['통장id'])))}${R('적 요', `<div style="white-space:pre-wrap;min-height:25mm">${esc(r['적요'])}</div>`)}
-      ${R('금 액', `<b>${won(r['금액'])}</b> (${hangulWon(r['금액'])})`)}${R(r['결의구분'] === '수입' ? '납 부 자' : '거 래 처', esc(r['거래처']))}
-      ${R('작 성 자', esc(who(r['작성자'])))}</table>
-      <p style="margin-top:8mm;text-align:center">위와 같이 ${r['결의구분'] === '수입' ? '수입' : '지출'}을 결의합니다.</p>
-      <div class="foot">${esc(cfg.org_name || fullOrg(cfg.chapter_name))}</div></div>`);
-  } catch (e) { msg(e.message, 'err'); }
+    const inc = r['결의구분'] === '수입';
+    const k = kwan(r['과목경로'], nameOf('목', r['목코드'])), L = lnOf(r), n = Math.max(8, L.length), src = nameOnly('자금원천', r['자금원천코드']);
+    const rows = Array.from({ length: n }, (_, i) => { const x = L[i];
+      return `<tr class="ln"><td>${i + 1}</td><td class="l">${x ? esc(x['적요'] || '') : ''}</td><td class="r">${x && x['금액'] ? Number(x['금액']).toLocaleString('ko-KR') : ''}</td><td>${x ? esc(x['거래처'] || '') : ''}</td><td>${x ? esc(src) : ''}</td></tr>`; }).join('');
+    const auth = who(r['품의작성자'] || r['작성자']);   // 지출권: 품의서를 쓴 사람 (품의 없으면 결의 작성자)
+    doPrint(`<div class="fx">${fxHead(inc ? '수입결의서' : '지출결의서', cfg, r['결재란'])}
+      <table><colgroup><col style="width:15%"><col style="width:27%"><col></colgroup>
+        <tr><th style="height:8mm">결의서 번호</th><td>${esc(r['결의번호'])}</td><td class="hg">${esc(r['회계연도'])}년 ( &nbsp; ${esc(r['회계'] || '')} &nbsp; ) 회계</td></tr></table>
+      <table><colgroup><col style="width:7%"><col style="width:26%"><col style="width:13%"><col style="width:22%"><col style="width:11%"><col style="width:21%"></colgroup>
+        <tr><th colspan="2">${inc ? '세 입 과 목' : '세 출 과 목'}</th><th>지 출 권</th><td>${esc(auth)}</td><th>발의</th><td>${kDate(r['발의일'])}</td></tr>
+        <tr><th>관</th><td>${esc(k.관)}</td><th>사 업 명</th><td>${esc(r['품의사업명'] || r['사업'] || '')}</td><th>결재</th><td>${kDate(r['결재일'])}</td></tr>
+        <tr><th>항</th><td>${esc(k.항)}</td><th>작 성 자</th><td>${esc(who(r['작성자']))}</td><th>출납</th><td>${kDate(r['날짜'])}</td></tr>
+        <tr><th>목</th><td>${esc(k.목)}</td><th>자금원천</th><td>${esc(src)}</td><th>등기</th><td>${kDate(r['등기일'])}</td></tr></table>
+      <table><colgroup><col style="width:7%"><col style="width:43%"><col style="width:13%"><col style="width:16%"><col style="width:21%"></colgroup>
+        <tr><th style="height:8mm">No.</th><th class="l">적 요</th><th>금액</th><th>${inc ? '납부자' : '거래처'}</th><th>자금원천</th></tr>${rows}</table>
+      <table><colgroup><col style="width:12%"><col></colgroup>
+        <tr><th style="height:9mm">금액</th><td><b>금 ${Number(r['금액']).toLocaleString('ko-KR')} (${korWon(r['금액'])})</b></td></tr>
+        <tr><th>비고</th><td class="big" style="height:${Math.max(40, 112 - (n - 8) * 7.4)}mm">${esc(r['비고'] || '')}</td></tr></table>
+      </div>`, w, (inc ? '수입결의서 ' : '지출결의서 ') + no);
+  } catch (e) { try { w.close(); } catch (x) {} msg(e.message, 'err'); }
 }
 
 async function setYear() { try { await api('setYear', $('st_year').value); OPTS = await api('getFormOptions'); ME = OPTS.user; $('who').textContent = `${ME.chapter_name} · ${ME.name || ME.email} · ${OPTS.year}회계연도`; await showSettings(); msg('회계연도를 바꿨습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }

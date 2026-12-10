@@ -2313,7 +2313,7 @@
 <div id="print-view"><div class="print-doc" id="print-doc"></div></div>
 
 <script>
-/* 인쇄 창(휴가·출장·시간외 신청서 등) 위에 [인쇄] [돌아가기] 단추를 붙임 — 휴대폰에서 인쇄 후 시스템으로 못 돌아오던 문제
+/* 인쇄 창(휴가·출장·시간외 신청서 등) 오른쪽 아래에 [인쇄] [돌아가기] 단추를 붙임 (12-10: 위에 있으면 결재칸을 가려서 아래로) — 휴대폰에서 인쇄 후 시스템으로 못 돌아오던 문제
    단추는 종이에는 찍히지 않음. 돌아가기: 창 닫기 → 안 닫히면(일부 휴대폰) 시스템 주소로 이동 */
 (function () {
   var _open = window.open;
@@ -2326,7 +2326,8 @@
       if (d && d.body && d.body.childNodes.length) {
         if (d.getElementById('pbar')) return;
         var st = d.createElement('style');
-        st.textContent = '#pbar{position:fixed;top:8px;right:8px;z-index:99999;display:flex;gap:6px;font-family:"Malgun Gothic",sans-serif}'
+        st.textContent = '#pbar{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));right:12px;z-index:99999;display:flex;gap:6px;font-family:"Malgun Gothic",sans-serif}'
+          + '@media screen{html{padding-bottom:80px}}'
           + '#pbar button{font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}'
           + '#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media print{#pbar{display:none!important}}';
         (d.head || d.body).appendChild(st);
@@ -3563,7 +3564,9 @@ function renderPreview() {
   } else { alertEl.className='alert alert-warn no-print'; alertEl.innerHTML='⚠️ 입력된 차시가 없습니다. 먼저 데이터를 불러오세요.'; printBtn.disabled=true; }
   const cfg=getDeptConfig(lineDeptFor(reportData.name, reportData.dept, '시수'));   // 본인 시수면 고른 결재라인
   const dateStr=getWriteDateStr();
-  document.getElementById('preview-area').innerHTML=buildDocHTML(cfg,dateStr,false);
+  // 12-10: 미리보기도 인쇄 모양(A4) 그대로 → 화면 폭에 맞춰 줄여서 보여 줌
+  document.getElementById('preview-area').innerHTML='<div id="pv-box" style="overflow:hidden"><div id="pv-page" style="width:190mm;transform-origin:0 0">'+buildDocHTML(cfg,dateStr,true)+'</div></div>';
+  pvFit();
   document.getElementById('print-doc').innerHTML=buildDocHTML(cfg,dateStr,true);
 }
 function buildDocHTML(cfg, dateStr, forPrint) {
@@ -3579,9 +3582,9 @@ function buildDocHTML(cfg, dateStr, forPrint) {
       <div style="font-size:${fsTitle};font-weight:800;letter-spacing:0.12em;white-space:nowrap;padding-left:${forPrint?'4mm':'6px'}">${title}</div></div>
       <table style="border-collapse:collapse;font-size:${forPrint?'10pt':'0.78rem'}"><tr>
         <td rowspan="2" style="${B}padding:2px 5px;text-align:center;vertical-align:middle;width:9mm;line-height:2.2">결<br>재</td>
-        ${cfg.approvers.map(a=>`<td style="${B}padding:3px 10px;text-align:center;min-width:22mm;">${esc(a)}</td>`).join('')}
+        ${cfg.approvers.map(a=>`<td style="${B}padding:3px 10px;text-align:center;min-width:22mm;">${esc(apRole(a).t)}</td>`).join('')}
       </tr><tr>
-        ${cfg.approvers.map(()=>`<td style="${B}height:${stampH};min-width:22mm"></td>`).join('')}
+        ${cfg.approvers.map(a=>`<td style="${B}height:${stampH};min-width:22mm;vertical-align:top;font-size:${forPrint?'7pt':'0.6rem'};color:#333">${esc(apRole(a).g)}</td>`).join('')}
       </tr></table>
     </div>
     <table style="width:100%;border-collapse:collapse;font-size:${fs};table-layout:fixed">
@@ -3607,11 +3610,28 @@ function buildDocHTML(cfg, dateStr, forPrint) {
     <div style="text-align:right;margin-top:${forPrint?'6mm':'10px'};font-size:${forPrint?'16pt':'1rem'};font-weight:800;letter-spacing:0.05em;">${esc(cfg.addressee)}</div>
   </div>`;
 }
+function pvFit(){
+  var a=document.getElementById('preview-area'), b=document.getElementById('pv-box'), pg=document.getElementById('pv-page');
+  if(!a||!b||!pg||!a.clientWidth) return;
+  var cs=getComputedStyle(a), w=a.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  var sc=Math.min(1, w/pg.offsetWidth); pg.style.transform='scale('+sc+')'; b.style.height=Math.ceil(pg.offsetHeight*sc)+'px';
+}
+window.addEventListener('resize', pvFit);
+if (window.ResizeObserver) { (function(){ var ro=new ResizeObserver(function(){ pvFit(); }); var t=setInterval(function(){ var a=document.getElementById('preview-area'); if(a){ ro.observe(a); clearInterval(t); } },300); })(); }
+// 12-10: 화면 안 인쇄(window.print) 대신 새 창으로 인쇄 — 통합시스템 안(액자 화면)에서는 휴대폰 인쇄가 안 돼서. PC·휴대폰 같은 방식
+function attPrintWin(title, body, css){
+  var w=window.open('', '_blank', 'width=850,height=1000');
+  if(!w){ alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
+  w.document.write('<html><head><meta charset="UTF-8"><title>'+esc(title)+'</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{margin:0;background:#fff;color:#000;font-family:"맑은 고딕","Malgun Gothic","Noto Sans KR",sans-serif}@media screen{body{width:190mm;margin:6mm auto}}'+(css||'')+'</style></head><body>'+body+'</body></html>');
+  w.document.close(); w.focus();
+  setTimeout(function(){ w.print(); }, 600);
+}
 function doPrint(){
   var filled=(reportData.rows||[]).filter(function(r){ return r.month&&r.day; }).length;
   var yearEnd=new Date().getMonth()===11 || Number(reportData.year)<new Date().getFullYear();
   if (filled<8 && !yearEnd && !confirm('아직 '+filled+'차시예요 (8차시 미만).\n퇴사 등으로 정산하는 경우에만 인쇄하세요.\n인쇄할까요?')) return;
-  window.print();
+  var cfg=getDeptConfig(lineDeptFor(reportData.name, reportData.dept, '시수'));
+  attPrintWin(/^병가-/.test(reportData.docNo||'')?'병가(시간) 사용 보고서':'시수제 사용 보고서', buildDocHTML(cfg,getWriteDateStr(),true));
 }
 
 // ===== 대체시수 발생 인쇄 =====
@@ -3676,17 +3696,7 @@ function printAltOcc() {
     '</div>';
   }).join('');
 
-  var wrap = document.getElementById('alt-print-wrap');
-  wrap.innerHTML = html;
-  // 현재 뷰 숨기고 인쇄
-  document.getElementById('app-layout').style.display='none';
-  wrap.style.display='block';
-  setTimeout(function(){
-    window.print();
-    wrap.style.display='none';
-    wrap.innerHTML='';
-    document.getElementById('app-layout').style.display='flex';
-  }, 300);
+  attPrintWin('대체시수 발생 신청서', html, ALT_PT_PRINT_CSS());
 }
 
 // ===== 대체시수 사용 인쇄 =====
@@ -3759,6 +3769,7 @@ function altUseHTML() {
   }).join('');
   return html;
 }
+function ALT_PT_PRINT_CSS(){ return ALT_PT_CSS + '@media print{.alt-print-page{page-break-after:always}.alt-print-page:last-child{page-break-after:auto}.alt-print-page+.alt-print-page{margin-top:0;border-top:0;padding-top:0}}'; }
 var ALT_PT_CSS = ".alt-print-page{font-family:'맑은 고딕','Malgun Gothic','Noto Sans KR',sans-serif;font-size:9.5pt;color:black;padding:0}.alt-print-page+.alt-print-page{margin-top:14mm;border-top:1px dashed #999;padding-top:8mm}.alt-pt-title{font-size:16pt;font-weight:700;text-align:center;letter-spacing:.15em;margin-bottom:4mm}.alt-pt-info{width:100%;border-collapse:collapse;margin-bottom:3mm;font-size:9pt}.alt-pt-info td{border:1px solid black;padding:3px 7px}.alt-pt-info .lb{background:#f0f0f0;font-weight:700;text-align:center;width:16mm}.alt-pt-table{width:100%;border-collapse:collapse;font-size:9pt}.alt-pt-table th{border:1px solid black;padding:4px 3px;text-align:center;background:#f0f0f0;font-weight:700;white-space:nowrap}.alt-pt-table td{border:1px solid black;padding:4px 3px;text-align:center;height:9mm;vertical-align:middle}.alt-pt-sign{margin-top:5mm;font-size:9pt;display:flex;justify-content:flex-end;gap:12mm}.alt-pt-sign-box{text-align:center}.alt-pt-sign-box .role{font-weight:700;border-bottom:1px solid black;padding-bottom:1mm;margin-bottom:8mm}.alt-pt-sign-box .name{border-bottom:1px solid black;padding:0 8mm}.alt-pt-page-info{text-align:right;font-size:8pt;color:#555;margin-bottom:2mm}";
 // 대체시수 › 사용 입력: 선임 확인된 발생을 불러와 사용 일시를 쓸 때 아래에 신청서 미리보기
 var _altPvT = 0;
@@ -3783,16 +3794,7 @@ function printAltUse() {
   if (rows.filter(anyUse).some(function(r){ return !(r.useMonth && r.useDay && r.useStart && r.useEnd); })) { alert('작성이 끝나지 않은 사용 줄이 있습니다. 월·일·시작·종료 시간을 모두 입력한 뒤 인쇄해 주세요.'); return; }
   var html = altUseHTML();
 
-  var wrap = document.getElementById('alt-print-wrap');
-  wrap.innerHTML = html;
-  document.getElementById('app-layout').style.display = 'none';
-  wrap.style.display = 'block';
-  setTimeout(function() {
-    window.print();
-    wrap.style.display = 'none';
-    wrap.innerHTML = '';
-    document.getElementById('app-layout').style.display = 'flex';
-  }, 300);
+  attPrintWin('대체시수 사용 신청서', html, ALT_PT_PRINT_CSS());
 }
 
 // ===== 내 시수 확인 탭 =====
@@ -8313,14 +8315,14 @@ function attendTableHTML(m, admin, mi) {
     + '<div class="hint" style="padding:0.5rem;">✎ = 관리자가 수정한 기록 · 공휴일은 자동 반영되지 않아 평일에 기록이 없으면 \'미기록\'으로 보일 수 있습니다.</div>';
 }
 function attendXlsxSheet(m) {   // 출퇴근 장소는 화면에만 (엑셀·시트·인쇄에는 넣지 않음)
-  var rows = [['일자', '요일', '구분', '출근', '퇴근', '사유', '휴가 구분', '시간외', '수정']];
+  var rows = [['일자', '요일', '구분', '출근', '퇴근', '사유', '휴가 구분', '시간외']];   // 12-10 수정 내용은 엑셀에 넣지 않음 (시스템 수정 이력에만)
   m.rows.forEach(function(r) {
-    rows.push([r.date, r.dow, attKind(r), r.inTime, r.outTime, attReasons(r) + (r.tripNoApply ? ' [출장 신청 없음]' : ''), [r.leave, r.comp].filter(Boolean).join(', '), attOt(r.ot), r.edited ? r.editNote : '']);
+    rows.push([r.date, r.dow, attKind(r), r.inTime, r.outTime, attReasons(r) + (r.tripNoApply ? ' [출장 신청 없음]' : ''), [r.leave, r.comp].filter(Boolean).join(', '), attOt(r.ot)]);
   });
   var s = m.summary;
   rows.push([]);
   rows.push(['[요약]', m.name + ' ' + m.ym, '평일 ' + s.weekdays + '일', '출근 ' + s.attDays + '일', '지각 ' + s.late, '조퇴 ' + s.early, '근무지밖 ' + s.outPlace, '출장 ' + s.trip + '일', '휴가 ' + fmtNum(s.leave) + '일', '대체휴무 ' + s.comp + '일', '시간외 ' + s.otCount + '건 ' + fmtNum(s.otHours) + 'h', '미기록 ' + s.missing + '일']);
-  return {name: m.name, rows: rows, widths: [12, 5, 9, 8, 8, 40, 12, 20, 16]};
+  return {name: m.name, rows: rows, widths: [12, 5, 9, 8, 8, 40, 12, 20]};
 }
 function attendXlsxAll(months) {
   var sum = [['이름', '부서', '직위', '평일수', '출근일수', '지각', '조퇴', '근무지밖·위치없음', '출장(일)', '휴가(일)', '대체휴무(일)', '미기록(일)', '시간외(건)', '시간외(h)']];
@@ -8361,14 +8363,14 @@ function printAttendMonths(months, orgName) {
       var f = function(t) { return t ? '<b>' + esc(t) + '</b>' : ''; };   // 출퇴근은 시간만
       var ad = function(a) { return '<small>' + esc(a || '') + '</small>'; };
       var rs = function(re) { return re ? '<b class="rs">' + esc(re) + '</b>' : ''; };
-      return '<tr' + (r.weekend ? ' class="wk"' : '') + '><td>' + r.day + '(' + r.dow + ')' + (r.edited ? '✎' : '') + '</td><td>' + esc(attKind(r)) + '</td><td>' + f(r.inTime) + '</td><td>' + f(r.outTime)
+      return '<tr' + (r.weekend ? ' class="wk"' : '') + '><td>' + r.day + '(' + r.dow + ')' + '</td><td>' + esc(attKind(r)) + '</td><td>' + f(r.inTime) + '</td><td>' + f(r.outTime)
         + '</td><td class="l">' + rs(attReasons(r)) + (r.tripNoApply ? ' <b>[출장 신청 없음]</b>' : '') + '</td><td>' + esc([r.leave, r.comp].filter(Boolean).join(', ')) + '</td><td>' + esc(attOt(r.ot)) + '</td></tr>';
     }).join('');
     return '<div class="pg"' + (i ? ' style="page-break-before:always"' : '') + '><h2>' + esc(m.ym.replace('-', '년 ')) + '월 근태현황</h2>'
       + '<table class="info"><tr><td class="lb">기관</td><td>' + esc(orgName || '') + '</td><td class="lb">성명</td><td>' + esc(m.name) + '</td><td class="lb">부서/직위</td><td>' + esc([m.dept, m.position].filter(Boolean).join(' / ')) + '</td><td class="lb">기준시각</td><td>' + esc(m.std.in + ' ~ ' + m.std.out) + '</td></tr></table>'
       + '<table class="t"><thead><tr><th>일</th><th>구분</th><th>출근</th><th>퇴근</th><th>사유</th><th>휴가 구분</th><th>시간외</th></tr></thead><tbody>' + rows + '</tbody></table>'
       + '<div class="sm">출근 ' + s.attDays + '일 / 평일 ' + s.weekdays + '일 · 지각 ' + s.late + ' · 조퇴 ' + s.early + ' · 근무지 밖 ' + s.outPlace + ' · 출장 ' + s.trip + '일 · 휴가 ' + fmtNum(s.leave) + '일 · 대체휴무 ' + s.comp + '일 · 시간외 ' + s.otCount + '건(' + fmtNum(s.otHours) + 'h) · 미기록 ' + s.missing + '일</div>'
-      + '<div class="nt">✎ 관리자가 수정한 기록 · 공휴일은 자동 반영되지 않아 평일에 기록이 없으면 \'미기록\'으로 표시될 수 있습니다. · 출력일 ' + localDateStr() + '</div></div>';
+      + '<div class="nt">공휴일은 자동 반영되지 않아 평일에 기록이 없으면 \'미기록\'으로 표시될 수 있습니다. · 출력일 ' + localDateStr() + '</div></div>';
   }).join('');
   w.document.write('<html><head><title>월별 근태현황</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:"맑은 고딕","Noto Sans KR",sans-serif;font-size:8pt;}h2{text-align:center;margin:0 0 3mm;font-size:14pt;letter-spacing:.1em}'
     + 'table{width:100%;border-collapse:collapse;margin-bottom:2mm}th,td{border:1px solid #444;padding:1.5px 3px;text-align:center;vertical-align:middle}th{background:#e6ecf5}td.l{text-align:left}td.lb{background:#f0f0f0;font-weight:700;width:14mm}tr.wk td{background:#f3f3f3}small{color:#555}b.rs{color:#000}thead{display:table-header-group}tr{page-break-inside:avoid}table.t th:nth-child(1){width:12mm}table.t th:nth-child(2){width:15mm}table.t th:nth-child(3),table.t th:nth-child(4){width:13mm}table.t th:nth-child(6){width:24mm}table.t th:nth-child(7){width:32mm}.sm{margin-top:2mm;font-weight:700}.nt{margin-top:1mm;color:#555;font-size:7pt}</style></head><body>' + pages + '</body></html>');

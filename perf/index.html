@@ -110,6 +110,30 @@ async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args || 
 function flash(text, tone) { $('flash').innerHTML = text ? `<div class="note ${tone || 'ok'}">${esc(text)}</div>` : ''; if (text) window.scrollTo({ top: 0, behavior: 'smooth' }); }
 function head(title, desc, btns) { return `<div class="head"><div><h2>${esc(title)}</h2>${desc ? `<p class="desc">${desc}</p>` : ''}</div><div class="noprint">${btns || ''}</div></div>`; }
 function view(html) { $('view').innerHTML = html; }
+/* 12-10 인쇄: 화면 안 인쇄 대신 새 창으로 열어 인쇄 — 통합시스템 안(액자 화면)에서는 휴대폰 인쇄가 안 돼서. PC·휴대폰 같은 방식.
+   새 창 오른쪽 아래 [돌아가기][인쇄] 단추 (종이에는 안 찍힘). 아이폰은 인쇄 화면에서 AirPrint·PDF 저장 */
+function pwOpen() {   // 누르는 순간 창부터 열어 둠 (자료를 불러온 뒤 열면 휴대폰이 팝업으로 막음)
+  const w = window.open('', '_blank', 'width=900,height=1000');
+  if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return null; }
+  try { w.document.write('<p style="font-family:sans-serif;padding:20px">불러오는 중…</p>'); } catch (e) {}
+  return w;
+}
+function pwWrite(w, title, body, css) {
+  if (!w || w.closed) return;
+  const pageCss = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+  const bar = '<div id="pbar"><button type="button" class="b" onclick="pbBack()">← 돌아가기</button><button type="button" onclick="window.print()">🖨️ 인쇄</button></div>';
+  const barCss = '#pbar{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));right:12px;z-index:99999;display:flex!important;gap:6px;font-family:"Malgun Gothic",sans-serif}#pbar button{display:inline-block!important;font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;min-height:0;margin:0;width:auto}#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media screen{html{padding-bottom:80px}}@media print{#pbar{display:none!important}}';
+  const js = 'function pbBack(){try{window.close()}catch(e){}setTimeout(function(){location.href="' + location.origin + '/"},300)}var _pp=0;function _ap(){if(_pp++)return;window.print()}window.addEventListener("load",function(){setTimeout(_ap,400)});setTimeout(_ap,2000);';
+  w.document.open();
+  w.document.write('<html><head><meta charset="UTF-8"><title>' + String(title || '').replace(/[<>&"]/g, '') + '</title><style>' + pageCss + '\n' + (css || '') + barCss + '</style></head><body>' + body + bar + '<script>' + js + '<\/script></body></html>');
+  w.document.close();
+}
+function perfPrint() {   // 지금 보고 있는 화면(보고서·통계)을 새 창으로 — 고르는 칸·단추는 빼고
+  const w = pwOpen(); if (!w) return;
+  const v = document.getElementById('view'), t = (v.querySelector('h2') || {}).textContent || '사업실적';
+  pwWrite(w, t, '<main>' + v.innerHTML + '</main>',
+    'header,nav{display:none!important}main .noprint,main button,main select{display:none!important}body{background:#fff!important;margin:0}main{max-width:none!important;padding:0 8mm!important}.tablewrap{overflow:visible!important}');
+}
 // 화면 순서 지키기: 메뉴를 빨리 바꿔 누르면, 늦게 도착한 이전 화면이 지금 화면을 덮어쓰지 않게 함
 let VTK = 0; function vtok() { return ++VTK; } function vview(t, html) { if (t === VTK) view(html); }
 function loading() { view('<p class="muted">불러오는 중…</p>'); }
@@ -720,7 +744,7 @@ let RPT = null;
 function drawChapterReport(tools, d) {
   RPT = d;
   const r = d.report, st = r ? r.status : '작성 전', locked = LOCKED.includes(st), sh = locked && r.snapshot ? r.snapshot : d.live;
-  view(head('분기별 보고', '선택한 분기의 실적을 자동으로 모아 보여 줍니다. 확인 후 도협회에 제출하세요.', '<button onclick="window.print()">🖨 인쇄</button>') + tools +
+  view(head('분기별 보고', '선택한 분기의 실적을 자동으로 모아 보여 줍니다. 확인 후 도협회에 제출하세요.', '<button onclick="perfPrint()">🖨 인쇄</button>') + tools +
     `<div class="card"><b>${esc(ME.chapter_name)} · ${REP.year}년 ${Q_LABEL[REP.q]}</b> ${badge(st)} ${r && r.submitted_at ? `<span class="muted">제출일 ${dText(r.submitted_at)}</span>` : ''}</div>
     ${(st === '보완 요청' || st === '반려') && r.reviewer_note ? `<div class="note err">보완 요청 사유: ${esc(r.reviewer_note)} · 내용을 고친 뒤 다시 제출해 주세요.</div>` : ''}
     ${locked ? '<div class="note warn">제출된 보고입니다. 아래 내용은 제출 당시의 집계이며, 이 분기 실적은 잠겨 있습니다.</div>' : ''}
@@ -744,7 +768,7 @@ let BRD = [];
 function drawBoard(tools, rows) {
   BRD = rows;
   const sub = rows.filter((r) => LOCKED.includes(r.status)).length, not = rows.filter((r) => r.status === '작성 전' || r.status === '작성 중').map((r) => r.chapter_name);
-  view(head('분기별 보고 (도협회)', '지회가 제출한 분기 보고를 검토하고 승인하거나 보완을 요청합니다. 숫자는 제출 당시 집계입니다.', '<button onclick="boardCsv()">전체 지회 통합 CSV</button><button onclick="window.print()">🖨 인쇄</button>') + tools +
+  view(head('분기별 보고 (도협회)', '지회가 제출한 분기 보고를 검토하고 승인하거나 보완을 요청합니다. 숫자는 제출 당시 집계입니다.', '<button onclick="boardCsv()">전체 지회 통합 CSV</button><button onclick="perfPrint()">🖨 인쇄</button>') + tools +
     `<div class="kpis">${kpi('제출 지회', `${sub} / ${rows.length}`, `${REP.q}분기 기준`)}${kpi('미제출 지회', fmt(not.length), not.join(', ') || '모두 제출')}</div>
     <div class="tablewrap"><table><thead><tr><th>지회</th><th>상태</th><th>제출일</th><th class="n">실시 횟수</th><th class="n">연인원</th><th class="n">실인원</th><th class="noprint">관리</th></tr></thead><tbody>
     ${rows.map((r, i) => { const t = r.snapshot && r.snapshot.totals; return `<tr><td><b>${esc(r.chapter_name)}</b></td><td>${badge(r.status)}</td><td class="muted">${dText(r.submitted_at) || '-'}</td>
@@ -793,7 +817,7 @@ async function showStats() { const VT = vtok();
     const tbl = (head1, list, withPlan) => `<div class="tablewrap"><table><thead><tr><th>${head1}</th><th class="n">실시 횟수</th>${withPlan ? '<th class="n">계획</th><th class="n">달성률</th>' : ''}<th class="n">연인원</th><th class="n">실인원</th></tr></thead><tbody>
       ${list.map((p) => `<tr><td>${esc(p.name)}</td><td class="n">${fmt(p.cnt)}</td>${withPlan ? `<td class="n">${fmt(p.plan)}</td><td class="n">${p.rate === null ? '-' : p.rate + '%'}</td>` : ''}<td class="n">${fmt(p.tot)}</td><td class="n">${fmt(p.uniq)}</td></tr>`).join('') || `<tr><td colspan="${withPlan ? 6 : 4}" class="muted">자료가 없습니다.</td></tr>`}</tbody></table></div>`;
     STS.byP = byP;
-    vview(VT, head('통계 및 분석', '연도·분기·사업을 골라 실적을 봅니다. 연인원과 실인원을 구분합니다.', '<button onclick="statsCsv()">사업별 표 CSV</button><button onclick="window.print()">🖨 인쇄</button>') +
+    vview(VT, head('통계 및 분석', '연도·분기·사업을 골라 실적을 봅니다. 연인원과 실인원을 구분합니다.', '<button onclick="statsCsv()">사업별 표 CSV</button><button onclick="perfPrint()">🖨 인쇄</button>') +
       `<div class="tools noprint"><select onchange="STS.year=+this.value;STS.proj='';showStats()">${yearOpts(STS.year)}</select><select onchange="STS.q=+this.value;showStats()">${qOpts(STS.q, true)}</select>
         ${ME.can_review ? `<select onchange="STS.ch=this.value;STS.proj='';showStats()"><option value="">전체 지회</option>${ME.chapters.map((c) => `<option value="${c.id}" ${String(c.id) === STS.ch ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
         ${stDeptOn() ? dfSel("STS.proj='';showStats()") : ''}<select onchange="STS.proj=this.value;showStats()"><option value="">전체 사업</option>${projOpts.map((p) => `<option value="${p.key}" ${String(p.key) === STS.proj ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>

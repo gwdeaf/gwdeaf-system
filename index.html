@@ -1752,13 +1752,21 @@ async function ntReads(id){
     + '<div style="margin-top:6px"><b style="color:#15803d">읽음 ' + read.length + '명</b><br>' + (read.map(nm).join(', ') || '<span class="mute">없음</span>') + '</div>'
     + '</div></div>';
 }
+/* 12-10 공지 속 주소(https://… 또는 www.…)를 눌러서 새 창으로 열리게 */
+function linkify(t){
+  return esc(t).replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g, function(u){
+    var tail = (u.match(/[.,)\]!?。]+$/) || [''])[0]; u = u.slice(0, u.length - tail.length);
+    var href = /^www\./.test(u) ? 'https://' + u : u;
+    return '<a href="' + href + '" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:#2563eb;text-decoration:underline;word-break:break-all">' + u + '</a>' + tail;
+  });
+}
 function toggleNotice(i){   // 공지를 누르면 화면 가운데 팝업으로 보여 줌
   var n = NOTICES[i]; if (!n) return;
   $('modal').innerHTML = '<div class="modal ntpop"><h3>' + (n.important ? '<span class="badge b-imp">중요</span> ' : '') + esc(n.title) + '</h3>'
     + '<div class="ntmeta"><span class="badge ' + (n.all ? 'b-all' : 'b-chap') + '">' + esc(n.scope) + '</span>'
     + (n.audience && n.audience !== 'all' ? '<span class="badge b-aud">' + esc(n.audience_label) + '</span>' : '')
     + '<span>' + esc(n.author) + ' · ' + fmtDate(n.created_at) + (n.start_on || n.end_on ? ' · 게시 ' + esc(n.start_on || '') + ' ~ ' + esc(n.end_on || '') : '') + '</span></div>'
-    + '<div class="ntb">' + esc(n.body || ((n.files || []).length || POLLM[n.id] ? '' : '(내용 없음)')) + bfLinks(n.files) + '</div>'
+    + '<div class="ntb">' + linkify(n.body || ((n.files || []).length || POLLM[n.id] ? '' : '(내용 없음)')) + bfLinks(n.files) + '</div>'
     + (POLLM[n.id] ? '<div id="ntpoll" data-id="' + n.id + '"><div class="mute" style="font-size:13px">투표를 불러오는 중...</div></div>' : '')
     + (n.can_edit || (ME && (ME.role === 'admin' || ME.role === 'lead')) ? '<div id="ntread" data-id="' + n.id + '" style="margin-top:10px"></div>' : '')
     + '<div class="mfoot">' + (n.can_edit ? '<button class="btn sm" onclick="openNotice(' + i + ')">수정</button><button class="btn sm red" onclick="closeModal();delNotice(' + n.id + ')">삭제</button>' : '')
@@ -2372,7 +2380,7 @@ async function showSysNote(kind){
     return '<div class="sn' + (i > 0 ? ' more hide' : '') + '" data-i="' + i + '">' + (n.important ? '📌' : '📢')
       + ' <span class="badge b-aud">' + esc(n.audience_label) + '</span><span class="t">' + esc(n.title) + '</span><span class="d">' + fmtDate(n.created_at) + '</span>'
       + (i === 0 ? '<button class="snx" data-aud="' + aud + '" title="이번에는 숨기기">✕</button>' : '') + '</div>'
-      + '<div class="snb hide" id="snb' + i + '">' + esc(n.body || '(내용 없음)') + '</div>';
+      + '<div class="snb hide" id="snb' + i + '">' + linkify(n.body || '(내용 없음)') + '</div>';
   }).join('');
   if (list.length > 1) box.innerHTML += '<button class="snx snmore">담당 공지 ' + (list.length - 1) + '건 더 보기 ▾</button>';
   box.classList.remove('hide');

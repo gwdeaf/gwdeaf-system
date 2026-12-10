@@ -1240,10 +1240,31 @@ async function waitImages(root) {
   const imgs = [...root.querySelectorAll('img')];
   await Promise.race([Promise.all(imgs.map((im) => im.complete ? 0 : new Promise((ok) => { im.onload = im.onerror = ok; }))), new Promise((ok) => setTimeout(ok, 1500))]);
 }
+/* 12-10 인쇄: 화면 안 인쇄 대신 새 창으로 열어 인쇄 — 통합시스템 안(액자 화면)에서는 휴대폰 인쇄가 안 돼서. PC·휴대폰 같은 방식.
+   새 창 오른쪽 아래 [돌아가기][인쇄] 단추 (종이에는 안 찍힘). 아이폰은 인쇄 화면에서 AirPrint·PDF 저장 */
+function pwOpen() {   // 누르는 순간 창부터 열어 둠 (자료를 불러온 뒤 열면 휴대폰이 팝업으로 막음)
+  const w = window.open('', '_blank', 'width=900,height=1000');
+  if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return null; }
+  try { w.document.write('<p style="font-family:sans-serif;padding:20px">불러오는 중…</p>'); } catch (e) {}
+  return w;
+}
+function pwWrite(w, title, body, css) {
+  if (!w || w.closed) return;
+  const pageCss = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+  const bar = '<div id="pbar"><button type="button" class="b" onclick="pbBack()">← 돌아가기</button><button type="button" onclick="window.print()">🖨️ 인쇄</button></div>';
+  const barCss = '#pbar{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));right:12px;z-index:99999;display:flex!important;gap:6px;font-family:"Malgun Gothic",sans-serif}#pbar button{display:inline-block!important;font-size:15px;padding:10px 14px;border:0;border-radius:9px;background:#2f5bd6;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;min-height:0;margin:0;width:auto}#pbar button.b{background:#fff;color:#1e293b;border:1px solid #cbd5e1}@media screen{html{padding-bottom:80px}}@media print{#pbar{display:none!important}}';
+  const js = 'function pbBack(){try{window.close()}catch(e){}setTimeout(function(){location.href="' + location.origin + '/"},300)}var _pp=0;function _ap(){if(_pp++)return;window.print()}window.addEventListener("load",function(){setTimeout(_ap,400)});setTimeout(_ap,2000);';
+  w.document.open();
+  w.document.write('<html><head><meta charset="UTF-8"><title>' + String(title || '').replace(/[<>&"]/g, '') + '</title><style>' + pageCss + '\n' + (css || '') + barCss + '</style></head><body>' + body + bar + '<script>' + js + '<\/script></body></html>');
+  w.document.close();
+}
 async function printDoc() {
-  $('printArea').innerHTML = await buildPrintHtml();
-  await waitImages($('printArea'));
-  window.print();
+  const w = pwOpen(); if (!w) return;
+  try {
+    const html = await buildPrintHtml();
+    pwWrite(w, (current && (current.number || current.title)) || '공문', '<div id="printArea">' + html + '</div>',
+      '#printArea{display:block!important;background:#fff;color:#000}body{background:#fff!important;margin:0}@media screen{body{width:174mm;margin:6mm auto!important}}');
+  } catch (e) { try { w.close(); } catch (x) {} alert('인쇄 화면을 만들지 못했습니다: ' + (e.message || e)); }
 }
 
 // ---- 구글 드라이브 저장 (PDF · 대장 시트) ----

@@ -340,6 +340,8 @@ main{padding:28px 32px 48px;max-width:1120px;width:100%}
   .mfs2 button{border:0;background:none;padding:6px 11px;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer;color:var(--text)}
   .mfs2 button+button{border-left:1px solid var(--line);font-size:1rem}
   .mfs2 button.on{background:var(--pri);color:#fff}
+  .mfs2 button:disabled{color:#c3c8d2;cursor:default}
+  .mfs2 .fslv{align-self:center;font-size:.72rem;font-weight:800;color:var(--pri);padding:0 4px;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:2.1}
   .thello,.crumb{order:8;display:none!important}
   .wltabs,.wldate{order:9}
 }
@@ -640,7 +642,7 @@ html.nd i.ndi{font-style:normal;line-height:1;vertical-align:-.12em}
     <button class="bkbtn hide" id="bkbtn" onclick="appBack()" title="이전 화면으로">← 뒤로</button>
     <div class="mbrand" onclick="go('home')" title="홈으로"><img src="/logo.png" alt="" onerror="this.remove()"><span>통합 업무시스템</span></div>
     <div class="mbreak"></div>
-    <div class="mfs2" title="글씨 크기"><button data-fs="1" onclick="setFs(1)" aria-label="글씨 보통">가−</button><button data-fs="1.15" onclick="setFs(1.15)" aria-label="글씨 크게">가+</button></div>
+    <div class="mfs2" title="글씨 크기 (4단계)"><button id="fs-dn" onclick="stepFs(-1)" aria-label="글씨 작게">가−</button><span id="fs-lv" class="fslv">1</span><button id="fs-up" onclick="stepFs(1)" aria-label="글씨 크게">가+</button></div>
     <div class="crumb hide" id="crumb"></div>
     <div class="thello" id="thello"><h2 id="hello"></h2><span class="cheer" id="cheer"></span><span class="chips" id="chips"></span></div>
     <div class="wltabs hide" id="wltabs"><button data-t="writer" class="on" onclick="wlTab('writer')">✍️ 일지 작성</button><button data-t="calendar" onclick="wlTab('calendar')">🗓️ 캘린더</button></div>
@@ -1159,11 +1161,12 @@ function emoAll(){
 applyTheme();
 document.addEventListener('DOMContentLoaded', emoAll);
 var FS = 1; try { FS = parseFloat(localStorage.getItem('gw-fs')) || 1; } catch(e){}
-var FS_LV = [1, 1.15];   // 보통(아이콘 한 줄 4개) · 크게(한 줄 3개)
-if (FS_LV.indexOf(FS) < 0) FS = FS > 1 ? 1.15 : 1;
+var FS_LV = [1, 1.15, 1.3, 1.45];   // 12-11 4단계: 1단계 아이콘 한 줄 4개 · 2단계부터 한 줄 3개
+if (FS_LV.indexOf(FS) < 0) FS = FS_LV.reduce(function(a, b){ return Math.abs(b - FS) < Math.abs(a - FS) ? b : a; }, 1);
 function applyFs(){
   document.documentElement.style.fontSize = FS === 1 ? '' : (16 * FS) + 'px';
-  document.querySelectorAll('.mfs2 button').forEach(function(b){ b.classList.toggle('on', parseFloat(b.getAttribute('data-fs')) === FS); });
+  var li = FS_LV.indexOf(FS); if ($('fs-lv')) $('fs-lv').textContent = (li + 1) + '/4';
+  if ($('fs-dn')) $('fs-dn').disabled = li <= 0; if ($('fs-up')) $('fs-up').disabled = li >= FS_LV.length - 1;
   document.body.classList.toggle('fs-big', FS > 1);      // 크게: 아이콘 한 줄에 3개
   try { var d = $('frame').contentDocument; if (d && d.body) d.body.style.zoom = FS === 1 ? '' : FS; } catch(e){}   // 안쪽 화면(근태·차량 등)도 같은 비율
 }

@@ -2825,7 +2825,7 @@ function renderWriteTable() {
           <select id="te-${i}" onchange="updateRow(${i},'timeEnd',this.value)" style="width:78px">${endOpts}</select>
         </div></td>
         <td><input type="text" value="${row.note}" placeholder="개인사유" oninput="updateRow(${i},'note',this.value)"></td>
-        <td class="confirm-cell"><div class="confirm-check" id="cc-${i}"></div></td>`;
+        <td class="confirm-cell">${row.month&&row.day&&reportData.docNo?`<button type="button" class="sisu-cancel" onclick="cancelSisuRow(${i})" style="font-size:0.75rem;padding:3px 8px;background:#fee2e2;color:#991b1b;border:none;border-radius:4px;cursor:pointer;white-space:nowrap;">취소</button>`:`<div class="confirm-check" id="cc-${i}"></div>`}</td>`;
     }
     if (!locked && !row.month && !row.day && !row.timeStart) tr.classList.add('sisu-empty');
     tbody.appendChild(tr);
@@ -2841,6 +2841,22 @@ function renderWriteTable() {
   updateProgress();
 }
 
+// 선임 확인 전 차시 취소 → 서버에서 비우고 담당 선임에게 슬랙 알림
+function cancelSisuRow(i) {
+  var row = reportData.rows[i]; if (!row || row.confirmed) return;
+  var what = row.month + '/' + row.day + ' ' + tDisp(row.timeStart) + '~' + tDisp(row.timeEnd);
+  if (!confirm(what + ' 시수(' + (i + 1) + '차시)를 취소할까요?\n담당 선임에게 취소 알림이 갑니다.')) return;
+  var docNo = reportData.docNo;
+  gasRun('cancelSisuRow', JSON.stringify({ docNo: docNo, seq: row.seq || (i + 1) }), function(r) {
+    if (!r || !r.ok) { showLeaveAlert('취소하지 못했습니다: ' + esc(r && r.msg || ''), 'warn', 'alert-area-leave-apply'); return; }
+    showLeaveAlert('✅ ' + esc(r.what) + ' 시수를 취소했어요. 담당 선임에게 알림을 보냈어요.', 'success', 'alert-area-leave-apply');
+    gasRun('loadData', JSON.stringify({ docNo: docNo, name: leaveUser.name }), function(d) {
+      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) {} }
+      if (d && d.success && d.data) { reportData = d.data; syncToForm(); sisuTableToggle(); }
+    }, function(){});
+    loadSisuNow(); loadLeaveApplyInfo();
+  }, function(m){ showLeaveAlert('오류: ' + esc(m), 'warn', 'alert-area-leave-apply'); });
+}
 function updateRow(i,field,val) { if(reportData.rows[i].confirmed) return; reportData.rows[i][field]=val; updateProgress(); }
 function onTimeStart(i,val) {
   if(reportData.rows[i].confirmed) return;

@@ -484,6 +484,14 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
 .ndcal-l .it b{flex:none;min-width:96px;white-space:nowrap;color:var(--mute);font-weight:700;font-variant-numeric:tabular-nums}
 .ndcal-big{max-width:900px;width:94vw}
 
+html.nd i.ndi{font-style:normal;line-height:1;vertical-align:-.12em}
+@media (max-width:860px){
+  html.nd .nav .ic i.ndi{font-size:1.25rem;color:#64748b}
+  html.nd .nav .on i.ndi,html.nd .nav .grp.open i.ndi{color:var(--pri)}
+  html.nd .mq button .ic i.ndi,html.nd .mt button .ic i.ndi{font-size:1.6rem;color:var(--pri)}
+  html.nd .qbtn .ic i.ndi{font-size:1.3rem;color:var(--pri)}
+  html.nd .mbar b i.ndi{color:var(--pri);margin-right:2px}
+}
 .ndbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 10px;font-size:.8rem;font-weight:700;color:#4b5563;white-space:nowrap}
 .ndbtn:hover{background:#f3f5fa}
 @media (max-width:860px){.ndbtn{display:none!important}}
@@ -587,7 +595,7 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
   html.nd.mini .nav .gbody .kls{padding:6px 12px 2px}
 }
 </style>
-<script>document.documentElement.classList.add('ndh');try{if(localStorage.getItem('gw-dense')==='1')document.documentElement.classList.add('dense');if(localStorage.getItem('gw-ui')==='new'){document.documentElement.classList.add('nd');if(localStorage.getItem('gw-mini')==='1')document.documentElement.classList.add('mini');}}catch(e){}</script>
+<script>document.documentElement.classList.add('ndh');try{if(localStorage.getItem('gw-dense')==='1')document.documentElement.classList.add('dense');document.documentElement.classList.add('nd');if(localStorage.getItem('gw-mini')==='1')document.documentElement.classList.add('mini');}catch(e){}</script>
 <script src="/draft.js" defer></script>
 </head>
 <body>
@@ -642,7 +650,7 @@ html.dark .emo{filter:invert(1) hue-rotate(180deg) saturate(.7) brightness(.92)}
       <span class="tdate" id="today"></span>
       <span class="pstat hide" id="pstat" onclick="openPunch()" title="출퇴근 기록"></span>
       <button class="pbtn hide" id="pbtn" onclick="openPunch()">📍 출퇴근</button>
-      <button class="ndbtn" id="nd-btn" onclick="toggleND()">✨ 새 디자인</button><button class="ndbtn" id="nd-dense" onclick="ndDense()" title="글자·여백 크기 바꾸기">촘촘</button>
+      <button class="ndbtn" id="nd-dense" onclick="ndDense()" title="글자·여백 크기 바꾸기">촘촘</button>
       <div class="thm" title="화면 모드"><button data-th="light" onclick="setTheme('light')">☀️<span class="tt"> 라이트</span></button><button data-th="dark" onclick="setTheme('dark')">🌙<span class="tt"> 다크</span></button></div>
       <button class="gbtn2" onclick="var g=(CUR||'home').split(':'),h=HELPTAB.split(':');openGuide(ME, /:senior/.test(CUR||'') ? 'senior' : g[0], (h[0]===g[0]?h[1]:'')||g[2]||'', g[1]==='a')" title="사용 안내">📖<span class="gtx"> 사용 안내</span><span class="gtx2"> 사용설명서</span></button>
       <div class="tuser" onclick="openMy()" title="마이페이지"><div class="av sm" id="tb-av"></div><span id="tb-nm"></span></div>
@@ -1452,7 +1460,8 @@ function navItems(){   // 왼쪽 메뉴에 있는 항목 (권한에 맞게 보�
     var id = a.getAttribute('data-id'); if (id === 'home:s:') return;
     var gb = a.closest('.gbody'), g = gb ? gb.previousElementSibling : null;
     var grp = g ? (g.childNodes[1] ? g.childNodes[1].textContent : g.textContent).replace('▸', '').trim() : '';
-    var ic = a.querySelector('.ic') ? a.querySelector('.ic').textContent : (g && g.querySelector('.ic') ? g.querySelector('.ic').textContent : '•');
+    var icE = function(el){ var i = el && el.querySelector('i.ndi'); return i ? i.getAttribute('data-e') : (el ? el.textContent : ''); };
+    var ic = a.querySelector('.ic') ? icE(a.querySelector('.ic')) : (g && g.querySelector('.ic') ? icE(g.querySelector('.ic')) : '•');
     out.push({ id: id, label: a.getAttribute('data-lb'), grp: grp, ic: ic, el: a });
   });
   return out;
@@ -1469,15 +1478,17 @@ function mhCount(id){
   if (id === 'todaycard') { var b = $('todaybox'); return b ? b.querySelectorAll('.sch').length : 0; }
   return 0;
 }
+// 12-11 이모지 → 새 메뉴 선 아이콘 (없는 것은 이모지 그대로)
+function ndI(e){ e = String(e || '').trim(); var m = e.match(ND_ICON_RE), n = m && ND_ICON[m[1]]; ndIconCss(); return n ? '<i class="ti ti-' + n + ' ndi" data-e="' + esc(e) + '" aria-hidden="true"></i>' : esc(e); }
 function mhRender(){
   var box = $('mtiles'); if (!box) return;
   box.innerHTML = MCARDS.map(function(id){ var c = $(id); if (!c || c.classList.contains('hide')) return '';
     var n = mhCount(id);
-    return '<button onclick="mhOpen(\'' + id + '\')"><span class="ic">' + c.getAttribute('data-mi') + '</span>' + esc(c.getAttribute('data-ml')) + (n ? '<span class="n">' + n + '</span>' : '') + '</button>'; }).join('');
+    return '<button onclick="mhOpen(\'' + id + '\')"><span class="ic">' + ndI(c.getAttribute('data-mi')) + '</span>' + esc(c.getAttribute('data-ml')) + (n ? '<span class="n">' + n + '</span>' : '') + '</button>'; }).join('');
 }
 function mhOpen(id){
   var c = $(id); if (!c) return;
-  if (!c.querySelector('.mbar')) { var bar = document.createElement('div'); bar.className = 'mbar'; bar.innerHTML = '<b>' + c.getAttribute('data-mi') + ' ' + esc(c.getAttribute('data-ml')) + '</b><button onclick="mhBack()">✕ 닫기</button>'; c.insertBefore(bar, c.firstChild); }
+  if (!c.querySelector('.mbar')) { var bar = document.createElement('div'); bar.className = 'mbar'; bar.innerHTML = '<b>' + ndI(c.getAttribute('data-mi')) + ' ' + esc(c.getAttribute('data-ml')) + '</b><button onclick="mhBack()">✕ 닫기</button>'; c.insertBefore(bar, c.firstChild); }
   mhClose(); c.classList.add('mopen'); document.body.classList.add('mlock'); c.scrollTop = 0;
   try { history.pushState({ mh: id }, ''); } catch(e){}
 }
@@ -1528,7 +1539,7 @@ async function loadQuick(){
     return '<button class="qchip" onclick="quickGo(\'' + esc(x.id) + '\')" title="' + esc((x.grp ? x.grp + ' › ' : '') + x.label) + '"><span class="ic">' + esc(x.ic) + '</span>' + esc(x.label) + '</button>';
   }).join('') : '<span class="empty">자주 쓰는 메뉴가 없습니다. 오른쪽 <b>편집</b>을 눌러 추가하세요.</span>';
   var mq = $('mquick');
-  if (mq) mq.innerHTML = list.length ? list.map(function(x){ return '<button onclick="quickGo(\'' + esc(x.id) + '\')"><span class="ic">' + esc(x.ic) + '</span>' + esc(x.label) + '</button>'; }).join('')
+  if (mq) mq.innerHTML = list.length ? list.map(function(x){ return '<button onclick="quickGo(\'' + esc(x.id) + '\')"><span class="ic">' + ndI(x.ic) + '</span>' + esc(x.label) + '</button>'; }).join('')
     : '<div class="empty">편집을 눌러 자주 쓰는 메뉴를 넣으세요.</div>';
   mhRender();
 }
@@ -2637,7 +2648,7 @@ async function loadMgr(){
   if (!adm) return;
   var ids = Array.isArray(PREFS.mgr) ? PREFS.mgr : MGR_DEF;
   MGR_LIST = ids.map(function(id){ return cat.filter(function(x){ return x.id === id; })[0]; }).filter(Boolean);
-  $('mgr').innerHTML = MGR_LIST.length ? MGR_LIST.map(function(x, i){ return '<button class="qbtn" onclick="MGR_LIST[' + i + '].go()"><span class="ic">' + x.ic + '</span>' + esc(x.l) + '</button>'; }).join('')
+  $('mgr').innerHTML = MGR_LIST.length ? MGR_LIST.map(function(x, i){ return '<button class="qbtn" onclick="MGR_LIST[' + i + '].go()"><span class="ic">' + ndI(x.ic) + '</span>' + esc(x.l) + '</button>'; }).join('')
     : '<div class="empty">편집을 눌러 바로가기를 고르세요.</div>';
 }
 function editMgr(){

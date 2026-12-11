@@ -942,12 +942,12 @@ function crumbGo(which){
 }
 $('crumb').addEventListener('click', function(e){ var a = e.target.closest('.cb'); if (a) crumbGo(a.getAttribute('data-crumb')); });
 function markNav(){
-  var lb = '홈', grp = '', sec = '';
+  var lb = '홈', grp = '', sec = '', hit = false, inGrp = false;
   document.querySelectorAll('#nav [data-id]').forEach(function(a){
     var on = a.getAttribute('data-id') === CUR; a.classList.toggle('on', on);
-    if (on) { lb = a.getAttribute('data-lb'); var gb = a.closest('.gbody'), g = gb ? gb.previousElementSibling : null; grp = g ? (g.childNodes[1] ? g.childNodes[1].textContent : g.textContent) : ''; sec = (g || a).getAttribute('data-sec') || ''; if (g) openGrp(g); }
+    if (on) { hit = true; lb = a.getAttribute('data-lb'); var gb = a.closest('.gbody'), g = gb ? gb.previousElementSibling : null; grp = g ? (g.childNodes[1] ? g.childNodes[1].textContent : g.textContent) : ''; sec = (g || a).getAttribute('data-sec') || ''; if (g) { inGrp = true; openGrp(g); } }
   });
-  if (CUR === 'home:s:') openGrp(null);
+  if (CUR === 'home:s:' || (hit && !inGrp)) openGrp(null);   // 12-11 묶음 밖 메뉴(직원·권한 관리 등)로 가면 앞에 열린 묶음(기관 설정 등) 표시를 끔
   // 경로: 시스템 관리 › 근태 관리 › 대시보드 — 대분류를 누르면 그 메뉴의 첫 화면, 지금 메뉴를 누르면 그 메뉴 처음 화면으로 (뒤로 가기 대신)
   var pre = (sec ? esc(sec) + ' › ' : '') + (grp ? '<a class="cb" data-crumb="grp" title="' + esc(grp) + ' 첫 화면으로">' + esc(grp) + '</a> › ' : '');
   $('crumb').innerHTML = (pre ? '<small>' + pre + '</small> ' : '') + '<a class="cb" data-crumb="cur" title="이 메뉴 처음 화면으로">' + esc(lb) + '</a>';

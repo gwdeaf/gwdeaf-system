@@ -150,6 +150,7 @@ const FN = {
   approveResolution: (no) => ['acct_res_approve', { p_no: no }],
   cancelResolution: (no, r) => ['acct_res_cancel', { p_no: no, p_reason: r }],
   getLedger: (y, m) => ['acct_ledger', { p_year: y ? Number(y) : null, p_month: m ? Number(m) : null }],
+  saveAccMeta: (id, biz, src) => ['acct_account_meta_save', { p_id: id, p_biz: biz ? Number(biz) : null, p_src: src || '' }],
   getSummary: (f, t, src, biz) => ['acct_summary', { p_from: f, p_to: t, p_src: src || null, p_biz: biz ? Number(biz) : null }],
   getAccountBalances: (y) => ['acct_balances', { p_year: y ? Number(y) : null }],
   createCarryOver: (y) => ['acct_carry', { p_from: Number(y) }],
@@ -891,9 +892,9 @@ async function printBalances() {
   try {
     const pd = lgPeriod();
     const d = await api('getSummary', pd.from, pd.to, LG.src, LG.biz);
-    const acc = d.accounts.filter(a => Number(a['잔액']) !== 0);
+    const acc = d.accounts;   // 12-11 사용 중인 통장 모두 (안 쓴 통장은 0원)
     const total = acc.reduce((s, a) => s + Number(a['잔액'] || 0), 0);
-    const body = acc.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a['자금원천명'])}</td><td>${esc(a['이름'] || a['통장id'])}</td><td style="white-space:nowrap">${esc(a['은행명'])} &nbsp; ${esc(a['계좌번호'])}</td><td class="r">${nf(a['잔액'])}</td></tr>`).join('') || '<tr><td colspan="5">잔액이 있는 통장이 없습니다.</td></tr>';
+    const body = acc.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a['자금원천명'])}</td><td>${esc(a['이름'] || a['통장id'])}</td><td style="white-space:nowrap">${esc(a['은행명'])} &nbsp; ${esc(a['계좌번호'])}</td><td class="r">${nf(a['잔액'])}</td></tr>`).join('') || '<tr><td colspan="5">사용 중인 통장이 없습니다.</td></tr>';
     pwWrite(w, '통장 잔고 현황', `<div id="printArea"><div class="smx">${smHead('통장 잔고 현황')}
       <table><colgroup><col style="width:7%"><col style="width:18%"><col style="width:30%"><col style="width:29%"><col style="width:16%"></colgroup>
       <thead><tr><th>순번</th><th>구분<br>(자금원천)</th><th>통장용도</th><th>계좌번호</th><th>잔 액</th></tr></thead>
@@ -1489,9 +1490,16 @@ async function showSettings() { const VT = vtok(); subTell('set');
     const codeRows = (k) => d.codes.filter(c => c['구분'] === k).map(c => `
       <div class="row"><span>${esc(c['코드'])} ${esc(c['이름'])}${c['사용'] ? '' : ' <span class="badge cancel">사용 안 함</span>'}</span>
       <span><button class="sub" onclick="toggleCode('${k}','${esc(c['코드'])}','${esc(c['이름']).replace(/'/g, '')}',${!c['사용']})">${c['사용'] ? '사용 중지' : '다시 사용'}</button></span></div>`).join('') || '<p style="color:#777">없음</p>';
+    let bizL = []; try { bizL = await api('bizList', d.year); } catch (e) {}
+    const srcCodes = d.codes.filter(c => c['구분'] === '자금원천');
+    const accMeta = a => `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px;font-size:13px;align-items:center">
+        <span style="color:#666">사업</span><select id="am_b_${esc(a['통장id'])}" style="width:auto;max-width:220px;margin:0;padding:6px;font-size:13px"><option value="">— 사업 없음 —</option>${bizL.map(b => `<option value="${b.id}" ${String(b.id) === String(a['사업id'] || '') ? 'selected' : ''}>${esc(b['이름'])}</option>`).join('')}</select>
+        <span style="color:#666">구분(자금원천)</span><select id="am_s_${esc(a['통장id'])}" style="width:auto;max-width:200px;margin:0;padding:6px;font-size:13px"><option value="">— 없음 —</option>${srcCodes.map(c => `<option value="${esc(c['코드'])}" ${c['코드'] === (a['구분'] || '') ? 'selected' : ''}>${esc(c['이름'])}</option>`).join('')}</select>
+        <button class="sub" style="padding:6px 10px;font-size:13px" onclick="saveAccMeta('${esc(a['통장id'])}')">저장</button></div>`;
+    const bizRows = bizL.map(b => `<div class="row"><span><b>${esc(b['이름'])}</b>${b['사용'] === false ? ' <span class="badge cancel">사용 안 함</span>' : ''}</span><span style="color:#666;font-size:13px">통장 ${d.accounts.filter(a => String(a['사업id'] || '') === String(b.id)).length}개</span></div>`).join('') || '<p style="color:#777">아직 사업이 없습니다.</p>';
     const accRows = d.accounts.map(a => `
       <div class="row"><span>${esc(a['통장id'])} · ${a['이름'] ? '<b>' + esc(a['이름']) + '</b> · ' : ''}${esc(a['은행명'])} ${esc(a['계좌번호'])} (${esc(a['예금주'])})${a['사용'] ? '' : ' <span class="badge cancel">사용 안 함</span>'}</span>
-      <span style="white-space:nowrap"><button class="sub" onclick="nameAcc('${esc(a['통장id'])}')">이름</button><button class="sub" onclick="toggleAcc('${esc(a['통장id'])}',${!a['사용']})">${a['사용'] ? '사용 중지' : '다시 사용'}</button></span></div>`).join('') || '<p style="color:#777">없음</p>';
+      <span style="white-space:nowrap"><button class="sub" onclick="nameAcc('${esc(a['통장id'])}')">이름</button><button class="sub" onclick="toggleAcc('${esc(a['통장id'])}',${!a['사용']})">${a['사용'] ? '사용 중지' : '다시 사용'}</button></span></div>${accMeta(a)}`).join('') || '<p style="color:#777">없음</p>';
     const bud = await api('budgetStatus', d.year);
     const cfg = await api('printCfg');
     const budRows = bud.map(b => `<div class="row"><span>${esc(b['코드'])} ${esc(b['이름'])}</span>
@@ -1513,9 +1521,14 @@ async function showSettings() { const VT = vtok(); subTell('set');
       <div class="card" style="cursor:default"><b>기본 결재칸</b> <span style="color:#777;font-size:13px">(품의서·결의서를 쓸 때 문서마다 바꿀 수 있어요)</span>
         <div style="display:flex;gap:8px;margin-top:6px"><input id="st_sign" value="${esc(cfg['결재란'])}" placeholder="예) 담당,사무국장,지회장"><button onclick="saveSign()">저장</button></div>
         <div style="color:#777;font-size:13px;margin-top:6px">품의서·결의서를 인쇄할 때 오른쪽 위 결재란에 들어갈 직위입니다. 쉼표로 구분 (최대 6칸)</div></div>
-      <div class="card" style="cursor:default"><b>통장</b>${accRows}
+      <div class="card" style="cursor:default"><b>사업</b> <span style="color:#777;font-size:13px">(사업 이름·기간·관항목세목은 예산 편성에서 만들고 고쳐요)</span>${bizRows}
+        <div class="actions" style="margin-top:8px"><button class="sub" onclick="showBudgetEdit()">예산 편성에서 사업 고치기</button></div></div>
+      <div class="card" style="cursor:default"><b>통장</b> <span style="color:#777;font-size:13px">(통장마다 사업과 구분을 정하면 통장 잔고 현황에서 사업별로 나와요 · 한 사업에 통장 여러 개 가능)</span>${accRows}
         <div style="display:grid;gap:8px;margin-top:8px"><input id="st_ai" placeholder="통장 ID (예: BA01)"><input id="st_anm" placeholder="통장 이름 (예: 교육원 국비)"><input id="st_ab" placeholder="은행명"><input id="st_an" placeholder="계좌번호"><input id="st_ah" placeholder="예금주"><button onclick="addAcc()">통장 추가</button></div></div>`;
   } catch (e) { msg(e.message, 'err'); }
+}
+async function saveAccMeta(id) {
+  try { await api('saveAccMeta', id, $('am_b_' + id).value, $('am_s_' + id).value); msg('통장의 사업·구분을 저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); }
 }
 async function saveBud(c) { try { await api('saveBudget', (await api('getManage')).year, c, $('bd_' + c).value || 0); await showSettings(); msg('예산을 저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }
 async function saveSign() { try { await api('saveSignline', $('st_sign').value); PCFG = null; await showSettings(); msg('결재란을 저장했습니다.', 'ok'); } catch (e) { msg(e.message, 'err'); } }

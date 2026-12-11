@@ -7725,7 +7725,7 @@ function buildAdminReportSheets(dash, promo) {
     function(d){ return '발생 ' + fmtNum(d.alt.occHours) + 'h · 사용 ' + fmtNum(d.alt.useHours) + 'h · 잔여 ' + fmtNum(d.alt.remainHours) + 'h'; })});
   S.push({name:'대체휴무 상세', widths:[10,12,8,12,8,30,8], rows: byPerson(['이름','부서','구분','날짜','일수','사유','상태'],
     function(d){ return d.comp.list.slice().sort(function(a,b){ return ymd(a.date).localeCompare(ymd(b.date)); }).map(function(x){ return [d.name, d.dept, x.kind, x.date, x.days, x.reason, x.status]; }); },
-    function(d){ return '부여 ' + fmtNum(d.comp.granted) + '일 · 사용 ' + fmtNum(d.comp.used) + '일 · 잔여 ' + fmtNum(d.comp.remaining) + '일'; })});
+    function(d){ return '부여 ' + fmtDays(d.comp.granted) + ' · 사용 ' + fmtDays(d.comp.used) + ' · 잔여 ' + fmtDays(d.comp.remaining); })});
   var pl = promo && promo.ok ? promo.list.filter(function(x){ return x.notified || x.planCount; }) : [];
   if (pl.length) {
     var ps = [['회차','이름','부서','통지 여부','통지일','부여','사용','잔여','계획서 건수','계획 일수','제출일']];
@@ -8029,7 +8029,7 @@ function downloadLeaveStatus(i) {
 function downloadAdminExcel() {
   _loadReportData(function(dash0, promo0) {
     var f = _reportByDept(dash0, promo0), dash = f.dash, promo = f.promo;
-    var blob = buildXlsxBlob(buildAdminReportSheets(dash, promo));
+    var blob = buildXlsxBlob(_printDaysSheets(buildAdminReportSheets(dash, promo)));
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = (dash.orgName || '근태') + '_' + dash.year + '년_연차·근태현황.xlsx';
@@ -8037,10 +8037,31 @@ function downloadAdminExcel() {
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   });
 }
+// 인쇄용: 일수 칸을 '0일 1시간'처럼 바꿈 (엑셀·구글시트 저장은 숫자 그대로)
+function _printDaysSheets(sheets) {
+  var DAYCOL = {
+    '직원별 요약': ['연차 부여','휴가 사용(일)','시수 사용(일)','사용 합계','잔여(일)','대체휴무 부여','대체휴무 사용','대체휴무 잔여'],
+    '휴가 상세': ['일수'], '대체휴무 상세': ['일수'],
+    '연가촉진 현황': ['부여','사용','잔여','계획 일수'], '연가 사용 계획': ['일수']
+  };
+  return sheets.map(function(sh) {
+    var cols = DAYCOL[sh.name]; if (!cols || !sh.rows.length) return sh;
+    var head = sh.rows[0], idx = [];
+    head.forEach(function(h, i){ if (cols.indexOf(h) >= 0) idx.push(i); });
+    var rows = [head.map(function(h){ return String(h).replace('(일)', ''); })];
+    sh.rows.slice(1).forEach(function(r) {
+      if (r.length < 3) { rows.push(r); return; }   // 소계·빈 줄은 그대로
+      var c = r.slice();
+      idx.forEach(function(i){ var v = c[i]; if (v !== '' && v != null && !isNaN(Number(v))) c[i] = fmtDays(v); });
+      rows.push(c);
+    });
+    return { name: sh.name, rows: rows, widths: sh.widths };
+  });
+}
 function printAdminReport() {
   _loadReportData(function(dash0, promo0) {
     var f = _reportByDept(dash0, promo0), dash = f.dash, promo = f.promo;
-    var sheets = buildAdminReportSheets(dash, promo);
+    var sheets = _printDaysSheets(buildAdminReportSheets(dash, promo));
     var w = window.open('', '_blank', 'width=1000,height=700');
     if (!w) { alert('팝업이 차단되었습니다. 팝업을 허용해 주세요.'); return; }
     var tbl = function(sh, i) {
@@ -8356,7 +8377,7 @@ function saveAdminAttendGSheet() {
 function saveReportGSheet() {
   _loadReportData(function(dash0, promo0) {
     var f = _reportByDept(dash0, promo0), dash = f.dash, promo = f.promo;
-    gsheetSave('연차현황', (dash.orgName || '근태') + ' ' + dash.year + '년 연차·근태현황', buildAdminReportSheets(dash, promo), dashDept());
+    gsheetSave('연차현황', (dash.orgName || '근태') + ' ' + dash.year + '년 연차·근태현황', _printDaysSheets(buildAdminReportSheets(dash, promo)), dashDept());
   });
 }
 function printAttendMonths(months, orgName) {

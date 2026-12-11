@@ -531,6 +531,20 @@ function setTab(t) {
 }
 // ===== 차량운행일지에서 '통역'으로 도착하면 넘어옴: 날짜·시간·장소 미리 채우기 (30분 안에 온 것만) =====
 function carPrefill() {
+  // 12-11 '상담'으로 도착하면 상담일지 쓰기 (날짜·시간·장소, 상담구분 출장)
+  let q = null; try { q = JSON.parse(localStorage.getItem('counselFromCar') || 'null'); } catch (e) {}
+  if (q) {
+    try { localStorage.removeItem('counselFromCar'); } catch (e) {}
+    if (q.at && Date.now() - q.at <= 30 * 60 * 1000 && me.can_cwrite) {
+      setTab('cwrite');
+      if (q.date) $('c_date').value = q.date;
+      if (q.start) $('c_time').value = String(q.start).slice(0, 5);
+      if (q.location) $('c_place').value = q.location;
+      $('c_ctype').value = '출장';
+      msg('cwriteMsg', '🚗 차량운행일지에서 날짜·시간·장소를 가져왔어요. 상담구분은 출장으로 골라 두었어요. 나머지를 적고 저장하세요.', true);
+      return true;
+    }
+  }
   let p = null; try { p = JSON.parse(localStorage.getItem('interpFromCar') || 'null'); } catch (e) {}
   if (!p) return false;
   try { localStorage.removeItem('interpFromCar'); } catch (e) {}

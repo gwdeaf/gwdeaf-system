@@ -600,7 +600,10 @@ function deptsView(){
         <div class="muted" style="font-size:12px">${esc(d.address||"주소: 기관 정보와 같음")}${d.phone?" · ☎ "+esc(d.phone):""}${d.fax?" · 팩스 "+esc(d.fax):""}${d.email?" · ✉ "+esc(d.email):""} · 로고: ${esc({"없음":"없음","직접":"직접 올림"}[d.logo_mode]||"협회 로고")}</div></div>
       <div style="text-align:center">${d.seal?`<img src="${esc(d.seal)}" style="max-height:56px;max-width:90px;display:block;margin:0 auto 4px">`:'<div class="muted" style="font-size:12px">직인 없음</div>'}
         <input type="file" accept="image/png,image/jpeg,image/webp" id="d_f_${d.id}" style="display:none" onchange="deptSeal(${d.id},this)">
-        <button class="btn sub sm" onclick="$('#d_f_${d.id}').click()">직인 ${d.seal?"바꾸기":"올리기"}</button>${d.seal?` <button class="btn sub sm" onclick="deptSealDel(${d.id})">지우기</button>`:""}</div></div>
+        <button class="btn sub sm" onclick="$('#d_f_${d.id}').click()">직인 ${d.seal?"바꾸기":"올리기"}</button>${d.seal?` <button class="btn sub sm" onclick="deptSealDel(${d.id})">지우기</button>`:""}</div>
+      <div style="text-align:center">${d.logo_mode==="직접"&&d.logo?`<img src="${esc(d.logo)}" style="max-height:40px;max-width:150px;display:block;margin:0 auto 4px">`:`<div class="muted" style="font-size:12px">${d.logo_mode==="없음"?"로고 없음":"협회 로고"}</div>`}
+        <input type="file" accept="image/png,image/jpeg,image/webp" id="d_l_${d.id}" style="display:none" onchange="deptLogo(${d.id},this)">
+        <button class="btn sub sm" onclick="$('#d_l_${d.id}').click()">로고 ${d.logo_mode==="직접"&&d.logo?"바꾸기":"올리기"}</button>${d.logo_mode==="직접"?` <button class="btn sub sm" onclick="deptLogoReset(${d.id})">협회 로고로</button>`:""}</div></div>
       <div class="row" style="margin-top:6px"><button class="btn sub sm" onclick="deptEdit=${d.id};deptsView()">고치기</button></div>`}</div>`).join("") || '<div class="muted center">등록된 부서가 없습니다. ＋ 부서 추가를 눌러 만드세요.</div>'}`;
 }
 async function deptReload(){ DEPTS = await rpc("dept_list"); deptsView(); }
@@ -610,7 +613,7 @@ function deptSave(id){
   (async()=>{ try{
     const rid = await rpc("dept_save", {p_id:id, p_name:val("d_name"), p_full_name:val("d_full"), p_sender:val("d_sender"), p_address:val("d_addr"), p_phone:val("d_phone"), p_fax:val("d_fax"), p_sort:parseInt(val("d_sort"))||0});
     const lf = $("#d_logo_file") && $("#d_logo_file").files[0];   // 이메일·로고 (93번 SQL)
-    await rpc("dept_extra_save", {p_id: rid || id, p_email: val("d_email"), p_logo_mode: val("d_logo_mode"), p_logo: lf ? await shrinkImage(lf) : null});
+    await rpc("dept_extra_save", {p_id: rid || id, p_email: val("d_email"), p_logo_mode: val("d_logo_mode"), p_logo: lf ? await shrinkLogo(lf) : null});
     toast("저장했습니다."); deptEdit = null; await deptReload();
   }catch(e){ toast(e.message, true); } })();
 }
@@ -618,6 +621,30 @@ function deptDel(id){ if(confirm("이 부서를 삭제할까요?")) act("dept_de
 async function deptSeal(id, input){
   const f = input.files && input.files[0]; if(!f) return;
   try{ await rpc("dept_seal_save", {p_id:id, p_image: await shrinkImage(f)}); toast("직인을 저장했습니다."); await deptReload(); }catch(e){ toast(e.message, true); }
+}
+// 12-11 부서 공문 머리 로고: 카드에서 바로 올리기 (가로로 긴 로고는 기관명 글씨 없이 로고만 크게 찍힘)
+async function deptLogo(id, input){
+  const f = input.files && input.files[0]; if(!f) return; const d = DEPTS.find(x=>x.id===id) || {};
+  try{ await rpc("dept_extra_save", {p_id:id, p_email:d.email||"", p_logo_mode:"직접", p_logo: await shrinkLogo(f)}); toast("로고를 저장했습니다."); await deptReload(); }catch(e){ toast(e.message, true); }
+}
+function deptLogoReset(id){ const d = DEPTS.find(x=>x.id===id) || {}; if(confirm("이 부서 공문 로고를 협회 로고(기본)로 되돌릴까요?")) act("dept_extra_save", {p_id:id, p_email:d.email||"", p_logo_mode:"협회", p_logo:null}, "협회 로고로 바꿨습니다.", deptReload); }
+// 로고는 공문 맨 위에 크게 찍혀서 직인보다 크게 줄임 (가로 최대 1000px, 흰 바탕 JPG도 허용)
+function shrinkLogo(file){
+  return new Promise((ok,bad)=>{
+    const fr = new FileReader();
+    fr.onerror = ()=>bad(new Error("이미지를 읽지 못했습니다."));
+    fr.onload = ()=>{ const im = new Image(); im.onerror = ()=>bad(new Error("이미지 형식을 확인할 수 없습니다."));
+      im.onload = ()=>{ for(let side of [1000,800,600,450,320]){
+          const r = Math.min(1, side/Math.max(im.width, im.height)), c = document.createElement("canvas");
+          c.width = Math.max(1,Math.round(im.width*r)); c.height = Math.max(1,Math.round(im.height*r));
+          const g = c.getContext("2d"); g.drawImage(im,0,0,c.width,c.height);
+          let d = c.toDataURL("image/png"); if(d.length <= 140000) return ok(d);
+          const c2 = document.createElement("canvas"); c2.width = c.width; c2.height = c.height; const g2 = c2.getContext("2d"); g2.fillStyle = "#fff"; g2.fillRect(0,0,c2.width,c2.height); g2.drawImage(c,0,0);
+          d = c2.toDataURL("image/jpeg", 0.88); if(d.length <= 140000) return ok(d);
+        } bad(new Error("이미지가 너무 큽니다. 더 단순한 로고 이미지를 올려 주세요.")); };
+      im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
 }
 function deptSealDel(id){ if(confirm("이 부서 직인을 지울까요?")) act("dept_seal_save", {p_id:id, p_image:null}, "지웠습니다.", deptReload); }
 

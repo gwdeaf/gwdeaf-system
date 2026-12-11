@@ -42,6 +42,8 @@ input,select{width:100%;padding:13px;border:1.5px solid #dcd8d1;border-radius:14
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .opts{display:flex;gap:8px}.opts button{flex:1;padding:13px;background:#f5f7fb;border:2px solid #e5e9f2;font-weight:600}
 .opts button.on{background:#eaf0ff;border-color:#2f5bd6;color:#2f5bd6;font-weight:800}
+.popts{display:flex;flex-wrap:wrap;gap:6px}.popts button{flex:0 0 auto;padding:6px 11px;font-size:14px;border-radius:999px;background:#f5f7fb;border:1.5px solid #e5e9f2;font-weight:600;color:#333}
+.popts button.on{background:#eaf0ff;border-color:#2f5bd6;color:#2f5bd6;font-weight:800}
 .main{width:100%;padding:16px;background:#2f5bd6;color:#fff;font-weight:800;font-size:calc(17px * var(--k));margin-top:18px}
 .main.g{background:#2f9e5f}.main.pu{background:#7239d8}.main:disabled{background:#aaa}
 .info{background:#f7f9fc;border-radius:14px;padding:12px 14px;font-size:calc(14px * var(--k));line-height:1.8;margin-top:10px}
@@ -317,6 +319,7 @@ let SESSION = null, CH = null, ROLE = null, ALLCFG = null, CAN_MANAGE = false;  
 const PALETTE = [{c:"#2f5bd6",bg:"#eaeefd"},{c:"#3d8361",bg:"#e8f3ee"},{c:"#b5622e",bg:"#faeee4"},{c:"#7239d8",bg:"#f1edff"},{c:"#d6336c",bg:"#fdeaf1"},{c:"#0c8599",bg:"#e3f6f9"}];
 let DRIVERS = [], CARS = [];
 let RES = [], pendingRes = null, rPurpose = "업무";
+const PURPOSES=["업무","통역","상담","교육","회의","기타"];   // 12-11 목적(구분)
 let FLOW = (function(){ try{ return JSON.parse(localStorage.getItem("flow"))||{purposeAt:"end"}; }catch(e){ return {purposeAt:"end"}; } })();   // 행선지·목적: end=도착할 때(기본) / start=출발할 때
 function applyCfg(cars,drivers){ CARS=cars.map((x,i)=>({...x,...PALETTE[i%PALETTE.length]})); DRIVERS=drivers; }
 /* ================================== */
@@ -500,13 +503,30 @@ function depart(){
   <select class="carsel" onchange="if(this.value)$('#dDest').value=this.value;this.value=''"><option value="">⭐ 자주 가는 곳에서 고르기</option>${destOpts()}</select>
   <input type="text" id="dDest" placeholder="어디로 가나요?" value="${esc(R?R.dest:'')}">
   <label>목적 <span class="req">*필수</span></label>
-  <div class="opts"><button id="dp1" class="${(R?R.purpose:'업무')!=='통역'?'on':''}" onclick="setDP('업무')">업무</button><button id="dp2" class="${(R&&R.purpose==='통역')?'on':''}" onclick="setDP('통역')">통역</button></div>`:""}
+  ${pHtml('dp', R?R.purpose:'업무')}`:""}
   <div class="lbl" style="margin-top:6px">출발 날짜·시간은 버튼을 누르면 자동 기록됩니다.</div>
   <div class="err" id="err"></div><button class="main" onclick="doDepart()">🚀 출발</button>
   <div class="sec" style="margin:24px 0 0">직전 운행기록</div>
   <div id="recBox">${recentHtml(car)}</div></div></div>`;
 }
 let dPurpose="업무";
+// 12-11 목적(구분): 업무·통역·상담·교육·회의·기타 작은 버튼, 기타는 직접 입력 (입력한 글자 그대로 저장)
+function pHtml(pre, cur){
+  cur=cur||"업무"; const etc=PURPOSES.indexOf(cur)<0||cur==="기타";
+  return `<div class="popts" id="${pre}_box">${PURPOSES.map(x=>`<button type="button" data-p="${x}" class="${(etc?x==="기타":x===cur)?'on':''}" onclick="pPick('${pre}','${x}')">${x}</button>`).join("")}</div>`
+    +`<input type="text" id="${pre}_etc" maxlength="40" placeholder="기타 내용 (예: 차량정비)" value="${etc&&cur!=="기타"?esc(cur):''}" style="margin-top:6px;${etc?'':'display:none'}">`;
+}
+function pPick(pre, x){
+  document.querySelectorAll("#"+pre+"_box button").forEach(b=>b.classList.toggle("on", b.dataset.p===x));
+  const e=$("#"+pre+"_etc"); if(e){ e.style.display=x==="기타"?"":"none"; if(x==="기타") setTimeout(()=>e.focus(),50); }
+  if(pre==="p"){ purpose=pVal("p"); const h=$("#pHint"); if(h){ h.style.display=(x==="통역"||x==="상담")?"":"none"; h.innerHTML=x==="상담"?"💬 상담을 고르면 저장한 뒤 <b>상담일지 쓰기</b>로 넘어가요. 날짜·시간·장소가 미리 채워집니다.":"🤟 통역을 고르면 저장한 뒤 <b>통역일지 쓰기</b>로 넘어가요. 날짜·시간·장소가 미리 채워집니다."; } }
+  if(pre==="rp") rPurpose=pVal("rp");
+}
+function pVal(pre){
+  const b=document.querySelector("#"+pre+"_box button.on"), x=b?b.dataset.p:"업무";
+  if(x!=="기타") return x;
+  const t=(($("#"+pre+"_etc")||{}).value||"").trim(); return t||"기타";
+}
 function setDP(p){ dPurpose=p; $("#dp1").classList.toggle("on",p==="업무"); $("#dp2").classList.toggle("on",p==="통역"); }
 async function doDepart(){
   const err=$("#err"), o=+$("#odoS").value;
@@ -516,7 +536,7 @@ async function doDepart(){
   const tr={driver, odoS:o, date:dStr(n), time:tStr(n), dest:RR?RR.dest:"", purpose:RR?RR.purpose:"업무", resId:RR?String(RR.id):""};
   if($("#dDest")){
     const dd=$("#dDest").value.trim(); if(!dd) return err.textContent="행선지를 입력해 주세요.";
-    tr.dest=dd; tr.purpose=$("#dp2").classList.contains("on")?"통역":"업무"; addDest(dd);
+    tr.dest=dd; tr.purpose=pVal("dp"); addDest(dd);
   }
   err.textContent=""; 
   try{
@@ -547,7 +567,7 @@ function resRender(){
   <div class="two"><div><label>시작 시간</label><input type="time" id="r_time"></div><div><label>종료(예정) 시간</label><input type="time" id="r_end"></div></div>
   <div class="lbl" style="margin-top:4px">같은 차량의 시간이 겹치면 예약할 수 없어요.</div>
   <label>행선지</label><input id="r_dest" placeholder="어디로 가나요?">
-  <label>목적</label><div class="opts"><button id="rp1" class="${rPurpose==='업무'?'on':''}" onclick="setRP('업무')">업무</button><button id="rp2" class="${rPurpose==='통역'?'on':''}" onclick="setRP('통역')">통역</button></div>
+  <label>목적</label>${pHtml('rp', rPurpose)}
   <label>탑승인원</label><input type="number" id="r_people" min="1" value="1">
   <div class="err" id="err"></div><button class="main" onclick="resSave()">💾 예약 저장</button>
   </div></div>${footHtml()}`;
@@ -562,6 +582,7 @@ async function resSave(){
   const time=t1+"~"+t2;
   if(!dest) return err.textContent="행선지를 입력해 주세요.";
   try{
+    rPurpose=pVal("rp");
     const j=await post({action:"res_add", car, driver, date, time, dest, purpose:rPurpose, people});
     if(!j.ok) throw new Error(j.error);
     toast("예약되었습니다"); resLoad();
@@ -846,9 +867,9 @@ function arrive(){
   <select class="carsel" onchange="pickDest(this.value);this.value=''"><option value="">⭐ 자주 가는 곳에서 고르기</option>${destOpts()}</select>
   <input type="text" id="dest" placeholder="어디를 다녀왔나요?" value="${tr.dest||''}">
   <label>목적 <span class="req">*필수</span></label>
-  <div class="opts"><button id="p1" class="${purpose==='업무'?'on':''}" onclick="setP('업무')">업무</button><button id="p2" class="${purpose==='통역'?'on':''}" onclick="setP('통역')">통역</button></div>
+  ${pHtml('p', purpose)}
   <div class="lbl" style="margin-top:6px;color:#5b6577">📘 저장하면 내 <b>업무일지</b>에 외근(완료)으로 자동 기록돼요.</div>
-  <div class="lbl" id="pHint" style="margin-top:4px;color:#2f5bd6;${purpose==='통역'?'':'display:none'}">🤟 통역을 고르면 저장한 뒤 <b>통역일지 쓰기</b>로 넘어가요. 날짜·시간·장소가 미리 채워집니다.</div>
+  <div class="lbl" id="pHint" style="margin-top:4px;color:#2f5bd6;${purpose==='통역'||purpose==='상담'?'':'display:none'}">${purpose==='상담'?'💬 상담을 고르면 저장한 뒤 <b>상담일지 쓰기</b>로 넘어가요. 날짜·시간·장소가 미리 채워집니다.':'🤟 통역을 고르면 저장한 뒤 <b>통역일지 쓰기</b>로 넘어가요. 날짜·시간·장소가 미리 채워집니다.'}</div>
   <label>🕒 도착 날짜·시간</label>
   <div class="two"><input type="date" id="eD" value="${dStr(new Date())}" oninput="this.dataset.t='1'"><input type="time" id="eT" value="${tStr(new Date())}" oninput="this.dataset.t='1'"></div>
   <div class="lbl" style="margin-top:6px">수정하지 않으면 저장하는 시각이 자동 기록됩니다.</div>
@@ -905,7 +926,7 @@ async function save(){
   err.textContent=""; btn.disabled=true; btn.textContent="저장 중...";
   const n=new Date();
   const data={action:"log", savedAt:`${dStr(n)} ${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`,
-    driver:tr.driver, car, dest, people:ppl, purpose, startDate:sD, startTime:sT, endTime:eT,
+    driver:tr.driver, car, dest, people:ppl, purpose:(purpose=pVal("p")), startDate:sD, startTime:sT, endTime:eT,
     odoStart:tr.odoS, odoEnd:e, distance:e-tr.odoS, fuel:"", fix:$("#memo").value.trim(), gauge, resId:tr.resId||""};
   try{
     const j=await post(data);
@@ -922,6 +943,12 @@ async function save(){
       try{ localStorage.setItem("interpFromCar", JSON.stringify({date:sD, start:sT, end:eT, location:dest, car, at:Date.now()})); }catch(_){}
       toast("저장되었습니다 · 통역일지로 이동합니다");
       setTimeout(()=>{ if(EMBED && window.parent!==window){ try{ window.parent.postMessage({type:"nav-go", kind:"interp", tab:""}, location.origin); return; }catch(_){} } location.href="/interp/"; },1400);
+      return;
+    }
+    if(purpose==="상담"){   // 12-11 상담으로 다녀왔으면 상담일지 쓰기로 (날짜·시간·장소, 상담구분 '출장')
+      try{ localStorage.setItem("counselFromCar", JSON.stringify({date:sD, start:sT, end:eT, location:dest, car, at:Date.now()})); }catch(_){}
+      toast("저장되었습니다 · 상담일지로 이동합니다");
+      setTimeout(()=>{ if(EMBED && window.parent!==window){ try{ window.parent.postMessage({type:"nav-go", kind:"interp", tab:"counsel"}, location.origin); return; }catch(_){} } location.href="/interp/?go=counsel"; },1400);
       return;
     }
     toast("저장되었습니다 · 업무일지에 외근으로 기록했어요"); setTimeout(goHome,1400);
@@ -1092,7 +1119,7 @@ function logEditForm(){
   <label>운전자<select id="f_driver">${dr.map(n=>`<option ${n===r.driver?'selected':''}>${esc(n)}</option>`).join("")}</select></label>
   <label>탑승인원<input id="f_people" type="number" min="1" value="${esc(r.people)}"></label>
   <label>행선지<input id="f_dest" value="${esc(r.dest)}"></label>
-  <label>목적<select id="f_purpose">${(r.purpose && ["업무","통역"].indexOf(r.purpose)<0 ? [r.purpose,"업무","통역"] : ["업무","통역"]).map(o=>`<option ${o===(r.purpose||"업무")?"selected":""}>${esc(o)}</option>`).join("")}</select></label>
+  <label>목적<select id="f_purpose">${(r.purpose && PURPOSES.indexOf(r.purpose)<0 ? [r.purpose].concat(PURPOSES) : PURPOSES).map(o=>`<option ${o===(r.purpose||"업무")?"selected":""}>${esc(o)}</option>`).join("")}</select></label>
   <label>출발 시간<input id="f_st" value="${esc(r.st)}" placeholder="15:40" inputmode="numeric" maxlength="5" oninput="hhmm(this)${isNew?';kmCheck()':''}"></label>
   <label>도착 시간<input id="f_en" value="${esc(r.en)}" placeholder="16:10" inputmode="numeric" maxlength="5" oninput="hhmm(this)"></label>
   <label>출발 계기판(km)<input id="f_odoS" type="number" value="${esc(r.odoS)}" oninput="calcDist();kmCheck()"></label>

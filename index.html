@@ -885,7 +885,7 @@ function renderNav(){
     + (['interp.view', 'interp.report', 'interp.review'].some(function(k){ return (ME.perms || []).indexOf(k) >= 0; }) ? kidHtml('interp', false, 'stats', '통계') : '');
   h += grpHtml('📒', '업무일지') + kidHtml('worklog', false, 'write', '업무일지 작성') + kidHtml('worklog', false, 'print', '업무일지 인쇄');
   if (ME && ME.name === '김유진' && ME.is_hq) h += topHtml('card:s:', '📇', '내 명함', "go('card')");   // 내 명함: 다듬는 동안 김유진(도협회)만 보임 — 모두에게 열 때 이 조건만 지우면 됨
-  if (hasPerm('acct.')) h += grpHtml('💰', '회계') + kidHtml('acct', false, 'prop', '품의') + kidHtml('acct', false, 'res', '결의') + kidHtml('acct', false, 'cash', '출납부') + kidHtml('acct', false, 'ledger', '원장') + kidHtml('acct', false, 'bank', '통장 내역') + kidHtml('acct', false, 'status', '집행 현황');
+  if (hasPerm('acct.')) h += grpHtml('💰', '회계') + kidHtml('acct', false, 'prop', '품의') + kidHtml('acct', false, 'res', '결의') + kidHtml('acct', false, 'cash', '출납부') + kidHtml('acct', false, 'ledger', '원장') + kidHtml('acct', false, 'bank', '통장 내역') + kidHtml('acct', false, 'status', '집행 현황') + kidHtml('acct', false, 'budget', '예산 편성') + kidHtml('acct', false, 'report', '예산·결산 보고') + (hasPerm('acct.manage') ? kidHtml('acct', false, 'set', '설정') : '');
   if (hasPerm('perf.')) {   // 사업실적 (회원명단은 회원관리와 같은 자료)
     h += grpHtml('📈', '사업실적');
     [['dash','대시보드'],['projects','사업관리'],['new','사업실적 등록'],['list','사업실적 목록'],['people','참여자 관리'],['reports','분기별 보고'],['stats','통계 및 분석']].forEach(function(k){ h += kidHtml('perf', false, k[0], k[1]); });

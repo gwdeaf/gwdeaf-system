@@ -1213,7 +1213,7 @@ function buildDocHtml(d, f, steps, as, minH) {
   const addr = [[cfg['우편번호'] && ('우 ' + cfg['우편번호']), cfg['주소'] || as.address].filter(Boolean).join(' '), cfg['홈페이지']].filter(Boolean).join(' / ');
   return `<div style="font-family:'Malgun Gothic','맑은 고딕',sans-serif;color:#000;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;min-height:${minH || '255mm'};box-sizing:border-box">
     ${cfg['머리 표어'] ? `<div style="text-align:center;font-size:11pt;letter-spacing:1px">${esc(cfg['머리 표어'])}</div>` : ''}
-    <div style="display:flex;align-items:center;justify-content:center;gap:5mm;margin:2mm 0 6mm">${as.logo_mode === '없음' ? '' : `<img src="${esc(as.logo_mode === '직접' && as.logo ? as.logo : '/og/emblem.png')}" style="height:19mm;max-width:40mm;object-fit:contain" onload="if(this.naturalWidth>=this.naturalHeight*3){this.style.height='18mm';this.style.maxWidth='150mm';var n=this.nextElementSibling;if(n)n.style.display='none';}">`}<div style="font-weight:800;letter-spacing:-0.5px">${bigName(head, 21)}</div></div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:5mm;margin:2mm 0 6mm">${as.logo_mode === '없음' ? '' : `<img src="${esc(as.logo_mode === '직접' && as.logo ? as.logo : '/og/emblem.png')}" style="height:19mm;max-width:40mm;object-fit:contain" onload="if(this.naturalWidth>=this.naturalHeight*3){this.style.height='26mm';this.style.maxWidth='165mm';var n=this.nextElementSibling;if(n)n.style.display='none';}">`}<div style="font-weight:800;letter-spacing:-0.5px">${bigName(head, 21)}</div></div>
     ${row('수신', esc(d.kind === '내부결재' ? (d.recipient || '내부결재') : d.recipient))}
     ${row('(경유)', esc(f.via || ''))}
     ${row('제목', esc(d.title), true)}

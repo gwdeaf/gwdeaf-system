@@ -42,6 +42,17 @@ input,select{width:100%;padding:13px;border:1.5px solid #dcd8d1;border-radius:14
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .opts{display:flex;gap:8px}.opts button{flex:1;padding:13px;background:#f5f7fb;border:2px solid #e5e9f2;font-weight:600}
 .opts button.on{background:#eaf0ff;border-color:#2f5bd6;color:#2f5bd6;font-weight:800}
+.tp{display:flex;align-items:center;gap:6px;border:2px solid #e5e9f2;border-radius:12px;padding:6px 8px;background:#fff}
+.tp .tp-ap{padding:6px 10px;font-size:14px;border-radius:8px;background:#f5f7fb;border:1.5px solid #e5e9f2;font-weight:700;color:#444}
+.tp .tp-ap.on{background:#eaf0ff;border-color:#2f5bd6;color:#2f5bd6}
+.tp .tp-d{flex:1;text-align:left;font-size:20px;font-weight:800;background:none;border:0;color:#111;padding:4px 6px;letter-spacing:1px}
+.tp .tp-clk{background:none;border:0;font-size:22px;padding:2px 6px;cursor:pointer}
+.tp-ov{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:9999}
+.tp-box{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center;min-width:260px}
+.tp-dig{font-size:30px;font-weight:600;margin-bottom:6px}.tp-dig b{cursor:pointer;padding:0 4px;border-radius:6px}.tp-dig b.tp-cur{background:#eaf0ff;color:#2f5bd6}
+.tp-aps{display:flex;gap:6px;justify-content:center;margin-bottom:4px}.tp-aps button{padding:6px 14px;border-radius:8px;background:#f5f7fb;border:1.5px solid #e5e9f2;font-weight:700}.tp-aps button.on{background:#eaf0ff;border-color:#2f5bd6;color:#2f5bd6}
+.tp-hint{font-size:13px;color:#667;margin:4px 0}
+.tp-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}.tp-btns button{padding:9px 18px;border-radius:10px;font-weight:700;border:0}.tp-cancel{background:#eef1f6;color:#333}.tp-ok{background:#2f5bd6;color:#fff}
 .popts{display:flex;flex-wrap:wrap;gap:6px}.popts button{flex:0 0 auto;padding:6px 11px;font-size:14px;border-radius:999px;background:#f5f7fb;border:1.5px solid #e5e9f2;font-weight:600;color:#333}
 .popts button.on{background:#eaf0ff;border-color:#2f5bd6;color:#2f5bd6;font-weight:800}
 .main{width:100%;padding:16px;background:#2f5bd6;color:#fff;font-weight:800;font-size:calc(17px * var(--k));margin-top:18px}
@@ -564,7 +575,7 @@ function resRender(){
   <div class="card"><h2>➕ 예약 등록</h2>
   <label>차량</label><select id="r_car">${carOpts}</select>
   <label>날짜</label><input type="date" id="r_date" value="${dStr(new Date())}">
-  <div class="two"><div><label>시작 시간</label><input type="time" id="r_time"></div><div><label>종료(예정) 시간</label><input type="time" id="r_end"></div></div>
+  <div class="two"><div><label>시작 시간</label>${tpHtml('r_time')}</div><div><label>종료(예정) 시간</label>${tpHtml('r_end')}</div></div>
   <div class="lbl" style="margin-top:4px">같은 차량의 시간이 겹치면 예약할 수 없어요.</div>
   <label>행선지</label><input id="r_dest" placeholder="어디로 가나요?">
   <label>목적</label>${pHtml('rp', rPurpose)}
@@ -572,6 +583,46 @@ function resRender(){
   <div class="err" id="err"></div><button class="main" onclick="resSave()">💾 예약 저장</button>
   </div></div>${footHtml()}`;
 }
+// 12-11 PC 예약 시간: [오전][오후] 버튼 + 🕐 아날로그 시계(5분 단위). 값은 그대로 'HH:MM'(24시간). 휴대폰은 기본 시간 입력
+function tpPC(){ try{ return window.matchMedia("(pointer:fine)").matches && window.innerWidth>=760; }catch(e){ return false; } }
+function tpHtml(id){
+  if(!tpPC()) return `<input type="time" id="${id}">`;
+  return `<div class="tp" id="${id}_w"><input type="hidden" id="${id}"><button type="button" class="tp-ap" data-ap="am" onclick="tpAp('${id}','am')">오전</button><button type="button" class="tp-ap" data-ap="pm" onclick="tpAp('${id}','pm')">오후</button>`
+    +`<button type="button" class="tp-d" id="${id}_d" onclick="tpOpen('${id}')">--:--</button><button type="button" class="tp-clk" title="시계에서 고르기" onclick="tpOpen('${id}')">🕐</button></div>`;
+}
+const TP={id:"",ap:"am",h:9,m:0,step:"h"};
+function tpGet(id){ const v=($("#"+id)||{}).value||""; const m=v.match(/^(\d{1,2}):(\d{2})$/); return m?{h24:+m[1],m:+m[2]}:null; }
+function tpShow(id){
+  const w=$("#"+id+"_w"); if(!w) return; const t=tpGet(id), ap=t?(t.h24>=12?"pm":"am"):(w.dataset.ap||"");
+  w.querySelectorAll(".tp-ap").forEach(b=>b.classList.toggle("on", b.dataset.ap===ap));
+  $("#"+id+"_d").textContent=t?String(t.h24%12||12).padStart(2,"0")+":"+String(t.m).padStart(2,"0"):"--:--";
+}
+function tpAp(id, ap){
+  const w=$("#"+id+"_w"), t=tpGet(id); w.dataset.ap=ap;
+  if(t){ let h=t.h24%12; if(ap==="pm") h+=12; $("#"+id).value=String(h).padStart(2,"0")+":"+String(t.m).padStart(2,"0"); tpShow(id); }
+  else { tpShow(id); tpOpen(id); }
+}
+function tpOpen(id){
+  const t=tpGet(id), w=$("#"+id+"_w");
+  TP.id=id; TP.ap=t?(t.h24>=12?"pm":"am"):(w.dataset.ap||"am"); TP.h=t?(t.h24%12||12):9; TP.m=t?t.m-(t.m%5):0; TP.step="h";
+  let ov=$("#tpOv"); if(!ov){ ov=document.createElement("div"); ov.id="tpOv"; ov.className="tp-ov"; ov.onclick=e=>{ if(e.target===ov) tpClose(); }; document.body.appendChild(ov); }
+  ov.style.display="flex"; tpDraw();
+}
+function tpClose(){ const ov=$("#tpOv"); if(ov) ov.style.display="none"; }
+function tpDraw(){
+  const R=92, C=110, isH=TP.step==="h", vals=isH?[12,1,2,3,4,5,6,7,8,9,10,11]:[0,5,10,15,20,25,30,35,40,45,50,55];
+  const cur=isH?TP.h:TP.m, idx=vals.indexOf(cur), ang=(idx<0?0:idx)*30-90, hx=C+R*0.78*Math.cos(ang*Math.PI/180), hy=C+R*0.78*Math.sin(ang*Math.PI/180);
+  const nums=vals.map((v,i)=>{ const a=(i*30-90)*Math.PI/180, x=C+R*Math.cos(a), y=C+R*Math.sin(a), on=v===cur;
+    return `<g style="cursor:pointer" onclick="tpPick(${v})"><circle cx="${x}" cy="${y}" r="17" fill="${on?'#2f5bd6':'transparent'}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" font-weight="${on?800:600}" fill="${on?'#fff':'#222'}">${isH?v:String(v).padStart(2,"0")}</text></g>`; }).join("");
+  const dig=`${TP.ap==="pm"?"오후":"오전"} <b class="${isH?'tp-cur':''}" onclick="TP.step='h';tpDraw()">${String(TP.h).padStart(2,"0")}</b>:<b class="${isH?'':'tp-cur'}" onclick="TP.step='m';tpDraw()">${String(TP.m).padStart(2,"0")}</b>`;
+  $("#tpOv").innerHTML=`<div class="tp-box"><div class="tp-dig">${dig}</div>
+    <div class="tp-aps"><button type="button" class="${TP.ap==='am'?'on':''}" onclick="TP.ap='am';tpDraw()">오전</button><button type="button" class="${TP.ap==='pm'?'on':''}" onclick="TP.ap='pm';tpDraw()">오후</button></div>
+    <div class="tp-hint">${isH?'시를 고르세요':'분을 고르세요 (5분 단위)'}</div>
+    <svg width="220" height="220" viewBox="0 0 220 220"><circle cx="${C}" cy="${C}" r="108" fill="#f3f5fa"/><line x1="${C}" y1="${C}" x2="${hx}" y2="${hy}" stroke="#2f5bd6" stroke-width="3"/><circle cx="${C}" cy="${C}" r="4" fill="#2f5bd6"/>${nums}</svg>
+    <div class="tp-btns"><button type="button" class="tp-cancel" onclick="tpClose()">취소</button><button type="button" class="tp-ok" onclick="tpOk()">확인</button></div></div>`;
+}
+function tpPick(v){ if(TP.step==="h"){ TP.h=v; TP.step="m"; } else TP.m=v; tpDraw(); }
+function tpOk(){ let h=TP.h%12; if(TP.ap==="pm") h+=12; $("#"+TP.id).value=String(h).padStart(2,"0")+":"+String(TP.m).padStart(2,"0"); const w=$("#"+TP.id+"_w"); if(w) w.dataset.ap=TP.ap; tpShow(TP.id); tpClose(); }
 function setRP(p){ rPurpose=p; $("#rp1").classList.toggle("on",p==="업무"); $("#rp2").classList.toggle("on",p==="통역"); }
 async function resSave(){
   const err=$("#err"); err.textContent="";
